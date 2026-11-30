@@ -1,0 +1,74 @@
+import type { NavigatorScreenParams } from '@react-navigation/native'
+import type { PinOrigin, PinView } from '../features/auth'
+import type { WalletView } from '../features/wallet'
+import type { PaymentView } from '../features/payment'
+import type { FundingView } from '../features/funding'
+import type { ProfileView } from '../features/profile'
+import type { NotificationsView } from '../features/notifications'
+import type { UtilitiesView } from '../features/utilities'
+import type { QrView } from '../features/qr'
+
+export type FeatureRoute =
+  | { feature: 'auth'; view: PinView; origin?: PinOrigin }
+  | { feature: 'wallet'; view: WalletView; recordId?: string }
+  | { feature: 'payment'; view: PaymentView; origin?: 'merchant' }
+  | { feature: 'funding'; view: FundingView }
+  | { feature: 'profile'; view: ProfileView }
+  | { feature: 'notifications'; view: NotificationsView }
+  | { feature: 'utilities'; view: UtilitiesView; origin?: 'telco' | 'bill' }
+  | { feature: 'qr'; view: QrView }
+
+export type MobileTabParams = {
+  Wallet: undefined
+  History: undefined
+  Scan: undefined
+  Account: undefined
+}
+
+// Route params contain navigation context only, never PIN/password/token/callbacks.
+export type MobileStackParams = {
+  MainTabs: NavigatorScreenParams<MobileTabParams> | undefined
+  Feature: FeatureRoute
+  Catalog: undefined
+}
+
+export const mobileTabs = {
+  Wallet: 'Ví',
+  History: 'Lịch sử',
+  Scan: 'Quét',
+  Account: 'Tôi',
+} as const satisfies Record<keyof MobileTabParams, string>
+
+export function resolveStartMode(development: boolean, configured?: string): 'preview' | 'auth' {
+  return development && configured !== 'auth' ? 'preview' : 'auth'
+}
+
+export function nextPreviewStep(current: FeatureRoute): { label: string; route: FeatureRoute } | null {
+  if (current.feature === 'payment') {
+    if (current.view === 'transfer') return { label: 'Xem báo giá mẫu', route: { feature: 'payment', view: 'quote' } }
+    if (current.view === 'quote' || current.view === 'confirm') {
+      return { label: 'Xem bước PIN mẫu', route: { feature: 'auth', view: 'verify', origin: 'payment' } }
+    }
+    if (current.view === 'result') return { label: 'Xem lịch sử mẫu', route: { feature: 'wallet', view: 'history' } }
+  }
+  if (current.feature === 'auth' && current.view === 'verify') {
+    const route: FeatureRoute = current.origin === 'cashout'
+      ? { feature: 'funding', view: 'cashout-result' }
+      : current.origin === 'telco' || current.origin === 'bill'
+        ? { feature: 'utilities', view: 'result', origin: current.origin }
+        : current.origin === 'qr' ? { feature: 'payment', view: 'result', origin: 'merchant' }
+          : { feature: 'payment', view: 'result' }
+    return { label: 'Xem kết quả mẫu (không xác thực PIN)', route }
+  }
+  if (current.feature === 'funding') {
+    if (current.view === 'topup') return { label: 'Xem kết quả nạp mẫu', route: { feature: 'funding', view: 'topup-result' } }
+    if (current.view === 'cashout') return { label: 'Xem bước PIN mẫu', route: { feature: 'auth', view: 'verify', origin: 'cashout' } }
+  }
+  if (current.feature === 'utilities' && current.view !== 'result') {
+    return { label: 'Xem bước PIN mẫu', route: { feature: 'auth', view: 'verify', origin: current.view === 'phone' ? 'telco' : 'bill' } }
+  }
+  if (current.feature === 'qr' && current.view === 'merchant-confirm') {
+    return { label: 'Xem PIN thanh toán QR mẫu', route: { feature: 'auth', view: 'verify', origin: 'qr' } }
+  }
+  return null
+}
