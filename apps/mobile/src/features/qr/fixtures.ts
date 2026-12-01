@@ -52,8 +52,8 @@ export const qrPages: Record<QrView, ScaffoldPage> = {
         "value": "Highlands · Bàn 12"
       },
       {
-        "label": "Số tiền mẫu",
-        "value": "65.000 ₫"
+        "label": "Số tiền",
+        "value": "Nhập từ bàn phím sau khi xác minh QR"
       }
     ],
     "notice": "Không tin tên cửa hàng/số tiền chỉ từ chuỗi quét. Contract QR merchant cần đối chiếu trước khi nối.",
@@ -81,7 +81,7 @@ export const qrViews = [
 ] as const satisfies readonly { id: QrView; label: string }[]
 
 export const qrUi = {
-  merchant: { code: 'HLND-HCM-B12', note: 'HLND Bàn 12 · 2 Freeze Trà Xanh', amount: '65.000 ₫', fee: '0 ₫ (Miễn phí)', available: '1.250.000 ₫', balanceAfter: '1.185.000 ₫' },
+  merchant: { code: 'HLND-HCM-B12', note: 'HLND Bàn 12 · Thanh toán QR', amount: 'Chưa nhập số tiền', fee: '0 ₫ (Miễn phí)', available: '1.250.000 ₫', balanceAfter: 'Tính sau khi nhập số tiền' },
   states: [
     { value: 'ready', label: 'Sẵn sàng', title: 'Đưa mã QR vào khung', message: 'Khung camera minh họa. Chưa mở camera thiết bị.', tone: 'neutral' },
     { value: 'processing', label: 'Đang đọc', title: 'Đang xử lý mã QR', message: 'Mô phỏng giao diện chống nhận mã lặp.', tone: 'warning' },
