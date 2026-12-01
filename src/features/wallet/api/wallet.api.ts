@@ -1,6 +1,7 @@
 import api from '@/lib/axios'
 import { unwrap, type ApiResponse } from '@/lib/apiResponse'
-import type { WalletMe, LedgerPage, LedgerFilterParams, LedgerItem } from '../types/wallet.types'
+import type { LedgerResponse, WalletMeResponse } from '@finvault/api-client'
+import type { WalletMe, LedgerPage, LedgerFilterParams } from '../types/wallet.types'
 
 export const walletApi = {
   /**
@@ -8,7 +9,7 @@ export const walletApi = {
    * Endpoint: GET /api/wallets/me
    */
   async getMyWallet(signal?: AbortSignal): Promise<WalletMe> {
-    const res = await api.get<ApiResponse<WalletMe>>('/wallets/me', { signal })
+    const res = await api.get<ApiResponse<WalletMeResponse>>('/wallets/me', { signal })
     return unwrap(res.data)
   },
 
@@ -27,7 +28,7 @@ export const walletApi = {
     params?: { cursor?: string | null; limit?: number } & LedgerFilterParams,
     signal?: AbortSignal
   ): Promise<LedgerPage> {
-    const res = await api.get<ApiResponse<{ items?: LedgerItem[]; entries?: LedgerItem[]; nextCursor: string | null }>>(
+    const res = await api.get<ApiResponse<LedgerResponse>>(
       '/wallets/me/ledger',
       {
         params: {
@@ -41,12 +42,7 @@ export const walletApi = {
         signal
       }
     )
-    const data = unwrap(res.data)
-    const items = data.items || data.entries || []
-    return {
-      items,
-      nextCursor: data.nextCursor ?? null
-    }
+    return unwrap(res.data)
   },
 
   /**

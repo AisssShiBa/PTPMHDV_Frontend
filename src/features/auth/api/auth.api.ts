@@ -1,6 +1,7 @@
 import api from '@/lib/axios'
 import { unwrap } from '@/lib/apiResponse'
 import type { ApiResponse } from '@/lib/apiResponse'
+import type { PinStatusResponse } from '@finvault/api-client'
 import type { User, AuthSession } from '../types/auth.types'
 
 export interface SignInPayload {
@@ -51,12 +52,6 @@ export interface VerifyPinResponse {
   expiresIn: number
 }
 
-export interface PinStatusResponse {
-  hasPin: boolean
-  isLocked: boolean
-  lockedUntil?: string | null
-  attemptsRemaining?: number
-}
 
 export interface SetupPinPayload {
   pin: string
@@ -191,9 +186,14 @@ export const authApi = {
    * 10. Lấy trạng thái cài đặt & khóa của mã PIN
    * Endpoint: GET /api/auth/pin/status
    */
-  async getPinStatus(): Promise<PinStatusResponse> {
+  async getPinStatus() {
     const res = await api.get<ApiResponse<PinStatusResponse>>('/auth/pin/status')
-    return unwrap(res.data)
+    const status = unwrap(res.data)
+    const seconds = status.remainingLockSeconds
+    const lockExpiresAt = status.isLocked && Number.isFinite(seconds) && seconds > 0
+      ? Date.now() + seconds * 1000
+      : null
+    return { ...status, lockExpiresAt }
   },
 
   /**

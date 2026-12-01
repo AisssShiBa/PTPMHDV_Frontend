@@ -342,7 +342,7 @@ test('web auth uses cookies and never sends refresh token in the body', async t 
   assert.equal(refreshBody, '{}')
 })
 
-test('wallet, payment and pin endpoints format headers and pass payload properly', async t => {
+test('wallet, payment and PIN endpoints read backend response shapes and pass headers', async t => {
   const requests = []
   const server = await listen(async (request, response) => {
     const chunks = []
@@ -359,31 +359,74 @@ test('wallet, payment and pin endpoints format headers and pass payload properly
       return json(response, 200, {
         success: true,
         data: {
-          walletId: 'w-1',
+          id: 42,
           userId: 'u-1',
-          balance: '1000000',
-          availableBalance: '950000',
-          heldBalance: '50000',
-          status: 'ACTIVE'
+          balance: '1000000.00',
+          availableBalance: '950000.00',
+          heldBalance: '50000.00',
+          currency: 'VND',
+          status: 'ACTIVE',
+          kycTier: 1,
+          createdAt: '2026-11-10T12:00:00Z',
+          updatedAt: '2026-11-10T12:00:00Z'
         }
+      })
+    }
+    if (request.url === '/api/wallets/me/ledger') {
+      return json(response, 200, {
+        success: true,
+        data: {
+          items: [{
+            id: '9007199254740993',
+            transactionId: '906379c9-6886-46fa-b03c-58ff085c4572',
+            direction: 'DEBIT',
+            transferType: 'P2P_TRANSFER',
+            amount: '50000.00',
+            balanceAfter: '950000.00',
+            referenceId: 'payment:pay-123',
+            note: null,
+            createdAt: '2026-11-10T12:00:00Z'
+          }],
+          nextCursor: null
+        }
+      })
+    }
+    if (request.url === '/api/auth/pin/status') {
+      return json(response, 200, {
+        success: true,
+        data: { hasPin: true, isLocked: true, remainingLockSeconds: 123 }
       })
     }
     if (request.url === '/api/payments/p2p/quote') {
       return json(response, 200, {
         success: true,
-        data: { amount: '50000', fee: '0', expiresAt: '2026-11-10T12:00:00Z' }
+        data: { destinationUserId: 'target-uuid', amount: '50000', fee: 0, expiresAt: '2026-11-10T12:00:00Z' }
       })
     }
     if (request.url === '/api/payments/p2p/checkout') {
       return json(response, 201, {
         success: true,
-        data: { paymentId: 'pay-123', status: 'PENDING', holdExpiresAt: '2026-11-10T12:05:00Z' }
+        data: { id: 'pay-123', status: 'PENDING', holdExpiresAt: '2026-11-10T12:05:00Z', replayed: false }
       })
     }
     if (request.url === '/api/payments/pay-123/confirm') {
       return json(response, 200, {
         success: true,
         data: { status: 'SUCCESS' }
+      })
+    }
+    if (request.url === '/api/payments/pay-123') {
+      return json(response, 200, {
+        success: true,
+        data: {
+          id: 'pay-123',
+          userId: 'u-1',
+          amount: '50000',
+          status: 'REFUNDING',
+          destinationUserId: null,
+          createdAt: '2026-11-10T12:00:00Z',
+          updatedAt: '2026-11-10T12:01:00Z'
+        }
       })
     }
     if (request.url.startsWith('/api/users/lookup')) {
@@ -401,7 +444,14 @@ test('wallet, payment and pin endpoints format headers and pass payload properly
 
   // 1. wallet.getMe
   const wallet = await api.wallet.getMe()
-  assert.equal(wallet.balance, '1000000')
+  assert.equal(wallet.id, 42)
+  assert.equal(wallet.balance, '1000000.00')
+  const ledger = await api.wallet.getLedger()
+  assert.equal(ledger.items[0].id, '9007199254740993')
+  assert.equal(ledger.items[0].transferType, 'P2P_TRANSFER')
+  assert.equal(ledger.items[0].note, null)
+  assert.equal(ledger.nextCursor, null)
+  assert.deepEqual(await api.pin.status(), { hasPin: true, isLocked: true, remainingLockSeconds: 123 })
 
   // 2. users.lookup
   const user = await api.users.lookup('0912345678')
@@ -409,14 +459,14 @@ test('wallet, payment and pin endpoints format headers and pass payload properly
 
   // 3. payments.p2pQuote
   const quote = await api.payments.p2pQuote({ destinationUserId: 'target-uuid', amount: '50000' })
-  assert.equal(quote.fee, '0')
+  assert.equal(quote.fee, 0)
 
   // 4. payments.p2pCheckout
   const checkout = await api.payments.p2pCheckout(
     { destinationUserId: 'target-uuid', amount: '50000', note: 'Tra tien ca phe' },
     'idempotency-key-uuid-123'
   )
-  assert.equal(checkout.paymentId, 'pay-123')
+  assert.equal(checkout.id, 'pay-123')
   const checkoutReq = requests.find(r => r.url === '/api/payments/p2p/checkout')
   assert.equal(checkoutReq.headers['idempotency-key'], 'idempotency-key-uuid-123')
 
@@ -425,6 +475,34 @@ test('wallet, payment and pin endpoints format headers and pass payload properly
   assert.equal(confirm.status, 'SUCCESS')
   const confirmReq = requests.find(r => r.url === '/api/payments/pay-123/confirm')
   assert.equal(confirmReq.headers['x-transaction-token'], 'txn-token-jwt-secret')
+  const payment = await api.payments.getById(checkout.id)
+  assert.equal(payment.status, 'REFUNDING')
+  assert.equal(payment.destinationUserId, null)
+})
+
+test('signout sends the refresh token in the mobile body and leaves Web cookie-based', async t => {
+  const requests = []
+  const server = await listen(async (request, response) => {
+    const chunks = []
+    for await (const chunk of request) chunks.push(chunk)
+    requests.push({
+      platform: request.headers['x-client-platform'],
+      body: JSON.parse(Buffer.concat(chunks).toString()),
+    })
+    return json(response, 200, { success: true, data: null })
+  })
+  t.after(server.close)
+
+  for (const platform of ['mobile', 'web']) {
+    const tokenStore = store({ accessToken: 'access-test', refreshToken: 'refresh-test', userId: 'u-1' })
+    const api = createApiClient({ baseURL: server.baseURL, platform, tokenStore })
+    await api.auth.signOut()
+    assert.ok(!tokenStore.getAccessToken())
+  }
+  assert.deepEqual(requests, [
+    { platform: 'mobile', body: { refreshToken: 'refresh-test' } },
+    { platform: undefined, body: {} },
+  ])
 })
 
 test('error classification captures LIMIT_EXCEEDED details, timeout and network', async t => {

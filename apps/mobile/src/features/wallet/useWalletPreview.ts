@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { LedgerEntry } from '@finvault/api-client'
 import { mobileSessionStore } from '../../lib/api'
 import { useFeatureScaffold, type FeatureScaffoldModel } from '../../lib/featureScaffold'
 import { formatVnd } from '../../lib/money'
@@ -11,6 +10,7 @@ import type {
   WalletLimitSummary,
   WalletOverviewData,
   WalletOverviewState,
+  WalletPreviewEntry,
   WalletView,
 } from './types'
 
@@ -195,7 +195,7 @@ export function useWalletPreview(
   }
 }
 
-function toTransactionDetail(entry: LedgerEntry): WalletTransactionDetailData {
+function toTransactionDetail(entry: WalletPreviewEntry): WalletTransactionDetailData {
   const date = entryDate(entry.createdAt)
   const incoming = isIncoming(entry)
   return {
@@ -216,11 +216,11 @@ function normalizeSearch(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim()
 }
 
-function isIncoming(entry: LedgerEntry): boolean {
+function isIncoming(entry: WalletPreviewEntry): boolean {
   return entry.direction === 'IN' || entry.direction === 'CREDIT'
 }
 
-function matchesEntry(entry: LedgerEntry, query: string, filter: WalletHistoryFilter): boolean {
+function matchesEntry(entry: WalletPreviewEntry, query: string, filter: WalletHistoryFilter): boolean {
   if (filter === 'pending') return false
   if (filter === 'in' && !isIncoming(entry)) return false
   if (filter === 'out' && isIncoming(entry)) return false
@@ -238,7 +238,7 @@ function entryDate(createdAt: string): { id: string; label: string; time: string
   return { id: iso.slice(0, 10), label: `${day}/${month}/${year}`, time: iso.slice(11, 16) }
 }
 
-function groupEntries(entries: readonly LedgerEntry[]): WalletHistoryGroup[] {
+function groupEntries(entries: readonly WalletPreviewEntry[]): WalletHistoryGroup[] {
   const groups = new Map<string, WalletHistoryGroup>()
   for (const entry of entries) {
     const date = entryDate(entry.createdAt)
