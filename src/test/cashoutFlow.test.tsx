@@ -280,7 +280,7 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
       http.get('*/auth/pin/status', () =>
         HttpResponse.json({
           success: true,
-          data: { hasPin: true, isLocked: false, lockedUntil: null },
+          data: { hasPin: true, isLocked: false, remainingLockSeconds: 0 },
         }),
       ),
     )
@@ -303,7 +303,7 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
           data: {
             hasPin: true,
             isLocked: true,
-            lockedUntil: new Date(Date.now() + 1800000).toISOString(),
+            remainingLockSeconds: 1800,
           },
         }),
       ),
