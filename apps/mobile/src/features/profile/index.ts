@@ -1,4 +1,6 @@
 export { ProfileScreen } from './ProfileScreen'
+export { useProfilePreview } from './useProfilePreview'
+export { profileViews } from './fixtures'
 export { ProfileForm } from './ProfileForm'
 export { KycSection } from './KycSection'
 export { pickKycImageSafe } from './kycMediaPicker'
@@ -17,6 +19,7 @@ export {
   validateKycAsset,
   validateKycSubmission
 } from './kyc.validation'
+export type { ProfileScreenProps } from './ProfileScreen'
 export type {
   AllowedKycMimeType,
   KycValidationErrors
@@ -32,9 +35,12 @@ export type {
   KycPickerOutcome,
   KycStatus,
   KycTier,
+  NativeKycPhoto,
   ProfileApiPort,
   ProfileFormValues,
   ProfileIdentityMap,
+  ProfileSnapshot,
+  ProfileView,
   UpdateUserProfileDto,
   UserKycStatus,
   UserProfile

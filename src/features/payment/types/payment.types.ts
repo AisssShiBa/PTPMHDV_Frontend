@@ -1,6 +1,8 @@
 // d:\PTPMHDV\Frontend\src\features\payment\types\payment.types.ts
 
-export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED' | 'CANCELLED' | 'EXPIRED'
+import type { PaymentStatus } from '@finvault/api-client'
+
+export type { PaymentStatus }
 
 export type PaymentType =
   | 'WALLET_TRANSFER'

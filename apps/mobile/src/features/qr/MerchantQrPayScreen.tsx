@@ -149,12 +149,12 @@ export function MerchantQrPayScreen({
     try {
       const pinRes = await api.verifyPin({
         pin: trimmedPin,
-        paymentId: checkout.paymentId,
+        paymentId: checkout.id,
         amount: parsed.amount
       })
-      const confirmed = await api.confirmPayment(checkout.paymentId, pinRes.transactionToken)
+      const confirmed = await api.confirmPayment(checkout.id, pinRes.transactionToken)
       const record = api.getPaymentById
-        ? await api.getPaymentById(checkout.paymentId).catch(() => null)
+        ? await api.getPaymentById(checkout.id).catch(() => null)
         : null
       if (!mountedRef.current) return
       setPinInput('')
@@ -176,7 +176,7 @@ export function MerchantQrPayScreen({
     setBusy(true)
     setError('')
     try {
-      const record = await api.getPaymentById(checkout.paymentId)
+      const record = await api.getPaymentById(checkout.id)
       if (!mountedRef.current) return
       setConfirmedStatus(record.status)
       setConfirmedAmount(record.amount)
@@ -239,7 +239,7 @@ export function MerchantQrPayScreen({
           <Text style={styles.summary}>
             Số tiền: {formatVnd(quote?.amount ?? confirmedAmount)} · Phí: {formatVnd(String(quote?.fee ?? '0'))}
           </Text>
-          <Text style={styles.meta}>Mã giao dịch: {checkout.paymentId}</Text>
+          <Text style={styles.meta}>Mã giao dịch: {checkout.id}</Text>
           <Text style={styles.label}>Nhập mã PIN giao dịch (6 số)</Text>
           <TextInput
             editable={!busy}
@@ -269,7 +269,7 @@ export function MerchantQrPayScreen({
         <View style={styles.body}>
           <Text style={styles.resultTitle}>Trạng thái: {confirmedStatus || 'PENDING'}</Text>
           {receiptAmount ? <Text style={styles.summary}>Số tiền: {formatVnd(receiptAmount)}</Text> : null}
-          {checkout ? <Text style={styles.meta}>Mã giao dịch: {checkout.paymentId}</Text> : null}
+          {checkout ? <Text style={styles.meta}>Mã giao dịch: {checkout.id}</Text> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           {api.getPaymentById ? (
             <TouchableOpacity

@@ -6,6 +6,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: config.slug ?? 'finvault-mobile',
   plugins: [
     ...(config.plugins ?? []),
+    'expo-secure-store',
     [
       'expo-build-properties',
       {

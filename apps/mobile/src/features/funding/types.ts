@@ -18,6 +18,12 @@ export type {
   TopupStatus
 }
 
+export type FundingSnapshot = {
+  topup: { id: string; amount: string; code: string; status: TopupStatus; expiresAt: string }
+  cashout: { id: string; amount: string; destination: string | null; status: CashOutStatus; failureReason: string | null }
+}
+export type FundingView = 'topup' | 'topup-result' | 'cashout' | 'cashout-result'
+
 export type TopupPhase =
   | 'IDLE'
   | 'CREATING'

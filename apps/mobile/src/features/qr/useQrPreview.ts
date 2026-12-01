@@ -1,19 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '@finvault/api-client'
+import { useFeatureScaffold } from '../../lib/featureScaffold'
+import { qrPages, qrUi } from './fixtures'
 import { parseScannedQrPayload } from './qrParser'
 import type {
   CameraPermissionState,
   MerchantQrVerifyResult,
   QrApiPort,
   QrCameraScannerPort,
-  QrScannerPhase
+  QrScannerPhase,
+  QrView
 } from './types'
 
-export interface UseQrPreviewOptions {
+export interface UseQrScannerOptions {
   api: Pick<QrApiPort, 'verifyMerchantQr' | 'confirmQrLogin'>
   camera?: QrCameraScannerPort
   onMerchantVerified?: (verified: MerchantQrVerifyResult) => void
   onQrLoginIntent?: (payload: { qrId: string; nonce: string }) => void
+}
+
+export type UseQrPreviewOptions = UseQrScannerOptions
+
+/**
+ * Preview scaffold hook used by B16 Stitch preview screens when camera/live API is not active.
+ */
+export function useQrPreview(view: QrView) {
+  return { ...useFeatureScaffold(qrPages, view), ui: qrUi }
 }
 
 /**
@@ -21,12 +33,12 @@ export interface UseQrPreviewOptions {
  * QR login confirmation (without confirming on cancel), and server-side
  * merchant QR verification without embedding any HMAC secret in the app.
  */
-export function useQrPreview({
+export function useQrScanner({
   api,
   camera,
   onMerchantVerified,
   onQrLoginIntent
-}: UseQrPreviewOptions) {
+}: UseQrScannerOptions) {
   const [phase, setPhase] = useState<QrScannerPhase>({
     step: 'PERMISSION_REQUIRED',
     permission: camera ? 'undetermined' : 'unavailable'

@@ -1,3 +1,6 @@
+export { FundingScreen } from './FundingScreen'
+export { useFundingPreview } from './useFundingPreview'
+export { fundingViews } from './fixtures'
 export { TopupScreen } from './TopupScreen'
 export { CashOutScreen } from './CashOutScreen'
 export { useTopupFlow } from './useTopupFlow'
@@ -38,6 +41,8 @@ export type {
   CreateCashOutInput,
   CreateTopupResponse,
   ExternalBrowserPort,
+  FundingSnapshot,
+  FundingView,
   PinVerifyResponse,
   TopupApiPort,
   TopupCorrelation,

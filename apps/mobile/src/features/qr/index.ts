@@ -1,6 +1,7 @@
 export { QrScreen, QrScreen as QrScannerScreen } from './QrScreen'
 export { MerchantQrPayScreen } from './MerchantQrPayScreen'
-export { useQrPreview, useQrPreview as useQrScanner } from './useQrPreview'
+export { useQrPreview, useQrScanner } from './useQrPreview'
+export { qrViews } from './fixtures'
 export { parseScannedQrPayload } from './qrParser'
 export {
   buildMerchantPaymentHandoff,
@@ -9,7 +10,7 @@ export {
   parseVndAmountString
 } from './merchantQrPayment'
 export type { QrScreenProps } from './QrScreen'
-export type { UseQrPreviewOptions } from './useQrPreview'
+export type { UseQrScannerOptions, UseQrPreviewOptions } from './useQrPreview'
 export type {
   CameraPermissionState,
   MerchantPaymentHandoff,
@@ -23,5 +24,8 @@ export type {
   QrApiPort,
   QrCameraScannerPort,
   QrScanIntent,
-  QrScannerPhase
+  QrScanResult,
+  QrScannerPhase,
+  QrView,
+  WebLoginQr
 } from './types'

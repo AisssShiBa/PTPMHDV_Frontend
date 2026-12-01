@@ -221,34 +221,36 @@ function platformSession(session: SessionData, platform: Platform): SessionData 
 }
 
 export interface WalletMeResponse {
-  walletId: string
-  userId: string
+  id: number
+  userId: string | null
   balance: string
   availableBalance: string
   heldBalance: string
-  status: string
+  currency: string
+  status: 'ACTIVE' | 'LOCKED'
   dailyLimit?: string
   dailyUsed?: string
   monthlyLimit?: string
   monthlyUsed?: string
-  kycTier?: number
+  kycTier: number
+  createdAt: string
+  updatedAt: string
 }
 
 export interface LedgerEntry {
   id: string
-  type: string
-  direction: 'IN' | 'OUT' | 'CREDIT' | 'DEBIT'
+  transactionId: string
+  transferType: 'TOPUP' | 'PAYMENT' | 'REFUND' | 'P2P_TRANSFER' | 'ADJUSTMENT'
+  direction: 'CREDIT' | 'DEBIT'
   amount: string
   balanceAfter: string
-  description?: string
-  referenceId?: string
-  counterpartName?: string
-  counterpartMasked?: string
+  referenceId: string
+  note: string | null
   createdAt: string
 }
 
 export interface LedgerResponse {
-  entries: LedgerEntry[]
+  items: LedgerEntry[]
   nextCursor: string | null
 }
 
@@ -302,11 +304,22 @@ export interface MerchantQrVerifyResult {
   }
 }
 
+export type PaymentStatus =
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'SUCCESS'
+  | 'FAILED'
+  | 'REFUNDED'
+  | 'REFUNDING'
+  | 'REFUND_FAILED'
+  | 'CANCELLED'
+  | 'EXPIRED'
+
 export interface P2pQuoteResponse {
-  destinationUserId?: string
+  destinationUserId: string
   destinationOwnerType?: OwnerType
   amount: string
-  fee: string
+  fee: number
   expiresAt: string
 }
 
@@ -346,22 +359,26 @@ export interface CashOutRecord {
 }
 
 export interface P2pCheckoutResponse {
-  paymentId: string
-  status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'EXPIRED' | 'CANCELLED'
-  holdExpiresAt: string
-  replayed?: boolean
+  id: string
+  status: PaymentStatus
+  holdExpiresAt: string | null
+  replayed: boolean
 }
 
 export interface PaymentRecordResponse {
   id: string
-  status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'EXPIRED' | 'CANCELLED'
+  userId: string
+  status: PaymentStatus
   amount: string
-  fee?: string
-  senderUserId?: string
-  destinationUserId?: string
-  note?: string
+  destinationUserId: string | null
   createdAt: string
-  updatedAt?: string
+  updatedAt: string
+}
+
+export interface PinStatusResponse {
+  hasPin: boolean
+  isLocked: boolean
+  remainingLockSeconds: number
 }
 
 export interface PinVerifyResponse {
@@ -538,8 +555,9 @@ export function createApiClient({
       }
     },
     async signOut<T = unknown>(): Promise<T | undefined> {
+      const body = platform === 'mobile' ? { refreshToken: tokenStore.getRefreshToken() } : {}
       try {
-        const response = await http.post<ApiResponse<T>>('/auth/signout', {})
+        const response = await http.post<ApiResponse<T>>('/auth/signout', body)
         return response.data?.data
       } catch (err) {
         if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
@@ -594,11 +612,7 @@ export function createApiClient({
     ): Promise<P2pQuoteResponse> {
       try {
         const res = await http.post<ApiResponse<P2pQuoteResponse>>('/payments/p2p/quote', payload, { signal })
-        const data = unwrap(res.data)
-        return {
-          ...data,
-          fee: String(data.fee ?? '0')
-        }
+        return unwrap(res.data)
       } catch (err) {
         if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
         throw err
@@ -622,9 +636,9 @@ export function createApiClient({
         throw err
       }
     },
-    async confirm(paymentId: string, transactionToken: string, signal?: AbortSignal): Promise<{ status: string }> {
+    async confirm(paymentId: string, transactionToken: string, signal?: AbortSignal): Promise<{ status: PaymentStatus }> {
       try {
-        const res = await http.post<ApiResponse<{ status: string }>>(
+        const res = await http.post<ApiResponse<{ status: PaymentStatus }>>(
           `/payments/${encodeURIComponent(paymentId)}/confirm`,
           {},
           {
@@ -831,9 +845,9 @@ export function createApiClient({
         throw err
       }
     },
-    async status(): Promise<{ configured: boolean; lockedUntil?: string | null }> {
+    async status(): Promise<PinStatusResponse> {
       try {
-        const res = await http.get<ApiResponse<{ configured: boolean; lockedUntil?: string | null }>>('/auth/pin/status')
+        const res = await http.get<ApiResponse<PinStatusResponse>>('/auth/pin/status')
         return unwrap(res.data)
       } catch (err) {
         if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
