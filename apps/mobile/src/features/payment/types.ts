@@ -1,4 +1,9 @@
-import type { P2pQuoteResponse, PaymentRecordResponse, RecipientLookupResponse } from '@finvault/api-client'
+import type {
+  P2pQuoteResponse,
+  PaymentRecordResponse,
+  PaymentStatus,
+  RecipientLookupResponse,
+} from '@finvault/api-client'
 
 export type TransferDraft = {
   recipient: string
@@ -66,6 +71,120 @@ export interface P2pQuoteHandoff {
   expiresAt: string
 }
 
+/**
+ * Shared PIN verification contract for D05 integration (Contract C05 & C07).
+ * amount is guaranteed to be a canonical positive integer VND string (/^[1-9]\d*$/) without .00.
+ */
+export interface PaymentPinRequest {
+  requestId: string
+  paymentId: string
+  amount: string
+  recipientMaskedName: string
+  fee: string
+  totalDebit: string
+  holdExpiresAt: string | null
+}
+
+export interface PaymentPinHandlers {
+  submitToken: (transactionToken: string) => void
+  cancel: () => void
+}
+
+export type PaymentStatusCategory = 'success' | 'processing' | 'closed' | 'unknown'
+
+/**
+ * Validated wire DTO from POST /api/payments/p2p/checkout.
+ */
+export interface P2pCheckoutWireDto {
+  id: string
+  status: string
+  holdExpiresAt: string | null
+  replayed: boolean
+  amount?: string
+  userId?: string
+  destinationUserId?: string | null
+}
+
+/**
+ * Adapted active checkout hold data with clock-skew-safe holdDeadline (ms).
+ */
+export interface P2pCheckoutData {
+  id: string
+  status: string
+  amount: string
+  holdExpiresAt: string | null
+  holdDeadline: number | null
+  receivedAt: number
+  replayed: boolean
+}
+
+/**
+ * Validated wire DTO from GET /api/payments/:id (and confirm response when full record returned).
+ */
+export interface PaymentRecordDto {
+  id: string
+  userId: string
+  status: string
+  amount: string
+  destinationUserId: string | null
+  workflow?: string
+  failureCode: string | null
+  failureReason: string | null
+  holdExpiresAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/**
+ * Snapshot of the user's confirmed transfer intent captured at checkout time (Contract C05).
+ * Preserves maskedName, note, fee, and totalDebit across retries and onto the final receipt.
+ */
+export interface CheckoutIntentSnapshot {
+  ownerId: string
+  destinationUserId: string
+  recipientMaskedName: string
+  amount: string
+  fee: string
+  totalDebit: string
+  note: string
+  intentSignature: string
+}
+
+export type CheckoutAttemptPhase =
+  | 'idle'
+  | 'submitting'
+  | 'ready'
+  | 'unknown'
+  | 'rejected'
+  | 'contract-error'
+
+export interface CheckoutAttemptSnapshot {
+  idempotencyKey: string | null
+  intentSignature: string | null
+  intentSnapshot: CheckoutIntentSnapshot | null
+  phase: CheckoutAttemptPhase
+  payment: P2pCheckoutData | null
+  errorMessage: string
+}
+
+export type PaymentExecutionPhase =
+  | 'idle'
+  | 'awaiting-pin'
+  | 'confirming'
+  | 'checking'
+  | 'unknown'
+  | 'pin-required'
+  | 'completed'
+
+export interface PaymentExecutionSnapshot {
+  paymentId: string | null
+  phase: PaymentExecutionPhase
+  activePinRequestId: string | null
+  consumedRequestCount: number
+  record: PaymentRecordDto | null
+  errorMessage: string
+}
+
 export type LookupStateStatus = 'idle' | 'searching' | 'found' | 'error'
 export type QuoteStateStatus = 'idle' | 'quoting' | 'valid' | 'expired' | 'invalidated' | 'error'
 
@@ -87,8 +206,11 @@ export interface PaymentFlowSnapshot {
   quoteStatus: QuoteStateStatus
   quoteError: string
   quoteCooldownUntil: number
+  checkoutAttempt: CheckoutAttemptSnapshot
+  execution: PaymentExecutionSnapshot
   lookupEpoch: number
   quoteEpoch: number
+  executionEpoch: number
 }
 
 export interface TransferEntryViewModel {
@@ -108,6 +230,7 @@ export interface TransferEntryViewModel {
   quoteCooldownSeconds: number
   quoting: boolean
   canRequestQuote: boolean
+  lockedByPendingTransfer: boolean
 }
 
 export interface QuoteReviewViewModel {
@@ -119,9 +242,56 @@ export interface QuoteReviewViewModel {
   totalDebitLabel: string
   note: string
   quoteError: string
+  checkoutPhase: CheckoutAttemptPhase
+  checkoutError: string
   quoteCooldownSeconds: number
   canRefreshQuote: boolean
   canSubmitQuote: boolean
+  submittingCheckout: boolean
   handoff: P2pQuoteHandoff | null
   rows: readonly { label: string; value: string }[]
 }
+
+export interface ConfirmPaymentViewModel {
+  phase:
+    | 'missing'
+    | 'awaiting-pin'
+    | 'awaiting-d05'
+    | 'pin-required'
+    | 'confirming'
+    | 'checking'
+    | 'contract-error'
+  paymentId: string
+  recipientMaskedName: string
+  amountLabel: string
+  feeLabel: string
+  totalDebitLabel: string
+  note: string
+  holdRemainingSeconds: number
+  errorMessage: string
+  canOpenPin: boolean
+  pinRequest: PaymentPinRequest | null
+  rows: readonly { label: string; value: string }[]
+}
+
+export type ReceiptTone = 'success' | 'warning' | 'error' | 'neutral'
+
+export interface PaymentReceiptViewModel {
+  hasReceipt: boolean
+  paymentId: string
+  rawStatus: string
+  category: PaymentStatusCategory
+  tone: ReceiptTone
+  badgeLabel: string
+  title: string
+  message: string
+  amountHeadline: string
+  recipientMaskedName: string
+  timeLabel: string
+  rows: readonly { label: string; value: string }[]
+  canCheckStatus: boolean
+  checkingStatus: boolean
+  canStartNewTransfer: boolean
+}
+
+export type { PaymentStatus }
