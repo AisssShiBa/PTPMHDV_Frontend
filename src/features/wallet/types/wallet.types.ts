@@ -14,9 +14,9 @@ export interface WalletBalance {
 }
 
 export interface WalletMe {
-  id?: string
+  id?: string | number
   walletId?: string
-  userId: string
+  userId: string | null
   balance: string
   availableBalance: string
   heldBalance: string
@@ -42,7 +42,7 @@ export interface LedgerItem {
   counterpartyName?: string
   counterpartyMasked?: string
   description?: string
-  note?: string
+  note?: string | null
   createdAt: string
 }
 

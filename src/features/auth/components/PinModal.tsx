@@ -173,8 +173,7 @@ function PinModalSession({
     try {
       const status = await authApi.getPinStatus()
       if (!active.current || useAuthStore.getState().user?.id !== owner) return
-      const timestamp = status.lockedUntil ? Date.parse(status.lockedUntil) : NaN
-      const deadline: PinLock = !status.isLocked ? null : Number.isFinite(timestamp) ? timestamp : 'unknown'
+      const deadline: PinLock = status.isLocked ? status.lockExpiresAt ?? 'unknown' : null
       setNow(Date.now)
       setLockedUntil(deadline)
       onLock(deadline)

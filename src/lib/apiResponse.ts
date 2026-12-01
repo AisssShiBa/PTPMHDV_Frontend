@@ -12,6 +12,7 @@ export interface ApiResponse<T> {
   data?: T
   error?: ApiErrorObject | null
   message?: string | null
+  requestId?: string
 }
 
 type ApiErrorResponse = ApiResponse<unknown> & {
@@ -147,7 +148,7 @@ export function errorMessage(error: unknown): string {
   const requestId = error instanceof Error && error.name === 'FundingError' && 'requestId' in error
     ? error.requestId
     : axios.isAxiosError<ApiResponse<unknown>>(error)
-      ? error.response?.data?.error?.traceId
+      ? error.response?.data?.requestId ?? error.response?.headers?.['x-request-id'] ?? error.response?.data?.error?.traceId
       : undefined
 
   // Include only a bounded correlation ID, never the backend's raw error message.
