@@ -157,26 +157,36 @@ export function computeWalletOverviewState(
   }
 }
 
+export interface WalletApiClientLike {
+  wallet?: {
+    getMe?: (signal?: AbortSignal) => Promise<unknown>
+  }
+  http?: {
+    get: (url: string, config?: { signal?: AbortSignal }) => Promise<{ data?: unknown }>
+  }
+}
+
 /**
  * Calls backend GET /api/wallets/me with safe D02 fallback and C06 owner verification
  */
 export async function fetchMyWalletOverview(
   expectedOwnerId: string,
   signal?: AbortSignal,
-  customApi?: any
+  customApi?: WalletApiClientLike
 ): Promise<WalletOverviewData> {
+  const api: WalletApiClientLike = customApi ?? (await import('../../lib/api')).api
   let raw: unknown
-
-  try {
-    const api = customApi ?? (await import('../../lib/api')).api
-    if (api.wallet && typeof api.wallet.getMe === 'function') {
-      raw = await (api.wallet.getMe as unknown as (signal?: AbortSignal) => Promise<unknown>)(signal)
-    } else {
-      const res = await (api as any).http.get('/wallets/me', { signal })
-      raw = res?.data?.data ?? res?.data
-    }
-  } catch (err: unknown) {
-    throw err
+  if (api.wallet && typeof api.wallet.getMe === 'function') {
+    raw = await api.wallet.getMe(signal)
+  } else if (api.http) {
+    const res = await api.http.get('/wallets/me', { signal })
+    const body = res?.data
+    raw =
+      body && typeof body === 'object' && 'data' in body
+        ? (body as { data?: unknown }).data
+        : body
+  } else {
+    throw new WalletContractError('INVALID_API_CLIENT', 'Không tìm thấy client truy cập ví.')
   }
 
   const dto = parseWalletWireDto(raw)

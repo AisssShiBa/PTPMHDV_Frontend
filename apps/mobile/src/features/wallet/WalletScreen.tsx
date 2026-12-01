@@ -96,6 +96,13 @@ function WalletOverview({
   const action = (label: string) => actions?.find((item) => item.label === label)?.onPress
   const isPreview = model.source !== 'api'
 
+  const handleOverviewRefresh = async () => {
+    await Promise.allSettled([
+      Promise.resolve(model.onRefresh?.()),
+      Promise.resolve(history.history.onRefresh?.()),
+    ])
+  }
+
   return (
     <Screen
       scrollable={false}
@@ -151,8 +158,10 @@ function WalletOverview({
         contentContainerStyle={s.scrollContent}
         refreshControl={
           <RefreshControl
-            refreshing={Boolean(model.refreshing)}
-            onRefresh={model.onRefresh}
+            refreshing={Boolean(model.refreshing || history.refreshing)}
+            onRefresh={() => {
+              void handleOverviewRefresh()
+            }}
             colors={[colors.primary]}
             tintColor={colors.primary}
           />
@@ -387,13 +396,14 @@ function RecentTransactions({
   model: WalletPreviewModel
   onItemPress?: (id: string) => void
 }) {
-  const { status, groups } = model.history
+  const { status, groups, errorMessage, onRefresh } = model.history
   if (status === 'loading') return <ActivityIndicator color={colors.primary} />
   if (status === 'error') {
     return (
       <View style={s.loading}>
         <Text style={s.sectionTitle}>Không thể tải lịch sử giao dịch</Text>
-        <Button label="Thử lại" onPress={() => model.onRefresh?.()} />
+        {errorMessage ? <Text style={s.muted}>{errorMessage}</Text> : null}
+        <Button label="Thử lại" onPress={() => (onRefresh ?? model.onRefresh)?.()} />
       </View>
     )
   }
@@ -425,7 +435,7 @@ function RecentTransactions({
           <View style={s.grow}>
             <Text style={s.transactionTitle}>{item.title}</Text>
             <Text numberOfLines={1} style={s.muted}>
-              {item.detail}
+              {item.note ? `${item.detail} · ${item.note}` : item.detail}
             </Text>
           </View>
           <View style={s.end}>

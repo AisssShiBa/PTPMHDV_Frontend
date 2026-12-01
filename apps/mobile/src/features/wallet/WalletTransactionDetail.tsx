@@ -27,6 +27,7 @@ export type WalletTransactionDetailProps = {
   status: ScaffoldStatus
   data?: WalletTransactionDetailData | null
   preview?: boolean
+  errorMessage?: string
   onRetry?: () => void
   onCopyId?: (transactionId: string) => void
   onBack?: () => void
@@ -36,11 +37,11 @@ export type WalletTransactionDetailProps = {
 }
 
 // Presentation only: the owning hook supplies formatted values and verified status.
-export function WalletTransactionDetail({ status, data, preview = true, onRetry, onCopyId, onBack, onInspect, backLabel = 'Quay lại Lịch sử giao dịch' }: WalletTransactionDetailProps) {
+export function WalletTransactionDetail({ status, data, preview = true, errorMessage, onRetry, onCopyId, onBack, onInspect, backLabel = 'Quay lại Lịch sử giao dịch' }: WalletTransactionDetailProps) {
   return (
     <Screen testID="wallet-transaction-detail" avoidKeyboard={false} header={<ScreenHeader title="Chi tiết giao dịch" badge={preview} onBack={onBack} onInspect={onInspect} />} footer={<View style={styles.footer}><Button label={backLabel} onPress={onBack} disabled={!onBack} /></View>}>
       {status === 'loading' ? <DetailSkeleton />
-        : status === 'error' ? <DetailError onRetry={onRetry} />
+        : status === 'error' ? <DetailError errorMessage={errorMessage} onRetry={onRetry} />
           : status === 'empty' || !data ? (
             <View style={styles.stateCard}>
               <Text style={styles.sectionTitle}>Không tìm thấy giao dịch</Text>
@@ -142,11 +143,11 @@ function DetailSkeleton() {
   )
 }
 
-function DetailError({ onRetry }: { onRetry?: () => void }) {
+function DetailError({ errorMessage, onRetry }: { errorMessage?: string; onRetry?: () => void }) {
   return (
     <View style={styles.stateCard}>
       <Text accessibilityRole="alert" style={styles.errorText}>Không thể tải chi tiết giao dịch.</Text>
-      <Text style={styles.body}>Kiểm tra kết nối và thử lại.</Text>
+      <Text style={styles.body}>{errorMessage || 'Kiểm tra kết nối và thử lại.'}</Text>
       <Button label="Thử lại" onPress={onRetry} disabled={!onRetry} />
     </View>
   )

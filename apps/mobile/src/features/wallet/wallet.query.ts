@@ -1,4 +1,5 @@
 import { computeWalletOverviewState, fetchMyWalletOverview } from './wallet.adapter'
+import { clearLedgerCache } from './ledger.query'
 import type { WalletOverviewData, WalletOverviewState } from './types'
 
 type Listener = (state: WalletOverviewState) => void
@@ -181,10 +182,11 @@ export function clearWalletCache(): void {
   }
   inFlight.clear()
   cache.clear()
+  clearLedgerCache()
 }
 
 // Automatically purge all wallet caches when session expires in app runtime
-if (typeof window !== 'undefined' || typeof (globalThis as any).navigator !== 'undefined') {
+if (typeof window !== 'undefined' || 'navigator' in globalThis) {
   void import('../../lib/api')
     .then(({ subscribeSessionExpired }) => {
       subscribeSessionExpired(() => {
