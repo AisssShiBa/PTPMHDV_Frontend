@@ -723,6 +723,64 @@ export async function lookupLedgerEntry(
 }
 
 /**
+ * Invalidates cached ledger buckets for an owner so the next read/filter switch reloads from server.
+ * When keepSubscribedActive is true, buckets with active UI listeners are kept intact for immediate refresh.
+ */
+export function invalidateOwnerLedgerBuckets(
+  ownerId: string,
+  options?: { keepSubscribedActive?: boolean }
+): void {
+  const store = stores.get(ownerId)
+  if (!store) return
+
+  for (const filter of ALL_FILTERS) {
+    const bucket = store.buckets[filter]
+    if (options?.keepSubscribedActive && bucket.listeners.size > 0) {
+      continue
+    }
+    bucket.epoch += 1
+    abortBucketRequests(bucket)
+    bucket.items = []
+    bucket.nextCursor = null
+    bucket.exhaustedCursors.clear()
+    bucket.status = 'idle'
+    bucket.errorMessage = ''
+    bucket.loadMoreError = ''
+    notifyBucket(bucket)
+  }
+}
+
+/**
+ * Invalidates unsubscribed sibling filter buckets and refreshes all subscribed buckets
+ * (or 'all' if no bucket currently has active listeners). Returns true if every refreshed bucket succeeded.
+ */
+export async function refreshSubscribedLedgerBuckets(
+  ownerId: string,
+  options?: { limit?: number; deps?: FetchLedgerDeps }
+): Promise<boolean> {
+  if (!ownerId) return false
+
+  invalidateOwnerLedgerBuckets(ownerId, { keepSubscribedActive: true })
+
+  const store = stores.get(ownerId)
+  const activeFilters: LedgerFilter[] = []
+  if (store) {
+    for (const filter of ALL_FILTERS) {
+      if (store.buckets[filter].listeners.size > 0) {
+        activeFilters.push(filter)
+      }
+    }
+  }
+
+  const targets: readonly LedgerFilter[] = activeFilters.length > 0 ? activeFilters : ['all']
+  const outcomes = await Promise.all(
+    targets.map((filter) => refreshLedger(ownerId, { ...options, filter }))
+  )
+
+  return outcomes.every((page) => page !== null)
+}
+
+/**
  * Immediately aborts in-flight requests, increments epochs, and clears ledger RAM cache
  * for a single ownerId or across all accounts (Contract C06).
  */

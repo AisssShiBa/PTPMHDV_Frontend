@@ -149,4 +149,33 @@ export interface LedgerDetailViewModel {
   errorMessage: string
 }
 
+export type WalletSyncReason =
+  | 'topup'
+  | 'cashout'
+  | 'p2p'
+  | 'merchant'
+  | 'utility'
+  | 'refund'
+  | 'hold'
+  | 'release'
+  | 'manual'
+
+export type WalletSyncScope = 'wallet-only' | 'wallet-and-ledger'
+
+export interface WalletSyncRequest {
+  reason: WalletSyncReason
+  scope?: WalletSyncScope
+  referenceId?: string
+}
+
+export interface WalletSyncResult {
+  ownerId: string
+  reason: WalletSyncReason
+  scope: WalletSyncScope
+  walletSynced: boolean
+  ledgerSynced: boolean
+  stalePreserved: boolean
+  syncedAt: number
+}
+
 export type { LedgerResponse }

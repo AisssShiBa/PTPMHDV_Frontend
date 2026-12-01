@@ -151,6 +151,13 @@ async function safeRefreshWalletAndLedger(
       return
     }
     const walletModule = await import('../wallet')
+    if (typeof walletModule.syncWalletAfterOrder === 'function') {
+      await walletModule.syncWalletAfterOrder(ownerId, {
+        reason: scope.ledger ? 'p2p' : 'hold',
+        scope: scope.ledger ? 'wallet-and-ledger' : 'wallet-only',
+      })
+      return
+    }
     const tasks: Promise<unknown>[] = []
     if (scope.wallet && typeof walletModule.refreshWallet === 'function') {
       tasks.push(walletModule.refreshWallet(ownerId))

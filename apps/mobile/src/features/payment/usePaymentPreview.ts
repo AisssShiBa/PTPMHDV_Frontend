@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { mobileSessionStore } from '../../lib/api'
 import { useFeatureScaffold, type FeatureScaffoldModel } from '../../lib/featureScaffold'
-import { fetchWallet } from '../wallet'
+import { fetchWallet, subscribeWallet } from '../wallet'
 import { merchantResults, paymentPages, paymentUi } from './fixtures'
 import {
   computeConfirmViewModel,
@@ -125,13 +125,20 @@ export function usePaymentPreview(
     }
   }, [isLive, activeOwnerId, syncFromStore])
 
-  // Load source wallet availableBalance via public ../wallet export (if readable)
+  // Load & subscribe to source wallet availableBalance via public ../wallet export (Contract A8: never compute locally)
   useEffect(() => {
     if (!isLive || !activeOwnerId || view !== 'transfer') {
       return
     }
 
     let cancelled = false
+    const unsubscribeWallet = subscribeWallet(activeOwnerId, (walletState) => {
+      if (cancelled) return
+      if (walletState.data) {
+        setPaymentAvailableBalance(activeOwnerId, walletState.data.availableBalance)
+      }
+    })
+
     void fetchWallet(activeOwnerId)
       .then((wallet) => {
         if (!cancelled) {
@@ -139,13 +146,12 @@ export function usePaymentPreview(
         }
       })
       .catch(() => {
-        if (!cancelled) {
-          setPaymentAvailableBalance(activeOwnerId, null)
-        }
+        // Keep last valid server balance if already cached; do not overwrite with fake value
       })
 
     return () => {
       cancelled = true
+      unsubscribeWallet()
     }
   }, [isLive, activeOwnerId, view])
 
