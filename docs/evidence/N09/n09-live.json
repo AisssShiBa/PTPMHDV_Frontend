@@ -1,0 +1,56 @@
+{
+  "scenario": "N09 real P2P outbox delivery through RabbitMQ outage and recovery",
+  "status": "PASS",
+  "composeProject": "finvault-acceptance-ddc163496b03",
+  "gateway": "http://127.0.0.1:60864",
+  "startedAt": "2026-12-02T09:17:47.137Z",
+  "command": "node tests/acceptance/n09-broker-outage.mjs",
+  "K": 2,
+  "M": 2,
+  "limitations": [
+    "Isolated local Docker Compose stack with synthetic test accounts; no production traffic.",
+    "One host and one recipient Socket.IO client; no throughput benchmark.",
+    "No physical mobile device or emulator was used."
+  ],
+  "delivery": {
+    "K": 2,
+    "M": 2,
+    "eventIds": [
+      "5050b094-523d-4419-ac58-8a343b99ed86",
+      "8b33b922-499d-4be2-a719-547d75497389",
+      "ec94cf88-2e1a-452d-9b8b-deae8edf9f09",
+      "1abaf8ae-ad86-4183-911c-0085b5b4bcd8"
+    ],
+    "expectedDistinctEvents": 4,
+    "outboxSent": 4,
+    "notificationRows": 8,
+    "uniqueNotificationEventIds": 4,
+    "notificationsPerEvent": [
+      2,
+      2,
+      2,
+      2
+    ],
+    "notificationsPerRecipient": {
+      "sender": 4,
+      "receiver": 4
+    },
+    "duplicateEventUserPairs": 0,
+    "missingEvents": 0,
+    "notificationInboxRows": 4,
+    "senderGetMeEventCount": 4,
+    "receiverGetMeEventCount": 4,
+    "receiverSocketUniqueEvents": 4,
+    "receiverSocketDuplicateDeliveries": 0,
+    "recoveryMs": 31550
+  },
+  "duplicateReplay": {
+    "sameEventIdPublished": 2,
+    "eventId": "5050b094-523d-4419-ac58-8a343b99ed86",
+    "notificationRowsAfterReplay": 8,
+    "inboxRowsAfterReplay": 4,
+    "socketDeliveriesForReplayedEvent": 1
+  },
+  "cleanup": "PASS",
+  "finishedAt": "2026-12-02T09:20:01.823Z"
+}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError } from '@finvault/api-client'
 import {
   ActivityIndicator,
   Modal,
@@ -21,13 +22,14 @@ import { formatVnd } from '../../lib/money'
 import { featureStyles as s } from '../../theme/featureStyles'
 import { colors, radii, sizes, spacing, typography } from '../../theme/tokens'
 import type { UtilityOrderDto } from './utility.schema'
-import { lookupBill, confirmUtilityPayment } from './utilities.adapter'
+import { lookupBill, confirmUtilityPayment, reconcileUtilityPayment } from './utilities.adapter'
 import { useUtilitiesPreview } from './useUtilitiesPreview'
 import type { UtilitiesView } from './types'
 import { normalizeVndAmount, useUtilityOrder } from './useUtilityOrder'
 import {
   BILL_PROVIDERS,
   formatUtilityTimestamp,
+  formatUtilityDiscount,
   getUtilityResultPresentation,
   normalizeVietnamesePhone,
   TOPUP_DENOMINATIONS,
@@ -112,12 +114,14 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
   const [amountConfirmed, setAmountConfirmed] = useState(false)
   const [pinOpen, setPinOpen] = useState(false)
   const [pin, setPin] = useState('')
+  const [confirmationState, setConfirmationState] = useState<'ready' | 'verifying' | 'processing'>('ready')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [lookupBusy, setLookupBusy] = useState(false)
   const intentId = useRef(globalThis.crypto.randomUUID())
   const busyRef = useRef(false)
   const mounted = useRef(true)
+  const openedResultOrder = useRef<string | null>(null)
   const utility = useUtilityOrder(ownerId)
   const normalizedPhone = normalizeVietnamesePhone(phone)
   const amountString = view === 'bill' ? bill?.amount ?? '' : amount
@@ -188,6 +192,7 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
       if (!mounted.current) return
       setPendingPayment({ order, paymentAmount: payment.amount, mismatch: payment.mismatched })
       setAmountConfirmed(!payment.mismatched)
+      setConfirmationState('ready')
       setPinOpen(false)
       setPin('')
       resetIntent()
@@ -199,8 +204,42 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
     }
   }, [amountString, bill, normalizedPhone, pendingPayment, provider, utility, view])
 
+  const openOrderResult = useCallback((targetOrderId: string) => {
+    if (!onOpenOrderResult || openedResultOrder.current === targetOrderId) return
+    openedResultOrder.current = targetOrderId
+    onOpenOrderResult(targetOrderId)
+  }, [onOpenOrderResult])
+
+  const checkConfirmation = useCallback(async () => {
+    if (busyRef.current || !pendingPayment?.order.paymentId) return
+    busyRef.current = true
+    setBusy(true)
+    setError('')
+    try {
+      const outcome = await reconcileUtilityPayment({
+        orderId: pendingPayment.order.orderId,
+        paymentId: pendingPayment.order.paymentId,
+      })
+      if (outcome.status === 'unknown') {
+        setConfirmationState('verifying')
+        setError(utilityErrorMessage(outcome.error))
+        return
+      }
+      setConfirmationState('processing')
+      openOrderResult(pendingPayment.order.orderId)
+    } catch (caught) {
+      if (mounted.current) {
+        setConfirmationState('verifying')
+        setError(utilityErrorMessage(caught))
+      }
+    } finally {
+      busyRef.current = false
+      if (mounted.current) setBusy(false)
+    }
+  }, [openOrderResult, pendingPayment])
+
   const submitPin = useCallback(async () => {
-    if (busyRef.current || !pendingPayment || !amountConfirmed) return
+    if (busyRef.current || !pendingPayment || !amountConfirmed || confirmationState !== 'ready') return
     if (!/^\d{6}$/.test(pin)) {
       setError('Mã PIN phải gồm đúng 6 chữ số.')
       return
@@ -210,21 +249,41 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
     setError('')
     try {
       if (!pendingPayment.order.paymentId) throw new Error('PAYMENT_ID_REQUIRED')
-      await confirmUtilityPayment({
+      const outcome = await confirmUtilityPayment({
+        orderId: pendingPayment.order.orderId,
         paymentId: pendingPayment.order.paymentId,
         pin,
         amount: pendingPayment.paymentAmount,
       })
-      setPin('')
-      onOpenOrderResult?.(pendingPayment.order.orderId)
+      if (outcome.status === 'unknown') {
+        setConfirmationState('verifying')
+        setPinOpen(false)
+        setError(utilityErrorMessage(outcome.error))
+        return
+      }
+      setConfirmationState('processing')
+      setPinOpen(false)
+      openOrderResult(pendingPayment.order.orderId)
     } catch (caught) {
-      if (mounted.current) setError(utilityErrorMessage(caught))
-      setPin('')
+      if (mounted.current) {
+        const code = caught && typeof caught === 'object' && 'code' in caught && typeof caught.code === 'string'
+          ? caught.code
+          : ''
+        const mayReenterPin =
+          ['PIN_INVALID', 'INVALID_PIN', 'PIN_LOCKED', 'TXN_TOKEN_EXPIRED', 'TRANSACTION_TOKEN_EXPIRED'].includes(code) ||
+          (caught instanceof ApiError && (caught.isNetwork || caught.isTimeout || caught.status >= 500))
+        setConfirmationState(mayReenterPin ? 'ready' : 'processing')
+        if (!mayReenterPin) setPinOpen(false)
+        setError(utilityErrorMessage(caught))
+      }
     } finally {
       busyRef.current = false
-      if (mounted.current) setBusy(false)
+      if (mounted.current) {
+        setPin('')
+        setBusy(false)
+      }
     }
-  }, [amountConfirmed, onOpenOrderResult, pendingPayment, pin])
+  }, [amountConfirmed, confirmationState, openOrderResult, pendingPayment, pin])
 
   const switchTab = (nextView: 'phone' | 'bill') => {
     if (pendingPayment || busy) return
@@ -233,7 +292,9 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
 
   const title = view === 'phone' ? 'Nạp điện thoại' : 'Thanh toán hóa đơn'
   const footerAction = pendingPayment
-    ? amountConfirmed
+    ? confirmationState !== 'ready'
+      ? <Button label="Kiểm tra lại kết quả" variant="secondary" loading={busy} loadingLabel="Đang kiểm tra…" disabled={busy} onPress={() => void checkConfirmation()} />
+      : amountConfirmed
       ? pinOpen
         ? <Button label="Xác nhận thanh toán" loading={busy} loadingLabel="Đang xác nhận…" disabled={!/^\d{6}$/.test(pin)} onPress={() => void submitPin()} />
         : <Button label={`Thanh toán ${formatVnd(pendingPayment.paymentAmount)} và nhập PIN`} disabled={busy} onPress={() => { setError(''); setPinOpen(true) }} />
@@ -355,8 +416,11 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
         </View>
       )}
 
+      {confirmationState === 'verifying' ? (
+        <Text style={styles.warning}>Đang xác minh kết quả. Không nhập lại PIN hoặc tạo đơn mới; chỉ kiểm tra trạng thái.</Text>
+      ) : null}
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      {pendingPayment ? (
+      {pendingPayment && confirmationState === 'ready' ? (
         <Button
           label="Kiểm tra trạng thái đơn"
           variant="secondary"
@@ -405,7 +469,7 @@ function OrderPaymentSummary({ pending }: { pending: PendingUtilityPayment }) {
       <Text style={styles.summaryTitle}>Xác nhận thanh toán</Text>
       <SummaryRow label="Mã đơn tiện ích" value={pending.order.orderId} />
       <SummaryRow label="Mệnh giá / hóa đơn" value={formatVnd(pending.order.amount.replace(/\.00$/, ''))} />
-      <SummaryRow label="Chiết khấu từ máy chủ" value={formatVnd(pending.order.discountAmount.replace(/\.00$/, ''))} />
+      <SummaryRow label="Chiết khấu từ máy chủ" value={formatUtilityDiscount(pending.order)} />
       <SummaryRow label="Số tiền Payment yêu cầu" value={formatVnd(pending.paymentAmount)} strong />
       {pending.mismatch ? (
         <Text style={styles.warning}>
@@ -505,7 +569,7 @@ function LiveUtilityResultScreen({ ownerId, orderId, onOpenHome, onRetry, ...nav
   const exitActions = navigation.actions?.filter((item) => item.label.includes('Về Ví') || item.label.includes('Lịch sử')) ?? []
   const home = onOpenHome ?? exitActions[0]?.onPress ?? navigation.onBack
   const resultTime = order ? formatUtilityTimestamp(order.createdAt) : ''
-  const discount = order ? order.discountAmount.replace(/\.00$/, '') : ''
+  const discount = order ? formatUtilityDiscount(order) : ''
   const baseAmount = order ? order.amount.replace(/\.00$/, '') : ''
   const normalizedPaymentAmount = normalizeVndAmount(paymentAmount)
 
@@ -538,7 +602,7 @@ function LiveUtilityResultScreen({ ownerId, orderId, onOpenHome, onRetry, ...nav
             <SummaryRow label="Mã giao dịch" value={order.orderId} />
             <SummaryRow label="Loại dịch vụ" value={order.type === 'TELCO_TOPUP' ? 'Nạp điện thoại' : 'Thanh toán hóa đơn'} />
             <SummaryRow label="Giá trị đơn" value={formatVnd(baseAmount)} />
-            <SummaryRow label="Chiết khấu từ máy chủ" value={formatVnd(discount)} />
+            <SummaryRow label="Chiết khấu từ máy chủ" value={discount} />
             <SummaryRow label="Số tiền Payment" value={paymentLoading ? 'Đang tải…' : normalizedPaymentAmount ? formatVnd(normalizedPaymentAmount) : 'Chưa có dữ liệu Payment'} strong />
             <SummaryRow label="Thời gian" value={resultTime} />
           </View>

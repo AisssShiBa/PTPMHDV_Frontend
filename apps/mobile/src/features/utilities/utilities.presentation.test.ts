@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import {
   formatUtilityTimestamp,
+  formatUtilityDiscount,
   getUtilityResultPresentation,
   normalizeVietnamesePhone,
   TOPUP_DENOMINATIONS,
@@ -41,14 +43,26 @@ describe('utility presentation', () => {
       .not.toBe(utilityErrorMessage({ code: 'BILL_NOT_FOUND' }))
     expect(utilityErrorMessage({ code: 'INSUFFICIENT_FUNDS' })).toContain('Số dư ví không đủ')
     expect(utilityErrorMessage({ code: 'LIMIT_EXCEEDED' })).toContain('hạn mức')
+    expect(utilityErrorMessage({ code: 'PIN_INVALID' })).toContain('Mã PIN không đúng')
+    expect(utilityErrorMessage({ code: 'PIN_LOCKED' })).toContain('tạm khóa')
+    expect(utilityErrorMessage({ code: 'TXN_TOKEN_EXPIRED' })).toContain('hết hạn')
   })
 
-  it('uses the server discount value and never calculates a client payable amount', () => {
+  it('formats the live discount from each server order and keeps the fixed percentage in preview only', () => {
     const first = createOrder('PENDING_PAYMENT', { discountAmount: '3000' })
     const second = createOrder('PENDING_PAYMENT', { discountAmount: '7000' })
 
-    expect(first.discountAmount).toBe('3000')
-    expect(second.discountAmount).toBe('7000')
+    expect(formatUtilityDiscount(first)).toBe('3.000 ₫')
+    expect(formatUtilityDiscount(second)).toBe('7.000 ₫')
+
+    const source = readFileSync(new URL('./UtilitiesScreen.tsx', import.meta.url), 'utf8')
+    const preview = source.slice(source.indexOf('function PhonePreviewFrame'), source.indexOf('function BillPreviewFrame'))
+    const liveForm = source.slice(source.indexOf('function LiveUtilitiesFormScreen'), source.indexOf('type PendingUtilityPayment'))
+    const liveSummary = source.slice(source.indexOf('function OrderPaymentSummary'), source.indexOf('function BillLookupSummary'))
+
+    expect(preview).toContain('Chiết khấu 3% (giả lập)')
+    expect(liveForm).not.toContain('3%')
+    expect(liveSummary).toContain('formatUtilityDiscount(pending.order)')
     expect(TOPUP_DENOMINATIONS).toEqual(['10000', '20000', '50000', '100000', '200000', '500000'])
   })
 

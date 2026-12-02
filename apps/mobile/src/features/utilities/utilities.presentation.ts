@@ -1,4 +1,5 @@
 import type { UtilityOrderDto } from './utility.schema'
+import { formatVnd } from '../../lib/money'
 
 // TEMP(contract-gap): the backend currently accepts only these fixed top-up denominations.
 export const TOPUP_DENOMINATIONS = ['10000', '20000', '50000', '100000', '200000', '500000'] as const
@@ -40,6 +41,18 @@ export function utilityErrorMessage(error: unknown): string {
       return 'Số dư ví không đủ để thanh toán.'
     case 'LIMIT_EXCEEDED':
       return 'Giao dịch vượt hạn mức hiện tại.'
+    case 'PIN_INVALID':
+    case 'INVALID_PIN':
+      return 'Mã PIN không đúng. Vui lòng nhập lại.'
+    case 'PIN_LOCKED':
+      return 'Mã PIN đã bị tạm khóa do nhập sai nhiều lần. Vui lòng thử lại sau.'
+    case 'TXN_TOKEN_EXPIRED':
+    case 'TRANSACTION_TOKEN_EXPIRED':
+      return 'Mã xác thực đã hết hạn. Vui lòng nhập lại PIN để xác thực giao dịch.'
+    case 'TXN_TOKEN_REUSED':
+      return 'Mã xác thực đã được sử dụng. Hãy kiểm tra trạng thái đơn, không xác nhận lại.'
+    case 'PAYMENT_EXPIRED':
+      return 'Giao dịch đã hết hạn. Hãy kiểm tra trạng thái đơn.'
     case 'CHECKOUT_NOT_CREATED':
       return 'Chưa tạo được yêu cầu thanh toán. Hãy kiểm tra trạng thái trước khi thử lại.'
     case 'VALIDATION_ERROR':
@@ -50,6 +63,10 @@ export function utilityErrorMessage(error: unknown): string {
       }
       return 'Không thể hoàn tất thao tác tiện ích. Vui lòng thử lại.'
   }
+}
+
+export function formatUtilityDiscount(order: Pick<UtilityOrderDto, 'discountAmount'>): string {
+  return formatVnd(order.discountAmount.replace(/\.00$/, ''))
 }
 
 export function utilityFailureMessage(reason: string | null | undefined): string {

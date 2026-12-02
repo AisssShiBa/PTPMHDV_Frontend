@@ -13,14 +13,15 @@
 | Test | Result | Limit |
 |---|---|---|
 | Mobile `npm run typecheck --workspace @finvault/mobile` | PASS | Static typecheck |
-| Mobile `npm run test --workspace @finvault/mobile` | PASS | 6 schema tests |
-| Frontend `npm run check` | FAIL | Dừng tại root typecheck do test KYC import dependency đã gỡ |
-| Frontend `npm run test:unit` | FAIL | 29/30 suite, 248 test pass; KycForm thiếu `@testing-library/user-event` |
-| OpenAPI `npm run contract:lint` | PASS with warnings | Warnings pre-exist or remain documented |
-| Docker `docker compose ps` | NOT_RUN | Docker Desktop daemon unavailable |
-| Notification/utility backend integration with PostgreSQL | NOT_RUN | PostgreSQL `localhost:5433` unavailable |
-| N08 live Web Admin ↔ mobile KYC | NOT_RUN | H02/K08 live environment not confirmed |
-| N09 broker outage/recovery live | NOT_RUN | Docker/RabbitMQ unavailable |
+| Mobile focused tests | PASS | 13 files / 52 tests |
+| Frontend `npm run check` | PASS | 0 lint errors, 16 warnings; 21 page files checked; build passed |
+| Frontend `npm run test:unit` | PASS | 30 suites / 262 tests |
+| OpenAPI `npm run contract:lint` | PASS with warnings | Contract valid; 203 warnings |
+| Gateway `npx tsc --noEmit` | PASS | Static typecheck |
+| Gateway `npm test` | PASS | 51 tests; run with ephemeral test-only `ACCESS_TOKEN_SECRET` |
+| Notification + Utilities backend tests on Docker DB/RabbitMQ | PASS | 103/103 + 42/42 tests |
+| N08 live Admin ↔ mobile KYC API | FAIL (partial flow passed) | Wallet DB tier became 1 but `GET /wallets/me` stayed at tier 0 and old daily limit |
+| N09 broker outage/recovery live | PASS | K=2, M=2; 4 events, 8 notifications, no duplicates; 31.55 s recovery |
 | Android emulator/physical-device realtime | NOT_RUN | No emulator/device session available |
 
 ## Scope completed
@@ -29,19 +30,21 @@
 - N02: notification adapters and real notification state hook; preview mode remains available.
 - N03: ticket auth, reconnect ticket callback, dedupe keys and HTTP polling fallback.
 - N04: utility lookup/top-up/bill adapters and server-backed status strings.
-- N05: utility order/adapters with idempotency headers; PIN/payment flow remains owned by existing shared auth/payment code.
+- N05: utility order/adapters with idempotency headers; indeterminate confirm reconciles Payment and order without a second confirm; PIN/payment core remains owned by shared auth/payment code.
 - N06: one utility status mapping and refund-only wallet refresh rule remain documented.
 - N07: stable device ID, SecureStore persistence, register/list/revoke adapters.
-- N08/N09: acceptance scope documented as NOT_RUN because required services/owners are unavailable.
+- N08: live API acceptance passed approval, rejection, resubmission, inbox and Socket.IO; Wallet API still reports tier 0 after Wallet DB tier 1, so overall result is FAIL.
+- N09: live broker outage/recovery and same-event replay acceptance PASS.
 - N10: this matrix and review handover.
 
 ## Fix prompt A status
 
 - N02: real hook state, optimistic read/count reconciliation and server refetch are implemented; page merge and user isolation are implemented. Notification 16 screen is connected with real/preview split, loading/error/empty/load-more and type mapping. Live screenshot is NOT_RUN.
-- N03: socket ticket auth callback, terminal 429/401/403 handling, dedupe, listener cleanup and AppState foreground/background lifecycle are implemented. Live broker/socket acceptance is NOT_RUN.
+- N03: socket ticket auth callback, terminal 429/401/403 handling, dedupe, listener cleanup and AppState foreground/background lifecycle are implemented. Ticket-authenticated Socket.IO was exercised in N08/N09; physical mobile runtime is NOT_RUN.
 - N05/N06: utility idempotency controller, payment amount comparison, polling, terminal-state stop and refunded-only wallet refresh signal are implemented without UI 17–19.
 - N07: SecureStore device ID uses crypto APIs only and exposes deterministic storage/generation errors. Device screen 27 is unchanged.
-- N08/N09: NOT_RUN; Docker and required owners/environment unavailable.
+- N08: API-level pass for the KYC flows and real notification delivery; wallet API tier/limit mismatch remains a FAIL. Mobile profile/tier cache invalidation and UI screenshot are NOT_RUN.
+- N09: PASS on isolated Docker stack; no emulator or throughput benchmark.
 
 ## Raw command results
 
@@ -52,23 +55,36 @@ Exit 0
 
 ```text
 npm run test --workspace @finvault/mobile
-Exit 0: 8 Test Files passed, 25 Tests passed
+Exit 0: 13 Test Files passed, 52 Tests passed
 ```
 
 ```text
 npm run check
-NOT_RUN/FAIL at root typecheck:
-src/features/user/components/KycForm.test.tsx(2,23): error TS2307:
-Cannot find module '@testing-library/user-event'
-
-Cause: dependency was removed by fix-prompt A scope cleanup; it is outside
-the approved mobile dependencies and not restored.
+Exit 0: lint 0 errors / 16 warnings; page scan 21 files with 0 import errors;
+typecheck and production build passed.
 ```
 
 ```text
 npm run test:unit
-FAIL: 29/30 suites, 248 tests passed. KycForm.test.tsx cannot resolve
-'@testing-library/user-event' after scope cleanup.
+PASS: 30 suites / 262 tests.
+```
+
+```text
+Notification backend integration on isolated Docker PostgreSQL/RabbitMQ: 103/103 PASS.
+Utilities backend tests on isolated Docker PostgreSQL/RabbitMQ: 42/42 PASS.
+Gateway: npx tsc --noEmit PASS; npm test PASS (41 + 6 + 4 tests).
+```
+
+```text
+N08 Docker: KYC submit/approve/reject/resubmit, Admin list, notifications API
+and ticket-authenticated Socket.IO passed. Wallet DB tier: 0 -> 1 with unchanged
+balance/heldBalance/ledger count; Wallet API still returned tier 0 and unchanged
+daily limit. Overall FAIL; isolated project and volumes cleaned.
+
+N09 Docker: K=2 baseline, M=2 while RabbitMQ was stopped; all 4 outbox events
+recovered in 31,550 ms; 8 notification rows, 4 distinct events, 4 inbox rows,
+0 duplicate event/user pairs, 0 missing events. Same event replayed twice was
+deduplicated. PASS; isolated project and volumes cleaned.
 ```
 
 ## Changed file groups
@@ -76,6 +92,9 @@ FAIL: 29/30 suites, 248 tests passed. KycForm.test.tsx cannot resolve
 - `apps/mobile/src/features/notifications/*`
 - `apps/mobile/src/features/devices/*`
 - `apps/mobile/src/features/utilities/*`
+- `gateway/src/app.ts`, `gateway/src/server.ts` (explicit Socket.IO upgrade proxy registration)
+- `tests/acceptance/n-live-support.mjs`, `n08-kyc-two-way.mjs`, `n09-broker-outage.mjs`
+- `tests/acceptance/README.md`
 - `apps/mobile/src/app/AppRoot.tsx`
 - `apps/mobile/src/lib/api.ts`
 - `docs/CONTRACT_OPEN_QUESTIONS.md`
@@ -90,6 +109,8 @@ FAIL: 29/30 suites, 248 tests passed. KycForm.test.tsx cannot resolve
 - Socket auth does not put access tokens in URLs or logs.
 - Device IDs use `expo-secure-store`.
 - Utility and ledger amounts remain decimal strings; no client float arithmetic was introduced.
+- Acceptance runs use synthetic accounts/documents, isolated credentials/ports/volumes and clean up their own Compose projects; no credentials were written to evidence.
+- Gateway `npm ci` reported 8 existing dependency audit advisories (3 moderate, 4 high, 1 critical); no package versions or manifests were changed as part of this work.
 
 ## N01–N10 đợt B — tiện ích và thiết bị
 
@@ -157,22 +178,26 @@ Exit 0
 npm run check
 lint: 0 errors, 16 warnings
 check:pages: quét 21 file; lỗi import 0; cảnh báo rà soát 0
-typecheck: FAIL
-src/features/user/components/KycForm.test.tsx(2,23): error TS2307:
-Cannot find module '@testing-library/user-event'
+typecheck: PASS
+production build: PASS
 ```
 
-`npm run test:unit`: 29/30 suites passed, 248 tests passed; suite KYC không resolve `@testing-library/user-event`. `npm run build`: dừng tại `tsc -b` vì cùng lỗi trên. Đây là lỗi dependency KYC đã có từ đợt A, ngoài phạm vi đợt B; không tự thêm lại dependency.
+`npm run test:unit`: 30 suites / 262 tests PASS. `npm run contract:lint`: contract
+valid, 203 warnings, exit 0.
 
 ```text
 adb devices -l
 NOT_RUN: adb is not installed or not on PATH
 ```
 
-Không có phiên emulator/thiết bị truy cập được để chụp luồng đăng nhập thật. Đã ghi `NOT_RUN` riêng cho N04/N05/N06/N07 tại `docs/evidence/N04|N05|N06|N07/screens/NOT_RUN.md`; không dùng ảnh preview làm bằng chứng. Bảng mã lỗi trên được kiểm bằng source Backend; không coi đây là kiểm thử live Backend trong đợt B.
+Không có phiên emulator/thiết bị truy cập được để chụp luồng đăng nhập thật. Đã
+ghi `NOT_RUN` riêng cho N04/N05/N06/N07 và N08 tại
+`docs/evidence/N04|N05|N06|N07|N08/screens/NOT_RUN.md`; không dùng ảnh preview
+làm bằng chứng. Bảng mã lỗi trên được kiểm bằng source Backend; không coi đây
+là kiểm thử live Backend trong đợt B.
 
 ### File scope đợt B
 
 - Mobile: `apps/mobile/src/app/AppRoot.tsx`, `apps/mobile/src/app/MobileNavigator.tsx`, `apps/mobile/src/app/navigation.ts`, `apps/mobile/src/features/devices/*`, `apps/mobile/src/features/utilities/*`.
-- Contract/docs: `packages/api-contract/openapi.yaml`, `docs/CONTRACT_OPEN_QUESTIONS.md`, `docs/handover/n10-handover.md`, `docs/evidence/N04|N05|N06|N07/screens/NOT_RUN.md`.
-- Không sửa Backend, package API client, hay logic auth/PIN/wallet cốt lõi.
+- Contract/docs: `packages/api-contract/openapi.yaml`, `docs/CONTRACT_OPEN_QUESTIONS.md`, `docs/handover/n10-handover.md`, N04–N09 evidence.
+- Backend: Gateway đăng ký WebSocket upgrade tường minh; thêm N08/N09 acceptance runners. Không sửa nghiệp vụ Auth/PIN/Wallet/KYC.

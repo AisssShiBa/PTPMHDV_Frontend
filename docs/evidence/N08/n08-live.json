@@ -1,0 +1,87 @@
+{
+  "scenario": "N08 live Admin API <-> mobile KYC API",
+  "status": "FAIL",
+  "composeProject": "finvault-acceptance-a1ddb96354b3",
+  "gateway": "http://127.0.0.1:63789",
+  "startedAt": "2026-12-02T09:16:05.736Z",
+  "command": "node tests/acceptance/n08-kyc-two-way.mjs",
+  "environment": "Isolated local Docker Compose; synthetic users and synthetic PNG documents",
+  "limitations": [
+    "API acceptance only; no Admin browser UI or mobile emulator was exercised.",
+    "No production or third-party KYC provider was used."
+  ],
+  "approval": {
+    "mobileStatus": "APPROVED",
+    "mobileTier": 1,
+    "adminStatus": "APPROVED",
+    "adminListStatus": "APPROVED",
+    "adminTier": 1,
+    "notificationTypes": [
+      "KYC_TIER_CHANGED",
+      "KYC_APPROVED"
+    ],
+    "socketTypes": [
+      "KYC_TIER_CHANGED",
+      "KYC_APPROVED"
+    ],
+    "walletBefore": {
+      "kycTier": 0,
+      "dailyLimit": "500000.00",
+      "monthlyLimit": "2000000.00"
+    },
+    "walletAfter": {
+      "kycTier": 0,
+      "dailyLimit": "500000.00",
+      "monthlyLimit": "2000000.00"
+    },
+    "walletApiMatchesApprovedTier": false,
+    "walletApiDailyLimitChanged": false,
+    "ledgerBefore": {
+      "balance": "0.00",
+      "heldBalance": "0.00",
+      "kycTier": 0,
+      "ledgerCount": 0
+    },
+    "ledgerAfter": {
+      "balance": "0.00",
+      "heldBalance": "0.00",
+      "kycTier": 1,
+      "ledgerCount": 0
+    }
+  },
+  "rejectionAndResubmission": {
+    "mobileStatusAfterReview": "REJECTED",
+    "adminStatusAfterResubmission": "PENDING",
+    "notificationType": "KYC_REJECTED",
+    "displayedReasonCharacters": 200,
+    "displayedReasonContainsControlCharacters": false,
+    "socketType": "KYC_REJECTED",
+    "ledgerBefore": {
+      "balance": "0.00",
+      "heldBalance": "0.00",
+      "kycTier": 0,
+      "ledgerCount": 0
+    },
+    "ledgerAfter": {
+      "balance": "0.00",
+      "heldBalance": "0.00",
+      "kycTier": 0,
+      "ledgerCount": 0
+    }
+  },
+  "notificationApi": {
+    "approvedUserTypes": [
+      "KYC_APPROVED",
+      "KYC_TIER_CHANGED"
+    ],
+    "rejectedUserTypes": [
+      "KYC_REJECTED"
+    ]
+  },
+  "gaps": [
+    "Wallet API reports KYC tier 0 after the isolated Wallet DB reached tier 1",
+    "Wallet API daily limit did not change after approval"
+  ],
+  "cleanup": "PASS",
+  "finishedAt": "2026-12-02T09:17:37.057Z"
+}
