@@ -10,3 +10,12 @@ export const utilityStatusView: Record<UtilityStatus, { label: string; tone: 'ne
   REFUNDED: { label: 'Đã hoàn tiền', tone: 'success' },
   REFUND_FAILED: { label: 'Hoàn tiền thất bại', tone: 'error' },
 }
+
+export function getUtilityStatusView(status: string): { label: string; tone: 'neutral' | 'success' | 'warning' | 'error' } {
+  if (status in utilityStatusView) return utilityStatusView[status as UtilityStatus]
+  return { label: 'Đang cập nhật', tone: 'neutral' }
+}
+
+export function isTerminalUtilityStatus(status: string): boolean {
+  return status === 'SUCCESS' || status === 'FAILED' || status === 'REFUNDED' || status === 'REFUND_FAILED'
+}

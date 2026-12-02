@@ -85,3 +85,9 @@ Nguồn Backend gần nhất: [seed H15/N20 và kết quả live](../../Backend/
 - Ticket socket luôn có thể gửi kèm `deviceId` sau đăng ký; backend từ chối khi thiết bị không còn active.
 - Utilities lấy amount thanh toán từ order/payment server; không cộng trừ số dư ở client.
 - Luồng KYC hai chiều cần H02/K08 live; chưa xác nhận trong workspace hiện tại.
+
+## Câu hỏi còn mở cho đợt A
+
+- Device ID: implementation uses `globalThis.crypto.randomUUID()` or `getRandomValues()` only. There is no fallback dependency; if Hermes/runtime has neither source, registration stops with `DeviceIdGenerationError` and the issue must be confirmed before adding a source.
+- Utility resume: order ID is kept only in current session memory. Backend has no confirmed list/resume endpoint, so app restart cannot recover an order without the caller retaining it externally.
+- N04/N07 screens 17/27 remain unchanged because discount/denomination source and device detail fields are not confirmed.
