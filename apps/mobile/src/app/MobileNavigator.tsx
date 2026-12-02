@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { Wallet, History, QrCode, UserRound } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { NavigationContainer, DefaultTheme, type CompositeScreenProps } from '@react-navigation/native'
@@ -13,6 +13,7 @@ import { FundingScreen } from '../features/funding'
 import { ProfileScreen } from '../features/profile'
 import { NotificationsScreen } from '../features/notifications'
 import { UtilitiesScreen } from '../features/utilities'
+import { DevicesScreen } from '../features/devices/DevicesScreen'
 import { QrScreen } from '../features/qr'
 import { colors, sizes, typography } from '../theme/tokens'
 import { FeaturePreview } from './FeaturePreview'
@@ -20,7 +21,13 @@ import { mobileTabs, nextPreviewStep, type FeatureRoute, type MobileStackParams,
 
 const Stack = createNativeStackNavigator<MobileStackParams>()
 const Tabs = createBottomTabNavigator<MobileTabParams>()
-const PreviewActions = createContext<{ onOpenAuth: () => void } | null>(null)
+const PreviewActions = createContext<{
+  onOpenAuth: () => void
+  userId?: string
+  onSignOut?: () => void
+  onOpenPreview?: () => void
+  statusMessage?: string
+} | null>(null)
 
 type TabProps<T extends keyof MobileTabParams> = CompositeScreenProps<
   BottomTabScreenProps<MobileTabParams, T>,
@@ -72,19 +79,31 @@ function ScanTab({ navigation }: TabProps<'Scan'>) {
 }
 
 function AccountTab({ navigation }: TabProps<'Account'>) {
-  const { onOpenAuth } = usePreviewActions()
-  return (
-    <ProfileScreen
-      view="account"
-      actions={[
+  const { onOpenAuth, userId, onSignOut, onOpenPreview, statusMessage } = usePreviewActions()
+  const actions = userId
+    ? [
+        { label: 'Xác minh KYC', onPress: () => navigation.navigate('Feature', { feature: 'profile', view: 'kyc' }) },
+        { label: 'Đổi PIN', onPress: () => navigation.navigate('Feature', { feature: 'auth', view: 'change' }) },
+        { label: 'Thiết bị đã đăng nhập', onPress: () => navigation.navigate('Devices') },
+        { label: 'Thông báo', onPress: () => navigation.navigate('Feature', { feature: 'notifications', view: 'list' }) },
+        { label: 'Đăng xuất', onPress: () => onSignOut?.() },
+        ...(onOpenPreview ? [{ label: 'Xem bản mẫu mobile', onPress: onOpenPreview }] : []),
+      ]
+    : [
         { label: 'Xác minh KYC', onPress: () => navigation.navigate('Feature', { feature: 'profile', view: 'kyc' }) },
         { label: 'Đổi PIN', onPress: () => navigation.navigate('Feature', { feature: 'auth', view: 'change' }) },
         { label: 'Thiết bị (chờ hỗ trợ)', onPress: () => navigation.navigate('Feature', { feature: 'auth', view: 'devices' }) },
         { label: 'Thông báo', onPress: () => navigation.navigate('Feature', { feature: 'notifications', view: 'list' }) },
         { label: 'Danh mục 25 khung', onPress: () => navigation.navigate('Catalog') },
         { label: 'Thử đăng nhập thật', onPress: onOpenAuth },
-      ]}
-    />
+      ]
+  return (
+    <View style={styles.accountRoot}>
+      {statusMessage ? <Text accessibilityRole="alert" style={styles.accountNotice}>{statusMessage}</Text> : null}
+      <View style={styles.accountBody}>
+        <ProfileScreen view="account" authUserId={userId} actions={actions} />
+      </View>
+    </View>
   )
 }
 
@@ -119,7 +138,7 @@ function MainTabs() {
 }
 
 function FeatureScreen({ route, navigation }: NativeStackScreenProps<MobileStackParams, 'Feature'>) {
-  const { onOpenAuth } = usePreviewActions()
+  const { onOpenAuth, userId } = usePreviewActions()
   const target = route.params
   const next = nextPreviewStep(target)
   const callbacks = {
@@ -154,7 +173,19 @@ function FeatureScreen({ route, navigation }: NativeStackScreenProps<MobileStack
     case 'funding': content = <FundingScreen view={target.view} {...callbacks} actions={actions} />; break
     case 'profile': content = <ProfileScreen view={target.view} {...callbacks} />; break
     case 'notifications': content = <NotificationsScreen view={target.view} {...callbacks} />; break
-    case 'utilities': content = <UtilitiesScreen view={target.view} origin={target.origin} {...callbacks} actions={actions} />; break
+    case 'utilities': content = (
+      <UtilitiesScreen
+        view={target.view}
+        origin={target.origin}
+        ownerId={userId}
+        orderId={target.orderId}
+        onOpenOrderResult={(orderId) => navigation.push('Feature', { feature: 'utilities', view: 'result', origin: target.view === 'bill' ? 'bill' : 'telco', orderId })}
+        onOpenHome={() => navigation.navigate('MainTabs', { screen: 'Wallet' })}
+        onRetry={(order) => navigation.push('Feature', { feature: 'utilities', view: order.type === 'TELCO_TOPUP' ? 'phone' : 'bill' })}
+        {...callbacks}
+        actions={actions}
+      />
+    ); break
     case 'qr': content = <QrScreen view={target.view} {...callbacks} />; break
   }
   return <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>{content}</ScreenChrome>
@@ -168,13 +199,28 @@ function CatalogScreen({ navigation }: NativeStackScreenProps<MobileStackParams,
   )
 }
 
-export function MobileNavigator({ onOpenAuth }: { onOpenAuth: () => void }) {
+function DevicesPage({ navigation }: NativeStackScreenProps<MobileStackParams, 'Devices'>) {
   return (
-    <PreviewActions.Provider value={{ onOpenAuth }}>
+    <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>
+      <DevicesScreen onBack={() => navigation.goBack()} />
+    </ScreenChrome>
+  )
+}
+
+export function MobileNavigator({ onOpenAuth, userId, onSignOut, onOpenPreview, statusMessage }: {
+  onOpenAuth: () => void
+  userId?: string
+  onSignOut?: () => void
+  onOpenPreview?: () => void
+  statusMessage?: string
+}) {
+  return (
+    <PreviewActions.Provider value={{ onOpenAuth, userId, onSignOut, onOpenPreview, statusMessage }}>
       <NavigationContainer theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: colors.primary, background: colors.background, card: colors.surface, text: colors.text, border: colors.border } }}>
         <Stack.Navigator screenOptions={{ headerShown: false, headerTintColor: colors.text, headerBackTitle: 'Quay lại', contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
           <Stack.Screen name="Feature" component={FeatureScreen} options={{ title: 'Bản mẫu FinVault' }} />
+          <Stack.Screen name="Devices" component={DevicesPage} options={{ title: 'Thiết bị đã đăng nhập' }} />
           <Stack.Screen name="Catalog" component={CatalogScreen} options={{ title: 'Danh mục khung' }} />
         </Stack.Navigator>
       </NavigationContainer>
@@ -183,5 +229,8 @@ export function MobileNavigator({ onOpenAuth }: { onOpenAuth: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  accountRoot: { flex: 1 },
+  accountBody: { flex: 1 },
+  accountNotice: { ...typography.caption, color: colors.error, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.errorBackground },
   scanTab: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary, borderWidth: 4, borderColor: colors.background, alignItems: 'center', justifyContent: 'center', marginTop: -22 },
 })

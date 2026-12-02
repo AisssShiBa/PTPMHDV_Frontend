@@ -1,8 +1,8 @@
-import type { UtilityStatus } from './types'
+import type { KnownUtilityStatus } from './types'
 
-export const utilityStatusView: Record<UtilityStatus, { label: string; tone: 'neutral' | 'success' | 'warning' | 'error' }> = {
-  PENDING_PAYMENT: { label: 'Chờ thanh toán', tone: 'warning' },
-  PAID: { label: 'Đã thanh toán', tone: 'neutral' },
+export const utilityStatusView: Record<KnownUtilityStatus, { label: string; tone: 'neutral' | 'success' | 'warning' | 'error' }> = {
+  PENDING_PAYMENT: { label: 'Đang xử lý', tone: 'warning' },
+  PAID: { label: 'Đang xử lý', tone: 'warning' },
   PROVIDER_PENDING: { label: 'Đang xử lý nhà cung cấp', tone: 'warning' },
   SUCCESS: { label: 'Thành công', tone: 'success' },
   FAILED: { label: 'Thất bại', tone: 'error' },
@@ -12,7 +12,7 @@ export const utilityStatusView: Record<UtilityStatus, { label: string; tone: 'ne
 }
 
 export function getUtilityStatusView(status: string): { label: string; tone: 'neutral' | 'success' | 'warning' | 'error' } {
-  if (status in utilityStatusView) return utilityStatusView[status as UtilityStatus]
+  if (Object.prototype.hasOwnProperty.call(utilityStatusView, status)) return utilityStatusView[status as KnownUtilityStatus]
   return { label: 'Đang cập nhật', tone: 'neutral' }
 }
 

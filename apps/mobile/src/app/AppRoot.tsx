@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, AppState, Platform, StyleSheet, Text } from 'react-native'
 import { ApiError } from '@finvault/api-client'
 import { Button } from '../components/Button'
 import { Screen } from '../components/Screen'
@@ -8,7 +8,8 @@ import { useNotificationSummary, NotificationRealtime } from '../features/notifi
 import { getOrCreateDeviceId, registerDevice } from '../features/devices/devices.adapter'
 import { baseURL } from '../lib/api'
 import { errorMessage } from '../lib/errors'
-import { colors, radii, spacing, typography } from '../theme/tokens'
+import { colors, typography } from '../theme/tokens'
+import { getDevicePlatform } from '../features/devices/devices.presentation'
 import { MobileNavigator } from './MobileNavigator'
 import { resolveStartMode } from './navigation'
 
@@ -36,7 +37,7 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
     void (async () => {
       try {
         const deviceId = await getOrCreateDeviceId()
-        await registerDevice(deviceId)
+        await registerDevice(deviceId, getDevicePlatform(Platform.OS))
         if (!active) return
         realtime = new NotificationRealtime({
           baseUrl: baseURL,
@@ -97,29 +98,16 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
   }
 
   if (auth.session) {
+    const statusMessage = realtimeError || notifications.errorMessage ||
+      (notifications.unreadCount === null ? '' : `Thông báo chưa đọc: ${notifications.unreadCount}`)
     return (
-      <Screen contentContainerStyle={styles.centered}>
-        <View style={styles.card}>
-          <Text style={styles.title}>Xin chào {auth.session.user.firstName || auth.session.user.id}</Text>
-          <Text style={styles.body}>
-            Thông báo chưa đọc: {notifications.errorMessage
-              ? 'Chưa tải được'
-              : notifications.unreadCount ?? 'Đang tải...'}
-          </Text>
-          {notifications.errorMessage ? (
-            <Text style={styles.error}>{notifications.errorMessage}</Text>
-          ) : null}
-          {realtimeError ? <Text style={styles.error}>{realtimeError}</Text> : null}
-          {auth.errorMessage ? <Text style={styles.error}>{auth.errorMessage}</Text> : null}
-          <Button
-            label="Đăng xuất"
-            loading={auth.signingOut}
-            loadingLabel="Đang đăng xuất…"
-            onPress={() => void auth.signOut()}
-          />
-          {__DEV__ && onPreview ? <Button label="Xem bản mẫu mobile" variant="secondary" onPress={onPreview} /> : null}
-        </View>
-      </Screen>
+      <MobileNavigator
+        onOpenAuth={() => {}}
+        userId={auth.session.user.id}
+        onSignOut={() => void auth.signOut()}
+        onOpenPreview={onPreview}
+        statusMessage={statusMessage}
+      />
     )
   }
 
@@ -157,16 +145,5 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
 
 const styles = StyleSheet.create({
   centered: { alignItems: 'center', justifyContent: 'center' },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.card,
-    gap: spacing.lg,
-    maxWidth: 440,
-    padding: spacing.xl,
-    width: '100%',
-  },
-  title: { ...typography.screenTitle, color: colors.text },
-  body: { ...typography.body, color: colors.text },
   muted: { ...typography.label, color: colors.textMuted, textAlign: 'center' },
-  error: { ...typography.label, color: colors.error },
 })

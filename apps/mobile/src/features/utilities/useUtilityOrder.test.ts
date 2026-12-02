@@ -48,7 +48,16 @@ describe('utility order controller', () => {
     expect(result.mismatched).toBe(true)
   })
 
-  it('stops polling at REFUND_REQUESTED only after refresh threshold', async () => {
+  it('compares the Payment amount to the submitted form amount, not a client-calculated amount', async () => {
+    const controller = new UtilityOrderController('u1', {
+      getPayment: vi.fn(async () => ({ amount: '97000.00' })),
+    })
+    const result = await controller.getPaymentAmount(order('PENDING_PAYMENT'), '100000')
+
+    expect(result).toEqual({ amount: '97000', mismatched: true })
+  })
+
+  it('does not refresh the wallet when polling confirms a successful purchase', async () => {
     const refreshWallet = vi.fn(async () => undefined)
     const getOrder = vi.fn(async () => order('SUCCESS'))
     const controller = new UtilityOrderController('u1', { getOrder, refreshWallet })
@@ -75,6 +84,21 @@ describe('utility order controller', () => {
     expect(updates).toContain('REFUNDED')
     expect(refreshWallet).toHaveBeenCalledTimes(1)
     vi.useRealTimers()
+  })
+
+  it('stops at REFUND_FAILED without refreshing wallet data', async () => {
+    const refreshWallet = vi.fn(async () => undefined)
+    const getOrder = vi.fn(async () => order('REFUND_FAILED'))
+    const controller = new UtilityOrderController('u1', { getOrder, refreshWallet })
+    const updates: string[] = []
+
+    controller.poll(order('PENDING_PAYMENT').orderId, (value) => updates.push(value.status))
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(updates).toContain('REFUND_FAILED')
+    expect(refreshWallet).not.toHaveBeenCalled()
+    controller.destroy()
   })
 
   it('destroy cancels polling timers', () => {

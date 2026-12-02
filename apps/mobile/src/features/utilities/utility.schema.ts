@@ -16,7 +16,7 @@ const vndString = z.union([z.string().regex(/^\d+(?:\.00)?$/), z.number().int().
 export const utilityOrderSchema = z.object({
   orderId: z.string().uuid(),
   type: z.enum(['TELCO_TOPUP', 'BILL_PAY']),
-  status: z.enum(['PENDING_PAYMENT', 'PAID', 'PROVIDER_PENDING', 'SUCCESS', 'FAILED', 'REFUND_REQUESTED', 'REFUNDED', 'REFUND_FAILED']),
+  status: z.string().min(1),
   amount: vndString,
   discountAmount: vndString,
   target: z.string().min(1),

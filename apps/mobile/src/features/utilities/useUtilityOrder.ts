@@ -1,22 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { PinVerifyResponse } from '@finvault/api-client'
 import { api } from '../../lib/api'
 import { syncWalletAfterOrder } from '../wallet/wallet.sync'
 import { createPhoneTopup, getUtilityOrder, payBill } from './utilities.adapter'
 import type { UtilityOrderDto } from './utility.schema'
 
-export interface UtilityCreatePayload {
-  intentId: string
-  formAmount: string
-  payload: { phone: string; amount: string } | { provider: string; customerCode: string; amount: string }
-  kind: 'topup' | 'bill'
-}
+export type UtilityCreatePayload =
+  | {
+    intentId: string
+    formAmount: string
+    kind: 'topup'
+    payload: { phone: string; amount: string }
+  }
+  | {
+    intentId: string
+    formAmount: string
+    kind: 'bill'
+    payload: { provider: string; customerCode: string; amount: string }
+  }
 
 export interface UtilityOrderDeps {
   createTopup?: (payload: { phone: string; amount: string }, idempotencyKey: string) => Promise<UtilityOrderDto>
   createBill?: (payload: { provider: string; customerCode: string; amount: string }, idempotencyKey: string) => Promise<UtilityOrderDto>
   getOrder?: (orderId: string) => Promise<UtilityOrderDto>
   getPayment?: (paymentId: string) => Promise<{ amount: string }>
-  verifyPin?: (payload: { pin: string; paymentId: string; amount: string }) => Promise<unknown>
+  verifyPin?: (payload: { pin: string; paymentId: string; amount: string }) => Promise<PinVerifyResponse>
   refreshWallet?: (ownerId: string) => Promise<unknown>
   generateKey?: () => string
   now?: () => number
@@ -47,25 +55,31 @@ export class UtilityOrderController {
     const key = this.createKey(input.intentId)
     let order: UtilityOrderDto
     if (input.kind === 'topup') {
-      order = await (this.deps.createTopup ?? createPhoneTopup)(input.payload as { phone: string; amount: string }, key)
+      order = await (this.deps.createTopup ?? createPhoneTopup)(input.payload, key)
     } else {
-      order = await (this.deps.createBill ?? payBill)(input.payload as { provider: string; customerCode: string; amount: string }, key)
+      order = await (this.deps.createBill ?? payBill)(input.payload, key)
     }
     this.resumedOrder = order
     return order
   }
 
-  async getPaymentAmount(order: UtilityOrderDto): Promise<{ amount: string; mismatched: boolean }> {
+  async getPaymentAmount(order: UtilityOrderDto, expectedFormAmount = order.amount): Promise<{ amount: string; mismatched: boolean }> {
     if (!order.paymentId) return { amount: '', mismatched: false }
     const payment = await (this.deps.getPayment ?? ((paymentId: string) =>
       api.payments.getById(paymentId)
     ))(order.paymentId)
-    const formAmount = normalizeVndAmount(order.amount)
+    const formAmount = normalizeVndAmount(expectedFormAmount)
     const paymentAmount = normalizeVndAmount(payment.amount)
     return { amount: paymentAmount, mismatched: Boolean(formAmount) && formAmount !== paymentAmount }
   }
 
-  async verifyPin(pin: string, order: UtilityOrderDto, amount: string): Promise<unknown> {
+  async refreshOrder(orderId: string): Promise<UtilityOrderDto> {
+    const updated = await (this.deps.getOrder ?? getUtilityOrder)(orderId)
+    this.resumedOrder = updated
+    return updated
+  }
+
+  async verifyPin(pin: string, order: UtilityOrderDto, amount: string): Promise<PinVerifyResponse> {
     if (!order.paymentId) throw new Error('PAYMENT_ID_REQUIRED')
     const verify = this.deps.verifyPin ?? ((payload: { pin: string; paymentId: string; amount: string }) => api.pin.verify(payload))
     return verify({ pin, paymentId: order.paymentId, amount })
@@ -76,26 +90,43 @@ export class UtilityOrderController {
     return syncWalletAfterOrder(ownerId, { reason: 'refund', scope: 'wallet-and-ledger' })
   }
 
-  poll(orderId: string, onUpdate: (order: UtilityOrderDto) => void): () => void {
+  poll(orderId: string, onUpdate: (order: UtilityOrderDto) => void, onError?: (error: unknown) => void): () => void {
     let delay = 1000
     const getOrder = this.deps.getOrder ?? getUtilityOrder
     let cancelled = false
+
+    const schedule = (delayMs: number) => {
+      const timer = setTimeout(() => {
+        this.timers.delete(timer)
+        void tick()
+      }, delayMs)
+      this.timers.add(timer)
+    }
 
     const tick = async () => {
       if (cancelled || this.stopped) return
       try {
         const order = await getOrder(orderId)
+        if (cancelled || this.stopped) return
         onUpdate(order)
         if (['SUCCESS', 'FAILED', 'REFUNDED', 'REFUND_FAILED'].includes(order.status)) {
-          if (order.status === 'REFUNDED') void this.refreshRefund(this.ownerId)
+          if (order.status === 'REFUNDED') {
+            try {
+              await this.refreshRefund(this.ownerId)
+            } catch (error) {
+              onError?.(error)
+            }
+          }
           return
         }
         delay = delay >= 5000 ? 10000 : Math.min(delay * 2, 5000)
-        const timer = setTimeout(tick, delay)
-        this.timers.add(timer)
-      } catch {
-        const timer = setTimeout(tick, delay)
-        this.timers.add(timer)
+        schedule(delay)
+      } catch (error) {
+        if (!cancelled && !this.stopped) {
+          onError?.(error)
+          delay = delay >= 5000 ? 10000 : Math.min(delay * 2, 5000)
+          schedule(delay)
+        }
       }
     }
 
@@ -120,20 +151,44 @@ export class UtilityOrderController {
 
 export function useUtilityOrder(ownerId: string) {
   const [order, setOrder] = useState<UtilityOrderDto | null>(null)
-  const [controller] = useState(() => new UtilityOrderController(ownerId))
+  const controller = useMemo(() => new UtilityOrderController(ownerId), [ownerId])
 
   useEffect(() => () => controller.destroy(), [controller])
 
+  const createOrder = useCallback(async (input: UtilityCreatePayload) => {
+    const created = await controller.createOrder(input)
+    setOrder(created)
+    return created
+  }, [controller])
+
+  const poll = useCallback(
+    (orderId: string, onError?: (error: unknown) => void) => controller.poll(orderId, setOrder, onError),
+    [controller],
+  )
+
+  const refreshOrder = useCallback(async (orderId: string) => {
+    const updated = await controller.refreshOrder(orderId)
+    setOrder(updated)
+    return updated
+  }, [controller])
+
+  const getPaymentAmount = useCallback(
+    (current: UtilityOrderDto, expectedFormAmount?: string) => controller.getPaymentAmount(current, expectedFormAmount),
+    [controller],
+  )
+
+  const verifyPin = useCallback(
+    (pin: string, current: UtilityOrderDto, amount: string) => controller.verifyPin(pin, current, amount),
+    [controller],
+  )
+
   return {
     order,
-    createOrder: async (input: UtilityCreatePayload) => {
-      const created = await controller.createOrder(input)
-      setOrder(created)
-      return created
-    },
-    poll: (orderId: string) => controller.poll(orderId, setOrder),
-    resume: () => controller.resume(),
-    getPaymentAmount: (current: UtilityOrderDto) => controller.getPaymentAmount(current),
-    verifyPin: (pin: string, current: UtilityOrderDto, amount: string) => controller.verifyPin(pin, current, amount),
+    createOrder,
+    poll,
+    refreshOrder,
+    resume: useCallback(() => controller.resume(), [controller]),
+    getPaymentAmount,
+    verifyPin,
   }
 }

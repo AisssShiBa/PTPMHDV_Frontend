@@ -78,9 +78,12 @@ export async function listDevices(): Promise<NotificationDeviceDto[]> {
   }
 }
 
-export async function registerDevice(deviceId: string): Promise<NotificationDeviceDto> {
+export async function registerDevice(
+  deviceId: string,
+  platform: NotificationDeviceDto['platform'] = 'ANDROID',
+): Promise<NotificationDeviceDto> {
   try {
-    const response = await api.http.post<ApiResponse<unknown>>('/notifications/devices', { deviceId, platform: 'ANDROID' })
+    const response = await api.http.post<ApiResponse<unknown>>('/notifications/devices', { deviceId, platform })
     const device = unwrap(response.data)
     const parsed = notificationDeviceSchema.safeParse(device)
     if (!parsed.success) throw new Error('INVALID_DEVICE_RESPONSE')
