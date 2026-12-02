@@ -2284,6 +2284,75 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
 
+  /utilities/topup/options:
+    get:
+      tags: [Utilities]
+      summary: Proposed top-up options contract (not implemented)
+      description: |
+        Proposal only. The server is the sole source of supported denominations,
+        discount amounts and payable amounts. Values are integer VND strings and
+        discount calculations must use the same discountFor rule as order creation.
+      x-proposed: true
+      x-backend-service: utilities-service
+      responses:
+        '200':
+          description: Proposed denomination and server-calculated discount options
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [currency, denominations, discountPercent]
+                    properties:
+                      currency: { type: string, enum: [VND] }
+                      discountPercent: { type: string, pattern: '^\d+$' }
+                      denominations:
+                        type: array
+                        items:
+                          type: object
+                          required: [amount, discountAmount, payableAmount]
+                          properties:
+                            amount: { type: string, pattern: '^\d+$' }
+                            discountAmount: { type: string, pattern: '^\d+$' }
+                            payableAmount: { type: string, pattern: '^\d+$' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /utilities/providers:
+    get:
+      tags: [Utilities]
+      summary: Proposed utility provider catalog contract (not implemented)
+      description: |
+        Proposal only. The backend currently accepts a free-form provider string;
+        this catalog must not be treated as live until the service validates and uses it.
+      x-proposed: true
+      x-backend-service: utilities-service
+      responses:
+        '200':
+          description: Proposed providers grouped by utility category
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [providers]
+                    properties:
+                      providers:
+                        type: array
+                        items:
+                          type: object
+                          required: [code, name, category]
+                          properties:
+                            code: { type: string }
+                            name: { type: string }
+                            category: { type: string, enum: [ELECTRICITY, WATER, INTERNET] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /utilities/bills/pay:
     post:
       tags: [Utilities]
@@ -3192,6 +3261,10 @@ paths:
     $ref: '#/paths/~1funding~1vnpay~1return'
   /api/utilities/topup:
     $ref: '#/paths/~1utilities~1topup'
+  /api/utilities/topup/options:
+    $ref: '#/paths/~1utilities~1topup~1options'
+  /api/utilities/providers:
+    $ref: '#/paths/~1utilities~1providers'
   /api/utilities/bills/lookup:
     $ref: '#/paths/~1utilities~1bills~1lookup'
   /api/utilities/bills/pay:

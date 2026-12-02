@@ -90,3 +90,89 @@ FAIL: 29/30 suites, 248 tests passed. KycForm.test.tsx cannot resolve
 - Socket auth does not put access tokens in URLs or logs.
 - Device IDs use `expo-secure-store`.
 - Utility and ledger amounts remain decimal strings; no client float arithmetic was introduced.
+
+## N01–N10 đợt B — tiện ích và thiết bị
+
+### Commit đợt B
+
+- Mobile implementation: `64d4117a01d1e97dc138a174abf0907836f25385` (`feat(mobile): connect live utility and device screens [N04-N07]`).
+- Tài liệu, OpenAPI đề xuất và NOT_RUN evidence được commit riêng sau phần triển khai.
+
+### Trạng thái màn mobile
+
+- **N04/N05 — Nạp điện thoại và hóa đơn:** đã nối các API hiện có, lấy chiết khấu từ `order.discountAmount`, lấy số tiền xác nhận/PIN từ `Payment`, giữ cùng Idempotency-Key khi thử lại cùng ý định, khóa gửi trùng và giữ preview/fixture.
+- **N06 — Kết quả tiện ích:** màn nhận `orderId`, đọc order/Payment, poll nhanh rồi chậm và dừng ở `SUCCESS`, `FAILED`, `REFUNDED`, `REFUND_FAILED`. `PROVIDER_PENDING` được ghi “Đang xử lý nhà cung cấp”; chỉ đồng bộ ví khi server xác nhận `REFUNDED`. Trạng thái lạ hiển thị an toàn.
+- **N07 — Thiết bị:** màn thật có skeleton/lỗi/rỗng/danh sách, refresh, tự đăng ký device ID hiện tại nếu chưa có trong danh sách, nhóm hiện tại/khác, xác nhận thu hồi và rollback UI khi API lỗi. Không hiển thị push token/OS version/IP/location; không có “Đăng xuất tất cả”; không cho thu hồi thiết bị hiện tại.
+- **Preview:** `EXPO_PUBLIC_START_MODE=preview` và fixture của màn tiện ích vẫn giữ. Các mệnh giá/provider còn thiếu contract được gắn nhãn tạm; lưới nhà mạng không hiển thị.
+- **PIN/auth:** dùng bridge gọi `api.pin.verify` và `api.payments.confirm` hiện có; không sửa logic đăng nhập, lưu token hoặc logic PIN cốt lõi.
+- **Nguồn thiết kế:** không tìm thấy `stitch/20.png`, `stitch/16.png`, `stitch/30.png` trong các vị trí đã kiểm. Theo xác nhận của Đạt, dùng khung mobile hiện có; không tuyên bố đã đối chiếu pixel-perfect.
+
+### Bảng ghép route cho Đạt
+
+| Component / import | Tham số, props | Hook / API | Điều kiện hiển thị |
+|---|---|---|---|
+| `DevicesScreen` — `apps/mobile/src/features/devices/DevicesScreen.tsx`; được bọc bởi `DevicesPage` trong `apps/mobile/src/app/MobileNavigator.tsx` | Không có route param; nhận `ScaffoldNavigation` (navigator hiện truyền `onBack`). | `getOrCreateDeviceId`, `listDevices`, `registerDevice`, `revokeDevice`; `getDevicePlatform(Platform.OS)`. | Chỉ mở từ mục Tài khoản → Thiết bị đã đăng nhập trong authenticated `MobileNavigator`; `userId`/session được truyền từ `AppRoot`. |
+| `UtilitiesScreen` — export từ `apps/mobile/src/features/utilities/index.ts`; gọi trong `FeatureScreen` | `UtilitiesScreenProps`: `view: 'phone' | 'bill' | 'result'`, `origin?`, `ownerId?`, `orderId?`, `onOpenOrderResult?`, `onOpenHome?`, `onRetry?`, cùng `ScaffoldNavigation`. Route `FeatureRoute` thêm `feature: 'utilities'`. | Form thật: `useUtilityOrder(ownerId)`, `lookupBill`, `confirmUtilityPayment`; kết quả thật: `useUtilityOrder(ownerId)`, `GET /utilities/orders/{id}`, `GET /payments/{paymentId}`. | Có `ownerId` từ session thật: form hoặc kết quả live; kết quả cần `orderId`. Không có `ownerId`: dùng preview/fixture. Wallet tab mở trực tiếp `phone` hoặc `bill`; thanh toán thành công sau PIN đẩy route `result` với `orderId`. |
+| `LiveUtilityResultScreen` — component nội bộ của `UtilitiesScreen` | Không export riêng; nhận `ownerId`, `orderId`, callbacks điều hướng từ `UtilitiesScreen`. | Cùng hook `useUtilityOrder`; chỉ `REFUNDED` gọi `syncWalletAfterOrder`. | `UtilitiesScreen` nhận `view='result'` và `ownerId`; thiếu `orderId` hiện lỗi rõ và không poll một endpoint giả. |
+
+### Bảng 10 kịch bản hóa đơn — đã đối chiếu source
+
+| # | Kịch bản Stitch | Backend / mã lỗi / trạng thái | Nội dung UI | Kết nối | Source Backend (`file:line`) |
+|---|---|---|---|---|---|
+| 1 | Cần trả | Lookup 200; sandbox trả `amount` dương cùng `provider`, `customerCode`, `customerName`, `period`. | Hiển thị dữ liệu lookup và đúng số tiền server trả. | Nối thật | `utilities-service/src/controllers/utilityController.ts:95-107`; `utilities-service/src/services/billService.ts:14-44` |
+| 2 | Không nợ cước | Không có trạng thái no-debt; lookup thành công luôn trả amount dương. | Tình huống minh họa “Không có hóa đơn · Bản mẫu”; handler chỉ cập nhật state cục bộ, không gọi lookup. | Bản mẫu | `utilities-service/src/services/billService.ts:28-44` |
+| 3 | Sai mã khách hàng | `400 INVALID_CUSTOMER_CODE` khi định dạng/đuôi không hợp lệ; sandbox đuôi `11` trả `422 BILL_NOT_FOUND`. | Hai mã có thông điệp tiếng Việt khác nhau; lỗi lookup có thể thử lại. | Nối thật | `utilities-service/src/validations/utility.validation.ts:35-60`; `utilities-service/src/services/billService.ts:14-30` |
+| 4 | Lỗi đối tác EVN | Sandbox đuôi `22`: `504 PROVIDER_TIMEOUT`; outcome thanh toán không rõ: `502 UPSTREAM_UNAVAILABLE`. | Thông báo nhà cung cấp tạm thời không phản hồi; không báo thất bại chắc chắn cho outcome không rõ. | Nối thật | `utilities-service/src/services/billService.ts:31-33`; `utilities-service/src/services/orderService.ts:188-203` |
+| 5 | Đã thanh toán | Lookup không trả trạng thái hóa đơn đã thanh toán. | Tình huống “Đã thanh toán · Bản mẫu”; không gọi API. | Bản mẫu | `utilities-service/src/services/billService.ts:14-44` |
+| 6 | Thiếu số dư | Payment/Wallet có thể trả `INSUFFICIENT_BALANCE` hoặc `INSUFFICIENT_FUNDS`; lỗi checkout 4xx xác định được Utilities chuyển mã về client. | Hiển thị “Số dư ví không đủ”; `UPSTREAM_UNAVAILABLE` vẫn là trạng thái chưa rõ, không thử bằng key khác. | Nối thật theo mã backend trả | `utilities-service/src/services/paymentClient.ts:10-15,43-61`; `utilities-service/src/services/orderService.ts:188-203`; `wallet-service/src/utils/wallet.helpers.ts:39` |
+| 7 | Vượt hạn mức ngày | Wallet phát `LIMIT_EXCEEDED` cho per-transaction/day/month; Payment checkout xác định lỗi được Utilities chuyển mã về client. | Hiển thị lỗi hạn mức bằng tiếng Việt; không tự tính số tiền/giới hạn phía client. | Nối thật theo mã backend trả | `wallet-service/src/services/limit.service.ts:106-188`; `utilities-service/src/services/paymentClient.ts:43-61`; `utilities-service/src/services/orderService.ts:188-203` |
+| 8 | Thanh toán thành công | Order `SUCCESS` sau provider outcome `SUCCESS`. | Thành công; nút về trang chủ. | Nối thật | `utilities-service/src/services/fulfillmentService.ts:83-94` |
+| 9 | Chờ đối soát | Backend không có trạng thái “đối soát”; gần nhất là `PROVIDER_PENDING` khi provider outcome timeout. | “Đang xử lý nhà cung cấp”; không báo thành công, tiếp tục poll. | Nối thật, nhãn khác thiết kế | `utilities-service/src/services/fulfillmentService.ts:96-107`; `utilities-service/README.md:21-27` |
+| 10 | Thanh toán thất bại | Checkout bị Payment từ chối xác định → `FAILED`; provider fulfillment báo `FAILED` thì order vào `REFUND_REQUESTED`, rồi `REFUNDED` hoặc `REFUND_FAILED` (không chuyển thẳng sang `FAILED`). | `FAILED` hiển thị lý do đã làm sạch; các trạng thái hoàn tiền có nhãn riêng. Ví dụ provider từ chối đi theo nhánh hoàn tiền. | Nối thật | `utilities-service/src/services/orderService.ts:188-203`; `utilities-service/src/services/fulfillmentService.ts:32-57,96-100` |
+
+### Kiểm tra đợt B và giới hạn bằng chứng
+
+```text
+npm run typecheck --workspace @finvault/mobile
+> tsc --noEmit
+Exit 0
+```
+
+```text
+npm run test --workspace @finvault/mobile
+Test Files  12 passed (12)
+Tests       44 passed (44)
+Exit 0
+```
+
+```text
+npm run contract:lint
+packages\api-contract\openapi.yaml: validated
+Woohoo! Your API description is valid.
+You have 203 warnings.
+Exit 0
+```
+
+```text
+npm run check
+lint: 0 errors, 16 warnings
+check:pages: quét 21 file; lỗi import 0; cảnh báo rà soát 0
+typecheck: FAIL
+src/features/user/components/KycForm.test.tsx(2,23): error TS2307:
+Cannot find module '@testing-library/user-event'
+```
+
+`npm run test:unit`: 29/30 suites passed, 248 tests passed; suite KYC không resolve `@testing-library/user-event`. `npm run build`: dừng tại `tsc -b` vì cùng lỗi trên. Đây là lỗi dependency KYC đã có từ đợt A, ngoài phạm vi đợt B; không tự thêm lại dependency.
+
+```text
+adb devices -l
+NOT_RUN: adb is not installed or not on PATH
+```
+
+Không có phiên emulator/thiết bị truy cập được để chụp luồng đăng nhập thật. Đã ghi `NOT_RUN` riêng cho N04/N05/N06/N07 tại `docs/evidence/N04|N05|N06|N07/screens/NOT_RUN.md`; không dùng ảnh preview làm bằng chứng. Bảng mã lỗi trên được kiểm bằng source Backend; không coi đây là kiểm thử live Backend trong đợt B.
+
+### File scope đợt B
+
+- Mobile: `apps/mobile/src/app/AppRoot.tsx`, `apps/mobile/src/app/MobileNavigator.tsx`, `apps/mobile/src/app/navigation.ts`, `apps/mobile/src/features/devices/*`, `apps/mobile/src/features/utilities/*`.
+- Contract/docs: `packages/api-contract/openapi.yaml`, `docs/CONTRACT_OPEN_QUESTIONS.md`, `docs/handover/n10-handover.md`, `docs/evidence/N04|N05|N06|N07/screens/NOT_RUN.md`.
+- Không sửa Backend, package API client, hay logic auth/PIN/wallet cốt lõi.
