@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { ApiError } from '@finvault/api-client'
-import { Bell, Camera, ChevronRight, FileImage, IdCard, KeyRound, LogOut, MonitorSmartphone, ShieldCheck } from 'lucide-react-native'
+import {
+  AlertCircle,
+  Bell,
+  Camera,
+  ChevronRight,
+  FileImage,
+  IdCard,
+  KeyRound,
+  LogOut,
+  MonitorSmartphone,
+  ShieldCheck
+} from 'lucide-react-native'
 import { api as sharedApi, mobileSessionStore } from '../../lib/api'
 import type { ScaffoldNavigation } from '../../lib/featureScaffold'
 import { Button } from '../../components/Button'
@@ -10,11 +21,50 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { PreviewCard, PreviewFields, PreviewLayout } from '../../components/PreviewLayout'
 import { PreviewScenario } from '../../components/PreviewScenario'
 import { featureStyles as s } from '../../theme/featureStyles'
-import { colors, typography } from '../../theme/tokens'
+import { colors, radii, spacing, typography } from '../../theme/tokens'
 import { KycSection } from './KycSection'
 import { ProfileForm } from './ProfileForm'
 import { useProfilePreview } from './useProfilePreview'
-import type { KycMediaPickerPort, ProfileApiPort, ProfileView, UserKycStatus, UserProfile } from './types'
+import type {
+  KycMediaPickerPort,
+  KycStatus,
+  KycTier,
+  ProfileApiPort,
+  ProfileView,
+  UserKycStatus,
+  UserProfile
+} from './types'
+
+const LIVE_TIER_LIMITS: Record<
+  KycTier,
+  { label: string; perTransfer: string; daily: string; monthly: string }
+> = {
+  0: {
+    label: 'Cấp 0',
+    perTransfer: '200.000 ₫',
+    daily: '500.000 ₫',
+    monthly: '2.000.000 ₫'
+  },
+  1: {
+    label: 'Cấp 1',
+    perTransfer: '10.000.000 ₫',
+    daily: '20.000.000 ₫',
+    monthly: '100.000.000 ₫'
+  },
+  2: {
+    label: 'Cấp 2',
+    perTransfer: '50.000.000 ₫',
+    daily: '100.000.000 ₫',
+    monthly: '500.000.000 ₫'
+  }
+}
+
+const LIVE_KYC_BADGES: Record<KycStatus, string> = {
+  NONE: 'Chưa xác thực',
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Bị từ chối'
+}
 
 export type ProfileScreenProps = {
   view?: ProfileView
@@ -124,19 +174,31 @@ function LiveProfileScreen({
     return () => controller.abort()
   }, [authUserId, fetchProfile])
 
+  const [editingProfile, setEditingProfile] = useState(false)
+  const [confirmLogout, setConfirmLogout] = useState(false)
   const ownerChanged = state.ownerKey !== authUserId
   const loading = state.loading || ownerChanged
   const profile = ownerChanged ? null : state.profile
   const kycStatus = ownerChanged ? null : state.kycStatus
   const errorMessage = ownerChanged ? '' : state.errorMessage
   const title = view === 'kyc' ? 'Xác minh danh tính' : 'Tài khoản'
-  const menuActions = navigation.actions?.filter(
-    (item) => !item.label.includes('Danh mục') && !item.label.includes('Thử đăng nhập')
-  ) ?? []
+  const allActions = navigation.actions ?? []
+  const logoutAction = allActions.find((item) => item.label.toLowerCase().includes('đăng xuất'))
+  const kycAction = allActions.find((item) => item.label.includes('KYC'))
+  const menuActions = allActions.filter(
+    (item) =>
+      !item.label.includes('Danh mục') &&
+      !item.label.includes('Thử đăng nhập') &&
+      !item.label.toLowerCase().includes('đăng xuất')
+  )
 
   if (loading) {
     return (
-      <Screen header={navigation.onBack ? <ScreenHeader title={title} onBack={navigation.onBack} /> : undefined}>
+      <Screen
+        header={
+          <ScreenHeader title={title} onBack={navigation.onBack} badge={false} />
+        }
+      >
         <View style={liveStyles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={liveStyles.muted}>Đang tải hồ sơ...</Text>
@@ -147,18 +209,21 @@ function LiveProfileScreen({
 
   if (!profile || !kycStatus) {
     return (
-      <Screen header={navigation.onBack ? <ScreenHeader title={title} onBack={navigation.onBack} /> : undefined}>
+      <Screen
+        header={
+          <ScreenHeader title={title} onBack={navigation.onBack} badge={false} />
+        }
+      >
         <View style={liveStyles.centered}>
+          <AlertCircle size={36} color={colors.error} />
           <Text style={liveStyles.error}>{errorMessage || 'Không có dữ liệu hồ sơ.'}</Text>
-          <TouchableOpacity
+          <Button
+            label="Thử lại"
             onPress={() => {
               setState((prev) => ({ ...prev, ownerKey: authUserId, loading: true, errorMessage: '' }))
               void fetchProfile(authUserId)
             }}
-            style={liveStyles.retryBtn}
-          >
-            <Text style={liveStyles.retryText}>Thử lại</Text>
-          </TouchableOpacity>
+          />
         </View>
       </Screen>
     )
@@ -166,41 +231,207 @@ function LiveProfileScreen({
 
   const showProfile = !view || view === 'account'
   const showKyc = !view || view === 'kyc'
+  const tierInfo = LIVE_TIER_LIMITS[kycStatus.kycTier] ?? LIVE_TIER_LIMITS[0]
+  const displayName = profile.fullName?.trim() || 'Chưa cập nhật họ tên'
+  const avatarInitial = (profile.fullName?.trim() || profile.email || 'U').charAt(0).toUpperCase()
 
   return (
-    <Screen header={navigation.onBack ? <ScreenHeader title={title} onBack={navigation.onBack} /> : undefined}>
-      <ScrollView contentContainerStyle={liveStyles.container}>
-        {errorMessage ? <Text style={liveStyles.error}>{errorMessage}</Text> : null}
-        {showProfile ? (
-          <ProfileForm
-            key={`${profile.authUserId}:${profile.version}`}
-            api={api}
-            onSaved={(updated) => setState((prev) => ({ ...prev, profile: updated }))}
-            profile={profile}
-          />
-        ) : null}
-        {showKyc ? (
-          <KycSection
-            key={profile.authUserId}
-            api={api}
-            kycStatus={kycStatus}
-            onReload={() => fetchProfile(authUserId)}
-            onSubmitted={(updated) => setState((prev) => ({ ...prev, profile: updated }))}
-            picker={picker}
-            profile={profile}
-          />
-        ) : null}
-        {showProfile && menuActions.length > 0 ? (
-          <PreviewCard title="Tiện ích tài khoản">
-            {menuActions.map((item) => (
-              <Pressable key={item.label} accessibilityRole="button" onPress={item.onPress} style={s.menu}>
-                <Text style={s.body}>{item.label}</Text>
-                <ChevronRight size={15} color={colors.textMuted} />
-              </Pressable>
-            ))}
-          </PreviewCard>
-        ) : null}
-      </ScrollView>
+    <Screen
+      header={
+        <ScreenHeader
+          title={title}
+          onBack={navigation.onBack}
+          badge={false}
+        />
+      }
+    >
+      {errorMessage ? (
+        <View style={liveStyles.errorBanner}>
+          <AlertCircle size={18} color={colors.error} />
+          <Text style={liveStyles.errorBannerText}>{errorMessage}</Text>
+        </View>
+      ) : null}
+
+      {showProfile ? (
+        <>
+          {/* Stitch 14_profile_v2: Profile Header Card */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Chỉnh sửa hồ sơ cá nhân"
+            onPress={() => setEditingProfile(true)}
+            style={({ pressed }) => [s.card, local.profile, pressed && s.pressed]}
+          >
+            <View style={s.avatar}>
+              <Text style={s.strong}>{avatarInitial}</Text>
+            </View>
+            <View style={s.grow}>
+              <View style={s.row}>
+                <Text style={s.section} numberOfLines={1}>{displayName}</Text>
+                <Text style={s.badge}>KYC {tierInfo.label}</Text>
+              </View>
+              <Text style={s.caption} numberOfLines={1}>{profile.email}</Text>
+              <Text style={s.caption} numberOfLines={1}>
+                SĐT: {profile.phone?.trim() || 'Chưa cập nhật'}
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.textMuted} />
+          </Pressable>
+
+          {/* Stitch 14_profile_v2: Transaction Limits Card */}
+          <View style={s.card}>
+            <View style={s.row}>
+              <Text style={s.section}>Hạn mức giao dịch ({tierInfo.label})</Text>
+              <Text style={s.caption}>Quy định máy chủ</Text>
+            </View>
+            <LimitRow label="Hạn mức theo từng lệnh" value={tierInfo.perTransfer} />
+            <LimitRow label="Hạn mức tối đa / ngày" value={tierInfo.daily} />
+            <LimitRow label="Hạn mức tối đa / tháng" value={tierInfo.monthly} />
+            <View style={s.divider} />
+            <View style={s.row}>
+              <Text style={s.caption}>Dữ liệu định mức từ máy chủ</Text>
+              {kycAction ? (
+                <Pressable accessibilityRole="button" onPress={kycAction.onPress}>
+                  <Text style={s.badge}>Chi tiết cấp bậc</Text>
+                </Pressable>
+              ) : (
+                <Text style={s.badge}>{LIVE_KYC_BADGES[kycStatus.kycStatus]}</Text>
+              )}
+            </View>
+          </View>
+
+          {/* Stitch 14_profile_v2: Menu Card */}
+          {menuActions.length > 0 ? (
+            <View style={s.card}>
+              {menuActions.map((item) => {
+                const isKycItem = item.label.includes('KYC')
+                const isPinItem = item.label.includes('PIN')
+                const isDeviceItem = item.label.includes('Thiết bị')
+                const Icon = isKycItem
+                  ? IdCard
+                  : isPinItem
+                    ? KeyRound
+                    : isDeviceItem
+                      ? MonitorSmartphone
+                      : Bell
+                const menuTitle = isKycItem
+                  ? 'Xác minh danh tính (KYC)'
+                  : isDeviceItem
+                    ? 'Thiết bị đã đăng nhập'
+                    : isPinItem
+                      ? 'Đổi mã PIN'
+                      : item.label
+                const badgeText = isKycItem
+                  ? LIVE_KYC_BADGES[kycStatus.kycStatus]
+                  : isPinItem
+                    ? '6 chữ số'
+                    : undefined
+
+                return (
+                  <Pressable
+                    key={item.label}
+                    accessibilityRole="button"
+                    onPress={item.onPress}
+                    style={({ pressed }) => [s.menu, pressed && s.pressed]}
+                  >
+                    <View style={s.row}>
+                      <View style={local.menuIcon}>
+                        <Icon size={19} color={colors.primary} />
+                      </View>
+                      <Text style={s.body}>{menuTitle}</Text>
+                    </View>
+                    <View style={liveStyles.menuRight}>
+                      {badgeText ? <Text style={s.badge}>{badgeText}</Text> : null}
+                      <ChevronRight size={15} color={colors.textMuted} />
+                    </View>
+                  </Pressable>
+                )
+              })}
+            </View>
+          ) : null}
+
+          {logoutAction ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setConfirmLogout(true)}
+              style={({ pressed }) => [local.logout, pressed && s.pressed]}
+            >
+              <LogOut size={20} color={colors.error} />
+              <Text style={local.logoutText}>Đăng xuất</Text>
+            </Pressable>
+          ) : null}
+
+          {/* Edit Profile Modal */}
+          <Modal
+            visible={editingProfile}
+            animationType="slide"
+            onRequestClose={() => setEditingProfile(false)}
+          >
+            <Screen
+              header={
+                <ScreenHeader
+                  title="Thông tin cá nhân"
+                  onBack={() => setEditingProfile(false)}
+                  badge={false}
+                />
+              }
+            >
+              <ProfileForm
+                key={`${profile.authUserId}:${profile.version}`}
+                api={api}
+                onSaved={(updated) => setState((prev) => ({ ...prev, profile: updated }))}
+                profile={profile}
+              />
+            </Screen>
+          </Modal>
+
+          {/* Logout Confirmation Modal */}
+          {logoutAction ? (
+            <Modal
+              visible={confirmLogout}
+              transparent
+              animationType="fade"
+              onRequestClose={() => setConfirmLogout(false)}
+            >
+              <View style={local.overlay}>
+                <View style={s.card}>
+                  <Text style={s.section}>Đăng xuất tài khoản</Text>
+                  <Text style={s.body}>
+                    Bạn có chắc chắn muốn đăng xuất? Bạn sẽ cần đăng nhập lại để tiếp tục sử dụng.
+                  </Text>
+                  <Button
+                    label="Đăng xuất"
+                    onPress={() => {
+                      setConfirmLogout(false)
+                      logoutAction.onPress()
+                    }}
+                  />
+                  <Button
+                    label="Hủy"
+                    variant="secondary"
+                    onPress={() => setConfirmLogout(false)}
+                  />
+                </View>
+              </View>
+            </Modal>
+          ) : null}
+        </>
+      ) : null}
+
+      {showKyc ? (
+        <KycSection
+          key={profile.authUserId}
+          api={api}
+          kycStatus={kycStatus}
+          onReload={() => fetchProfile(authUserId)}
+          onSubmitted={(updated) => setState((prev) => ({ ...prev, profile: updated }))}
+          picker={picker}
+          profile={profile}
+        />
+      ) : null}
+
+      <Text style={liveStyles.disclaimer}>
+        FinVault • Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật
+      </Text>
     </Screen>
   )
 }
@@ -368,36 +599,45 @@ function LimitTile({ label, value }: { label: string; value: string }) {
 }
 
 const liveStyles = StyleSheet.create({
-  container: {
-    gap: 16,
-    paddingBottom: 24
-  },
   centered: {
     alignItems: 'center',
     flex: 1,
-    gap: 12,
+    gap: spacing.md,
     justifyContent: 'center',
-    padding: 24
+    padding: spacing.xl
   },
   muted: {
-    color: '#64748b',
-    fontSize: 14
+    ...typography.body,
+    color: colors.textMuted
   },
   error: {
-    color: '#b42318',
-    fontSize: 14,
+    ...typography.body,
+    color: colors.error,
     textAlign: 'center'
   },
-  retryBtn: {
-    backgroundColor: '#1456c0',
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.errorBackground,
+    borderRadius: radii.control,
+    padding: spacing.md
   },
-  retryText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '600'
+  errorBannerText: {
+    ...typography.label,
+    color: colors.error,
+    flex: 1
+  },
+  menuRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm
+  },
+  disclaimer: {
+    ...typography.caption,
+    color: colors.textMuted,
+    textAlign: 'center',
+    paddingVertical: spacing.sm
   }
 })
 
