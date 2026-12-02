@@ -2467,6 +2467,95 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
+  /notifications/devices:
+    get:
+      tags: [Notifications]
+      summary: List active notification devices
+      x-backend-service: notification-service
+      responses:
+        '200':
+          description: Active devices for the signed-in user
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [devices]
+                        properties:
+                          devices:
+                            type: array
+                            items: { $ref: '#/components/schemas/NotificationDevice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Notifications]
+      summary: Register or re-activate a notification device
+      x-backend-service: notification-service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, platform]
+              properties:
+                deviceId: { type: string, pattern: '^[A-Za-z0-9._:-]+$', minLength: 1, maxLength: 128 }
+                platform: { type: string, enum: [ANDROID, IOS, WEB] }
+                pushToken: { type: string, maxLength: 512, nullable: true }
+      responses:
+        '200':
+          description: Existing device returned
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/NotificationDevice' }
+        '201':
+          description: Device registered
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/NotificationDevice' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: DEVICE_LIMIT_REACHED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /notifications/devices/{id}:
+    delete:
+      tags: [Notifications]
+      summary: Revoke a notification device
+      x-backend-service: notification-service
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Revoked device
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/NotificationDevice' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   # ── Admin ───────────────────────────────────────────────────────────────
   /admin/dashboard:
     get:
@@ -3117,6 +3206,10 @@ paths:
     $ref: '#/paths/~1notifications~1{id}~1read'
   /api/notifications/socket-ticket:
     $ref: '#/paths/~1notifications~1socket-ticket'
+  /api/notifications/devices:
+    $ref: '#/paths/~1notifications~1devices'
+  /api/notifications/devices/{id}:
+    $ref: '#/paths/~1notifications~1devices~1{id}'
   /api/admin/dashboard:
     $ref: '#/paths/~1admin~1dashboard'
   /api/admin/dashboard/stats:
@@ -3847,6 +3940,19 @@ components:
       properties:
         ticket: { type: string }
         expiresAt: { type: string, format: date-time }
+
+    NotificationDevice:
+      type: object
+      required: [id, deviceId, platform, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        deviceId: { type: string, pattern: '^[A-Za-z0-9._:-]+$', maxLength: 128 }
+        platform: { type: string, enum: [ANDROID, IOS, WEB] }
+        pushToken: { type: string, nullable: true }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        lastSeenAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
 
     AdminDashboardStats:
       type: object

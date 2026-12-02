@@ -5,6 +5,7 @@ import { createMobileSessionStore } from './sessionStore'
 const useMock = process.env.EXPO_PUBLIC_USE_MOCK === 'true'
 const baseURL = process.env.EXPO_PUBLIC_API_BASE_URL ||
   `http://10.0.2.2:${useMock ? '4010' : '3000'}/api`
+export { baseURL }
 
 export const mobileSessionStore = createMobileSessionStore(SecureStore)
 const sessionExpiredListeners = new Set<() => void>()

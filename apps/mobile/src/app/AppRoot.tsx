@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { Button } from '../components/Button'
 import { Screen } from '../components/Screen'
 import { RegisterScreen, SignInScreen, useAuthSession } from '../features/auth'
-import { useNotificationSummary } from '../features/notifications'
+import { useNotificationSummary, NotificationRealtime } from '../features/notifications'
+import { getOrCreateDeviceId, registerDevice } from '../features/devices/devices.adapter'
+import { baseURL } from '../lib/api'
 import { errorMessage } from '../lib/errors'
 import { colors, radii, spacing, typography } from '../theme/tokens'
 import { MobileNavigator } from './MobileNavigator'
@@ -20,8 +22,36 @@ export function AppRoot() {
 function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
   const auth = useAuthSession()
   const notifications = useNotificationSummary(auth.session?.user.id ?? null)
+  const refreshNotifications = notifications.refresh
   const [authScreen, setAuthScreen] = useState<'signin' | 'signup'>('signin')
   const [username, setUsername] = useState('')
+
+  useEffect(() => {
+    if (!auth.session) return
+    let active = true
+    let realtime: NotificationRealtime | null = null
+    void (async () => {
+      try {
+        const deviceId = await getOrCreateDeviceId()
+        await registerDevice(deviceId)
+        if (!active) return
+        realtime = new NotificationRealtime({
+          baseUrl: baseURL,
+          deviceId,
+          onNotification: () => {
+            void refreshNotifications()
+          },
+        })
+        await realtime.connect()
+      } catch {
+        // Keep HTTP polling/refetch available when device/socket setup fails.
+      }
+    })()
+    return () => {
+      active = false
+      realtime?.disconnect()
+    }
+  }, [auth.session, refreshNotifications])
 
   if (auth.loading) {
     return (

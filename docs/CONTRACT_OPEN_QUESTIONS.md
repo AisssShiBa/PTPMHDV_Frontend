@@ -78,3 +78,10 @@ Kết quả chạy ngày 23/11/2026 trên working tree đang bàn giao:
 Tại Frontend: `npm run check`, `npm run test:unit`, `npm run contract:lint`. Hai lệnh browser/phase3-live chỉ chạy sau khi xác nhận stack riêng và seed phù hợp; một số harness có thao tác tạo/reset dữ liệu. Xem [runbook](handover/huu-fe-demo-runbook.md) trước khi chạy.
 
 Nguồn Backend gần nhất: [seed H15/N20 và kết quả live](../../Backend/tests/acceptance/README.md), [event catalog/rollout](../../Backend/services/notification-service/EVENTS.md). Không có thay đổi nghiệp vụ service hoặc quyết định đóng W4 trong lượt cập nhật này.
+
+## Câu hỏi N01–N10 bổ sung
+
+- Mobile đã đăng ký device theo enum backend `ANDROID/IOS/WEB`; device ID stable chỉ lưu trong SecureStore.
+- Ticket socket luôn có thể gửi kèm `deviceId` sau đăng ký; backend từ chối khi thiết bị không còn active.
+- Utilities lấy amount thanh toán từ order/payment server; không cộng trừ số dư ở client.
+- Luồng KYC hai chiều cần H02/K08 live; chưa xác nhận trong workspace hiện tại.
