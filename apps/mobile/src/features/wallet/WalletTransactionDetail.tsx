@@ -1,10 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { ArrowLeft, Check, CheckCircle2, Clock3, CircleX, Copy, Wallet } from 'lucide-react-native'
 import { Button } from '../../components/Button'
 import { ScreenHeader } from '../../components/ScreenHeader'
-import { Check, Clock3, CircleX, Copy, Wallet } from 'lucide-react-native'
 import { Screen } from '../../components/Screen'
 import type { ScaffoldStatus } from '../../lib/featureScaffold'
-import { colors, radii, sizes, spacing, typography } from '../../theme/tokens'
+import { colors, radii, spacing, typography } from '../../theme/tokens'
 
 export type WalletTransactionDetailData = {
   title: string
@@ -59,64 +59,169 @@ export function WalletTransactionDetail({ status, data, preview = true, errorMes
 }
 
 function TransactionHero({ data }: { data: WalletTransactionDetailData }) {
-  const Icon = data.statusTone === 'error' ? CircleX : data.statusTone === 'warning' ? Clock3 : Check
+  const toneColor =
+    data.statusTone === 'error'
+      ? colors.error
+      : data.statusTone === 'warning'
+        ? colors.warning
+        : data.statusTone === 'success'
+          ? colors.success
+          : colors.primary
+  const HeroIcon =
+    data.statusTone === 'error' ? CircleX : data.statusTone === 'warning' ? Clock3 : Check
+  const BadgeIcon =
+    data.statusTone === 'error'
+      ? CircleX
+      : data.statusTone === 'warning'
+        ? Clock3
+        : CheckCircle2
+
   return (
     <View style={styles.hero}>
-      <View accessible={false} style={[styles.heroIcon, styles[data.statusTone]]}>
-        <Icon size={34} color={data.statusTone === 'error' ? colors.error : colors.primary} strokeWidth={2.2} />
+      <View accessible={false} style={[styles.heroIcon, styles[`${data.statusTone}Bg`]]}>
+        <HeroIcon size={32} color={toneColor} strokeWidth={2.4} />
       </View>
       <Text style={styles.heroTitle}>{data.title}</Text>
       <Text style={[styles.amount, data.flow === 'in' && styles.incoming]}>{data.amountLabel}</Text>
-      <Text style={[styles.statusBadge, styles[data.statusTone]]}>{data.statusLabel}</Text>
+      <View style={[styles.statusBadge, styles[`${data.statusTone}Bg`]]}>
+        <BadgeIcon size={14} color={toneColor} />
+        <Text style={[styles.statusText, { color: toneColor }]}>{data.statusLabel}</Text>
+      </View>
     </View>
   )
 }
 
-function TransactionInformation({ data, onCopyId }: { data: WalletTransactionDetailData; onCopyId?: (id: string) => void }) {
+function TransactionInformation({
+  data,
+  onCopyId,
+}: {
+  data: WalletTransactionDetailData
+  onCopyId?: (id: string) => void
+}) {
+  const isFreeFee =
+    typeof data.feeLabel === 'string' &&
+    (data.feeLabel.includes('Miễn phí') || /^0[\s₫đ]*$/i.test(data.feeLabel.trim()))
+
   return (
     <View style={styles.card}>
       <View style={styles.sectionHeading}>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>Thông tin giao dịch</Text>
-        <Text style={styles.muted}>Thông tin ghi nhận</Text>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>
+          Thông tin giao dịch
+        </Text>
+        <Text style={styles.muted}>Dữ liệu ghi nhận hệ thống</Text>
       </View>
-      <View style={styles.idRow}>
-        <View style={styles.idText}><DetailRow label="Mã giao dịch" value={data.transactionId} selectable /></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Sao chép mã giao dịch" accessibilityState={{ disabled: !onCopyId }} disabled={!onCopyId} onPress={() => onCopyId?.(data.transactionId)} style={styles.copyButton}>
-          <Copy size={16} color={onCopyId ? colors.primary : colors.textMuted} />
-        </Pressable>
+
+      <View style={styles.row}>
+        <Text style={styles.rowLabel}>Mã giao dịch</Text>
+        <View style={styles.idValueRow}>
+          <Text
+            selectable
+            numberOfLines={1}
+            ellipsizeMode="middle"
+            style={[styles.rowValue, styles.idValueText]}
+          >
+            {data.transactionId}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Sao chép mã giao dịch"
+            accessibilityState={{ disabled: !onCopyId }}
+            disabled={!onCopyId}
+            hitSlop={12}
+            onPress={() => onCopyId?.(data.transactionId)}
+            style={styles.copyButton}
+          >
+            <Copy size={15} color={onCopyId ? colors.textMuted : colors.disabled} />
+          </Pressable>
+        </View>
       </View>
+
       <DetailRow label="Thời gian" value={data.timeLabel} />
       <DetailRow label="Loại giao dịch" value={data.typeLabel} />
-      {data.counterparty ? <DetailRow label={data.counterparty.label} value={data.counterparty.name} detail={data.counterparty.detail} /> : null}
+      {data.counterparty ? (
+        <DetailRow
+          label={data.counterparty.label}
+          value={data.counterparty.name}
+          detail={data.counterparty.detail}
+        />
+      ) : null}
       {data.message ? <DetailRow label="Lời nhắn" value={data.message} /> : null}
       {data.refund ? <RefundInformation refund={data.refund} /> : null}
-      <DetailRow label="Phí giao dịch" value={data.feeLabel ?? 'Không được cung cấp'} />
+      <DetailRow
+        label="Phí giao dịch"
+        value={data.feeLabel ?? 'Không được cung cấp'}
+        valueTone={data.feeLabel ? (isFreeFee ? 'primary' : 'default') : 'muted'}
+      />
+
       <View style={styles.balanceSection}>
-        <DetailRow label="Số dư sau giao dịch" value={data.balanceAfterLabel ?? 'Không được cung cấp'} />
-        {data.balanceAfterLabel == null ? <Text style={styles.muted}>Bản ghi này không cung cấp số dư sau giao dịch.</Text> : null}
+        <View style={styles.row}>
+          <Text style={styles.balanceLabel}>Số dư sau giao dịch</Text>
+          <View style={styles.rowContent}>
+            <Text
+              style={[
+                styles.balanceValue,
+                data.balanceAfterLabel == null && styles.mutedValue,
+              ]}
+            >
+              {data.balanceAfterLabel ?? 'Không được cung cấp'}
+            </Text>
+          </View>
+        </View>
+        {data.balanceAfterLabel == null ? (
+          <Text style={styles.muted}>Bản ghi này không cung cấp số dư sau giao dịch.</Text>
+        ) : null}
       </View>
     </View>
   )
 }
 
-function DetailRow({ label, value, detail, selectable = false }: { label: string; value: string; detail?: string; selectable?: boolean }) {
+function DetailRow({
+  label,
+  value,
+  detail,
+  selectable = false,
+  valueTone = 'default',
+}: {
+  label: string
+  value: string
+  detail?: string
+  selectable?: boolean
+  valueTone?: 'default' | 'primary' | 'muted'
+}) {
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
       <View style={styles.rowContent}>
-        <Text selectable={selectable} numberOfLines={selectable ? 1 : undefined} ellipsizeMode="middle" style={styles.rowValue}>{value}</Text>
+        <Text
+          selectable={selectable}
+          numberOfLines={selectable ? 1 : undefined}
+          ellipsizeMode="middle"
+          style={[
+            styles.rowValue,
+            valueTone === 'primary' && styles.primaryValue,
+            valueTone === 'muted' && styles.mutedValue,
+          ]}
+        >
+          {value}
+        </Text>
         {detail ? <Text style={styles.rowDetail}>{detail}</Text> : null}
       </View>
     </View>
   )
 }
 
-function RefundInformation({ refund }: { refund: NonNullable<WalletTransactionDetailData['refund']> }) {
+function RefundInformation({
+  refund,
+}: {
+  refund: NonNullable<WalletTransactionDetailData['refund']>
+}) {
   return (
     <View style={styles.refundSection}>
       <DetailRow label="Khoản thanh toán gốc" value={refund.originalAmountLabel} />
       <DetailRow label="Khoản hoàn tiền" value={refund.amountLabel} />
-      {refund.referenceId ? <DetailRow label="Mã bút toán hoàn tiền" value={refund.referenceId} selectable /> : null}
+      {refund.referenceId ? (
+        <DetailRow label="Mã bút toán hoàn tiền" value={refund.referenceId} selectable />
+      ) : null}
     </View>
   )
 }
@@ -124,10 +229,12 @@ function RefundInformation({ refund }: { refund: NonNullable<WalletTransactionDe
 function PaymentChannel({ label }: { label: string }) {
   return (
     <View style={styles.channelCard}>
-      <View accessible={false} style={styles.channelIcon}><Wallet size={22} color={colors.primary} /></View>
+      <View accessible={false} style={styles.channelIcon}>
+        <Wallet size={20} color={colors.primary} />
+      </View>
       <View style={styles.channelText}>
-        <Text style={styles.muted}>Kênh thanh toán</Text>
-        <Text style={styles.rowValue}>{label}</Text>
+        <Text style={styles.channelEyebrow}>Kênh thanh toán</Text>
+        <Text style={styles.channelValue}>{label}</Text>
       </View>
     </View>
   )
@@ -135,10 +242,17 @@ function PaymentChannel({ label }: { label: string }) {
 
 function DetailSkeleton() {
   return (
-    <View accessible accessibilityLabel="Đang tải chi tiết giao dịch" accessibilityState={{ busy: true }} style={styles.stateCard}>
+    <View
+      accessible
+      accessibilityLabel="Đang tải chi tiết giao dịch"
+      accessibilityState={{ busy: true }}
+      style={styles.stateCard}
+    >
       <View style={styles.skeletonIcon} />
       <View style={styles.skeletonAmount} />
-      {[0, 1, 2, 3].map((index) => <View key={index} style={styles.skeletonRow} />)}
+      {[0, 1, 2, 3].map((index) => (
+        <View key={index} style={styles.skeletonRow} />
+      ))}
     </View>
   )
 }
@@ -154,43 +268,186 @@ function DetailError({ errorMessage, onRetry }: { errorMessage?: string; onRetry
 }
 
 const styles = StyleSheet.create({
-  footer: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, backgroundColor: colors.background },
-  heading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  title: { ...typography.screenTitle, color: colors.text, flexShrink: 1 },
-  previewBadge: { ...typography.caption, color: colors.warning, backgroundColor: colors.warningBackground, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radii.pill },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+    backgroundColor: colors.background,
+  },
   muted: { ...typography.caption, color: colors.textMuted },
   body: { ...typography.body, color: colors.textMuted },
-  hero: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
-  heroIcon: { width: 64, height: 64, borderRadius: radii.pill, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  heroSymbol: { ...typography.balance },
+  hero: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
+  },
+  heroIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
   heroTitle: { ...typography.label, color: colors.textMuted, textAlign: 'center' },
-  amount: { ...typography.balance, color: colors.outgoing, textAlign: 'center', flexShrink: 1 },
+  amount: {
+    ...typography.balance,
+    fontSize: 34,
+    lineHeight: 42,
+    color: colors.text,
+    textAlign: 'center',
+    flexShrink: 1,
+  },
   incoming: { color: colors.incoming },
-  statusBadge: { ...typography.label, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.pill, overflow: 'hidden', textAlign: 'center' },
-  success: { color: colors.success, backgroundColor: colors.successBackground },
-  warning: { color: colors.warning, backgroundColor: colors.warningBackground },
-  error: { color: colors.error, backgroundColor: colors.errorBackground },
-  neutral: { color: colors.primary, backgroundColor: colors.primarySoft },
-  card: { padding: spacing.lg, backgroundColor: colors.surface, borderRadius: radii.card, borderWidth: 1, borderColor: colors.border, gap: spacing.lg },
-  sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm, paddingBottom: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  sectionTitle: { ...typography.label, color: colors.text, fontWeight: '600' },
-  idRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  idText: { flex: 1, minWidth: 160 },
-  copyButton: { minHeight: sizes.minimumTouchTarget, minWidth: sizes.minimumTouchTarget, justifyContent: 'center', alignItems: 'center' },
-  link: { ...typography.label, color: colors.primary },
-  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    marginTop: spacing.xs,
+  },
+  statusText: { ...typography.caption, fontFamily: 'BeVietnamPro-SemiBold' },
+  successBg: { backgroundColor: colors.successBackground },
+  warningBg: { backgroundColor: colors.warningBackground },
+  errorBg: { backgroundColor: colors.errorBackground },
+  neutralBg: { backgroundColor: colors.primarySoft },
+  card: {
+    padding: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 14,
+  },
+  sectionHeading: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingBottom: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  sectionTitle: {
+    ...typography.label,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.text,
+  },
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
   rowLabel: { ...typography.label, color: colors.textMuted, flexBasis: '38%', flexGrow: 1 },
-  rowContent: { flex: 1, minWidth: 130, gap: spacing.xs },
-  rowValue: { ...typography.label, color: colors.text, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  rowContent: { flex: 1, minWidth: 130, gap: 2 },
+  rowValue: {
+    ...typography.label,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.text,
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+  },
+  primaryValue: { color: colors.primary },
+  mutedValue: { fontFamily: 'BeVietnamPro', color: colors.textMuted },
   rowDetail: { ...typography.caption, color: colors.textMuted, textAlign: 'right' },
-  balanceSection: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.lg, gap: spacing.sm },
-  refundSection: { gap: spacing.lg },
-  channelCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.card, padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  channelIcon: { width: sizes.minimumTouchTarget, height: sizes.minimumTouchTarget, borderRadius: radii.control, backgroundColor: colors.primarySoft, justifyContent: 'center', alignItems: 'center' },
-  channelText: { flex: 1, gap: spacing.xs },
-  stateCard: { minHeight: 240, padding: spacing.xl, gap: spacing.lg, backgroundColor: colors.surface, borderRadius: radii.card },
+  idValueRow: {
+    flex: 1,
+    minWidth: 130,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+  },
+  idValueText: { flexShrink: 1 },
+  copyButton: {
+    padding: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  balanceSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    paddingTop: 14,
+    gap: spacing.xs,
+  },
+  balanceLabel: {
+    ...typography.label,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.text,
+    flexBasis: '44%',
+    flexGrow: 1,
+  },
+  balanceValue: {
+    ...typography.sectionTitle,
+    fontFamily: 'BeVietnamPro-Bold',
+    color: colors.primary,
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+  },
+  refundSection: { gap: 14 },
+  channelCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.card,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  channelIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.control,
+    backgroundColor: colors.primarySoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  channelText: { flex: 1, gap: 2 },
+  channelEyebrow: {
+    ...typography.caption,
+    fontSize: 10,
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  channelValue: {
+    ...typography.label,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.text,
+  },
+  stateCard: {
+    minHeight: 240,
+    padding: spacing.xl,
+    gap: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+  },
   errorText: { ...typography.body, color: colors.error },
-  skeletonIcon: { width: 72, height: 72, borderRadius: radii.pill, backgroundColor: colors.disabled, alignSelf: 'center' },
-  skeletonAmount: { width: '70%', height: 44, backgroundColor: colors.disabled, borderRadius: radii.small, alignSelf: 'center' },
-  skeletonRow: { width: '100%', height: 24, backgroundColor: colors.disabled, borderRadius: radii.small },
+  skeletonIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: radii.pill,
+    backgroundColor: colors.disabled,
+    alignSelf: 'center',
+  },
+  skeletonAmount: {
+    width: '70%',
+    height: 44,
+    backgroundColor: colors.disabled,
+    borderRadius: radii.small,
+    alignSelf: 'center',
+  },
+  skeletonRow: {
+    width: '100%',
+    height: 24,
+    backgroundColor: colors.disabled,
+    borderRadius: radii.small,
+  },
 })

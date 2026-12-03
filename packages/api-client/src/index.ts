@@ -116,7 +116,27 @@ const localizedMessages: Record<string, string> = {
   TRANSACTION_TOKEN_EXPIRED: 'Phiên xác thực giao dịch đã hết hạn. Vui lòng nhập lại mã PIN.',
   TXN_TOKEN_REUSED: 'Mã xác thực giao dịch đã được sử dụng.',
   PAYMENT_EXPIRED: 'Giao dịch đã hết hạn xử lý.',
-  PAYMENT_NOT_PENDING: 'Giao dịch đã được xử lý hoặc không ở trạng thái chờ.'
+  PAYMENT_NOT_PENDING: 'Giao dịch đã được xử lý hoặc không ở trạng thái chờ.',
+  MERCHANT_NOT_APPROVED: 'Đơn vị chấp nhận thanh toán chưa được phê duyệt hoặc đã bị từ chối.',
+  INVALID_QR: 'Mã QR không hợp lệ hoặc đã bị chỉnh sửa.',
+  QR_EXPIRED: 'Mã QR đã hết hạn. Vui lòng yêu cầu tạo mã mới.',
+  OUTLET_NOT_FOUND: 'Không tìm thấy điểm bán tương ứng với mã QR.',
+  INVALID_IMAGE: 'Chỉ chấp nhận ảnh JPEG hoặc PNG hợp lệ.',
+  INVALID_UPLOAD: 'Dữ liệu tải lên không hợp lệ. Vui lòng chọn lại ảnh.',
+  KYC_DOCUMENTS_REQUIRED: 'Vui lòng tải lên đủ ảnh mặt trước và mặt sau giấy tờ.',
+  FILE_TOO_LARGE: 'Tệp quá lớn. Vui lòng chọn ảnh tối đa 5 MiB.',
+  CONCURRENT_UPDATE: 'Hồ sơ vừa được cập nhật ở nơi khác. Vui lòng tải lại.',
+  INVALID_TRANSITION: 'Trạng thái hiện tại không cho phép thực hiện thao tác này.',
+  QR_ALREADY_PROCESSED: 'Mã QR này đã được xác nhận trước đó.',
+  INVALID_NONCE: 'Mã xác thực phiên QR không chính xác.',
+  TOPUP_CREATION_IN_PROGRESS: 'Đơn nạp tiền đang được tạo. Vui lòng kiểm tra lại.',
+  IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD: 'Khóa giao dịch bị dùng lại với số tiền khác.',
+  FUNDING_REDIRECT_UNTRUSTED: 'Liên kết thanh toán không khớp cấu hình an toàn của hệ thống.',
+  CASHOUT_FAILED: 'Lệnh rút tiền mô phỏng thất bại. Số tiền tạm giữ đã được hoàn lại.',
+  CASHOUT_PROCESSING: 'Lệnh rút tiền đang được xử lý. Vui lòng kiểm tra lại trạng thái.',
+  CASHOUT_PAYOUT_PENDING: 'Ngân hàng mô phỏng đang đối soát lệnh rút tiền. Vui lòng kiểm tra lại trạng thái.',
+  HOLD_EXPIRED: 'Lệnh tạm giữ tiền đã hết hạn.',
+  HOLD_NOT_CAPTURABLE: 'Lệnh tạm giữ không còn hợp lệ để quyết toán.'
 }
 
 const statusMessages: Record<number, string> = {
@@ -236,6 +256,56 @@ export interface LedgerResponse {
   nextCursor: string | null
 }
 
+export type OwnerType = 'USER' | 'MERCHANT' | 'SYSTEM'
+export type KycStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED'
+export type KycTier = 0 | 1 | 2
+
+export interface UserProfile {
+  id: string
+  authUserId: string
+  email: string
+  fullName: string | null
+  phone: string | null
+  address: string | null
+  kycStatus: KycStatus
+  kycTier: KycTier
+  idNumber: string | null
+  hasKycDocument: boolean
+  createdAt: string
+  updatedAt: string
+  version: number
+}
+
+export interface UpdateUserProfileDto {
+  fullName?: string
+  phone?: string
+  address?: string
+}
+
+export interface UserKycStatus {
+  kycStatus: KycStatus
+  kycTier: KycTier
+  hasKycDocument: boolean
+  kycRejectReason?: string
+}
+
+export interface MerchantQrVerifyResult {
+  verified: true
+  merchantId: string
+  merchantOwnerAuthUserId: string
+  businessName: string
+  merchantStatus: 'APPROVED'
+  outletId: string
+  outletCode: string
+  outletName: string
+  issuedAt: number
+  expiresAt: number | null
+  paymentDestination: {
+    destinationUserId: string
+    destinationOwnerType: 'MERCHANT'
+  }
+}
+
 export type PaymentStatus =
   | 'PENDING'
   | 'PROCESSING'
@@ -249,9 +319,45 @@ export type PaymentStatus =
 
 export interface P2pQuoteResponse {
   destinationUserId: string
+  destinationOwnerType?: OwnerType
   amount: string
   fee: number
   expiresAt: string
+}
+
+export type TopupStatus = 'PENDING' | 'PROCESSING' | 'APPROVED' | 'REJECTED' | 'FAILED' | 'EXPIRED'
+
+export interface CreateTopupResponse {
+  topupId: string
+  paymentUrl: string
+}
+
+export interface TopupRecord {
+  id: string
+  amount: string
+  code: string
+  status: TopupStatus
+  expiresAt: string
+  rejectReason?: string | null
+}
+
+export type CashOutStatus = 'REQUESTED' | 'HOLDING' | 'PAYOUT_PENDING' | 'SUCCEEDED' | 'FAILED'
+
+export interface CreateCashOutInput {
+  amount: string
+  destination?: string
+}
+
+export interface CashOutRecord {
+  id: string
+  userId: string
+  amount: string
+  destination: string | null
+  status: CashOutStatus
+  failureReason: string | null
+  createdAt: string
+  updatedAt: string
+  replayed?: boolean
 }
 
 export interface P2pCheckoutResponse {
@@ -502,6 +608,15 @@ export function createApiClient({
         throw result.error
       }
       return result.session as T
+    },
+    async confirmQr(payload: { qrId: string; nonce: string }, signal?: AbortSignal): Promise<{ status?: string; message?: string }> {
+      try {
+        const res = await http.post<ApiResponse<{ status?: string; message?: string }>>('/auth/qr-login/confirm', payload, { signal })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
     }
   }
 
@@ -527,7 +642,10 @@ export function createApiClient({
   }
 
   const payments = {
-    async p2pQuote(payload: { destinationUserId: string; amount: string }, signal?: AbortSignal): Promise<P2pQuoteResponse> {
+    async p2pQuote(
+      payload: { destinationUserId: string; destinationOwnerType?: OwnerType; amount: string },
+      signal?: AbortSignal
+    ): Promise<P2pQuoteResponse> {
       try {
         const res = await http.post<ApiResponse<P2pQuoteResponse>>('/payments/p2p/quote', payload, { signal })
         return unwrap(res.data)
@@ -537,7 +655,7 @@ export function createApiClient({
       }
     },
     async p2pCheckout(
-      payload: { destinationUserId: string; amount: string; note?: string },
+      payload: { destinationUserId: string; destinationOwnerType?: OwnerType; amount: string; note?: string },
       idempotencyKey: string,
       signal?: AbortSignal
     ): Promise<P2pCheckoutResponse> {
@@ -584,6 +702,97 @@ export function createApiClient({
     }
   }
 
+  const topups = {
+    async create(amount: string, idempotencyKey: string, signal?: AbortSignal): Promise<CreateTopupResponse> {
+      try {
+        const res = await http.post<ApiResponse<CreateTopupResponse>>(
+          '/payments/topups',
+          { amount },
+          {
+            headers: { 'Idempotency-Key': idempotencyKey },
+            signal
+          }
+        )
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async getById(id: string, signal?: AbortSignal): Promise<TopupRecord> {
+      try {
+        const res = await http.get<ApiResponse<TopupRecord>>(`/payments/topups/${encodeURIComponent(id)}`, { signal })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async list(signal?: AbortSignal): Promise<TopupRecord[]> {
+      try {
+        const res = await http.get<ApiResponse<TopupRecord[]>>('/payments/topups', { signal })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    }
+  }
+
+  const cashout = {
+    async create(
+      payload: CreateCashOutInput,
+      idempotencyKey: string,
+      signal?: AbortSignal
+    ): Promise<CashOutRecord> {
+      try {
+        const res = await http.post<ApiResponse<CashOutRecord>>('/funding/cash-out', payload, {
+          headers: { 'Idempotency-Key': idempotencyKey },
+          signal
+        })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async confirm(
+      id: string,
+      transactionToken: string,
+      signal?: AbortSignal
+    ): Promise<CashOutRecord> {
+      try {
+        const config: ApiRequestConfig = {
+          headers: { 'X-Transaction-Token': transactionToken },
+          signal,
+          // Never auto-retry or replay a single-use transaction token after 401.
+          _retried: true
+        }
+        const res = await http.post<ApiResponse<CashOutRecord>>(
+          `/funding/cash-out/${encodeURIComponent(id)}/confirm`,
+          {},
+          config
+        )
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async getById(id: string, signal?: AbortSignal): Promise<CashOutRecord> {
+      try {
+        const res = await http.get<ApiResponse<CashOutRecord>>(
+          `/funding/cash-out/${encodeURIComponent(id)}`,
+          { signal }
+        )
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    }
+  }
+
   const users = {
     async lookup(q: string, signal?: AbortSignal): Promise<RecipientLookupResponse> {
       try {
@@ -591,6 +800,70 @@ export function createApiClient({
           params: { q: q.trim() },
           signal
         })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async getMe(signal?: AbortSignal): Promise<UserProfile> {
+      try {
+        const res = await http.get<ApiResponse<UserProfile>>('/users/me', { signal })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async getByAuth(authUserId: string, signal?: AbortSignal): Promise<UserProfile> {
+      try {
+        const res = await http.get<ApiResponse<UserProfile>>(`/users/by-auth/${encodeURIComponent(authUserId)}`, { signal })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async updateProfile(authUserId: string, payload: UpdateUserProfileDto, signal?: AbortSignal): Promise<UserProfile> {
+      try {
+        const res = await http.put<ApiResponse<UserProfile>>(`/users/by-auth/${encodeURIComponent(authUserId)}`, payload, { signal })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async getMyKyc(signal?: AbortSignal): Promise<UserKycStatus> {
+      try {
+        const res = await http.get<ApiResponse<UserKycStatus>>('/users/me/kyc', { signal })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async submitKyc(body: FormData, signal?: AbortSignal): Promise<UserProfile> {
+      try {
+        const res = await http.post<ApiResponse<UserProfile>>('/users/kyc/documents', body, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          signal
+        })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    }
+  }
+
+  const merchants = {
+    async verifyQr(token: string, signal?: AbortSignal): Promise<MerchantQrVerifyResult> {
+      try {
+        const res = await http.post<ApiResponse<MerchantQrVerifyResult>>(
+          '/merchants/qr/verify',
+          { token },
+          { headers: { 'Cache-Control': 'no-store' }, signal }
+        )
         return unwrap(res.data)
       } catch (err) {
         if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
@@ -677,5 +950,5 @@ export function createApiClient({
     }
   }
 
-  return { http, auth, wallet, payments, users, pin, notifications }
+  return { http, auth, wallet, payments, topups, cashout, users, merchants, pin, notifications }
 }

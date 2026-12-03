@@ -26,7 +26,7 @@ import {
 const Stack = createNativeStackNavigator<MobileStackParams>()
 const PreviewStack = createNativeStackNavigator<PreviewStackParams>()
 const Tabs = createBottomTabNavigator<MobileTabParams>()
-const PreviewActions = createContext<{ onOpenAuth: () => void } | null>(null)
+const PreviewActions = createContext<{ onOpenAuth: () => void; onSignOut?: () => void } | null>(null)
 
 type SignedInAccount = {
   userId: string
@@ -104,7 +104,7 @@ function ScanTab({ navigation }: TabProps<'Scan'>) {
 }
 
 function AccountTab({ navigation }: TabProps<'Account'>) {
-  const { onOpenAuth } = usePreviewActions()
+  const { onOpenAuth, onSignOut } = usePreviewActions()
   return (
     <ProfileScreen
       view="account"
@@ -115,6 +115,7 @@ function AccountTab({ navigation }: TabProps<'Account'>) {
         { label: 'Thông báo', onPress: () => navigation.navigate('Feature', { feature: 'notifications', view: 'list' }) },
         { label: 'Danh mục 25 khung', onPress: () => navigation.navigate('Catalog') },
         { label: 'Thử đăng nhập thật', onPress: onOpenAuth },
+        { label: 'Đăng xuất', onPress: onSignOut ?? onOpenAuth },
       ]}
     />
   )

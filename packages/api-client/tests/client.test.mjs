@@ -666,3 +666,291 @@ test('error classification captures LIMIT_EXCEEDED details, timeout and network'
     }
   )
 })
+
+test('profile, kyc, merchant QR verify, QR login confirm, and MERCHANT quote/checkout work properly', async t => {
+  const requests = []
+  const server = await listen((request, response) => {
+    const chunks = []
+    request.on('data', chunk => chunks.push(chunk))
+    request.on('end', () => {
+      const rawBody = Buffer.concat(chunks).toString('utf8')
+      requests.push({
+        method: request.method,
+        url: request.url,
+        headers: request.headers,
+        rawBody
+      })
+      if (request.url === '/api/users/me' && request.method === 'GET') {
+        return json(response, 200, {
+          success: true,
+          data: {
+            id: 'profile-1',
+            authUserId: 'auth-1',
+            email: 'huu@example.com',
+            fullName: null,
+            phone: null,
+            address: null,
+            kycStatus: 'NONE',
+            kycTier: 0,
+            idNumber: null,
+            hasKycDocument: false,
+            createdAt: '2026-11-29T00:00:00Z',
+            updatedAt: '2026-11-29T00:00:00Z',
+            version: 0
+          }
+        })
+      }
+      if (request.url === '/api/users/by-auth/auth-1' && request.method === 'PUT') {
+        return json(response, 200, {
+          success: true,
+          data: {
+            id: 'profile-1',
+            authUserId: 'auth-1',
+            email: 'huu@example.com',
+            fullName: 'Nguyen Huu',
+            phone: null,
+            address: null,
+            kycStatus: 'NONE',
+            kycTier: 0,
+            idNumber: null,
+            hasKycDocument: false,
+            createdAt: '2026-11-29T00:00:00Z',
+            updatedAt: '2026-11-29T01:00:00Z',
+            version: 1
+          }
+        })
+      }
+      if (request.url === '/api/users/me/kyc' && request.method === 'GET') {
+        return json(response, 200, {
+          success: true,
+          data: { kycStatus: 'REJECTED', kycTier: 0, hasKycDocument: true, kycRejectReason: 'Ảnh mờ' }
+        })
+      }
+      if (request.url === '/api/users/kyc/documents' && request.method === 'POST') {
+        return json(response, 202, {
+          success: true,
+          data: {
+            id: 'profile-1',
+            authUserId: 'auth-1',
+            email: 'huu@example.com',
+            fullName: 'Nguyen Huu',
+            phone: null,
+            address: null,
+            kycStatus: 'PENDING',
+            kycTier: 0,
+            idNumber: '079200001234',
+            hasKycDocument: true,
+            createdAt: '2026-11-29T00:00:00Z',
+            updatedAt: '2026-11-29T02:00:00Z',
+            version: 2
+          }
+        })
+      }
+      if (request.url === '/api/merchants/qr/verify' && request.method === 'POST') {
+        return json(response, 200, {
+          success: true,
+          data: {
+            verified: true,
+            merchantId: 'merchant-1',
+            merchantOwnerAuthUserId: 'owner-auth-1',
+            businessName: 'Cafe FinVault',
+            merchantStatus: 'APPROVED',
+            outletId: 'outlet-1',
+            outletCode: 'Q1-COUNTER',
+            outletName: 'Quầy 1',
+            issuedAt: 1700000000000,
+            expiresAt: null,
+            paymentDestination: {
+              destinationUserId: 'merchant-1',
+              destinationOwnerType: 'MERCHANT'
+            }
+          }
+        })
+      }
+      if (request.url === '/api/auth/qr-login/confirm' && request.method === 'POST') {
+        return json(response, 200, { success: true, data: { status: 'APPROVED' } })
+      }
+      if (request.url === '/api/payments/p2p/quote' && request.method === 'POST') {
+        return json(response, 200, {
+          success: true,
+          data: {
+            destinationUserId: 'merchant-1',
+            destinationOwnerType: 'MERCHANT',
+            amount: '50000',
+            fee: 0,
+            expiresAt: '2026-11-29T02:01:00Z'
+          }
+        })
+      }
+      if (request.url === '/api/payments/p2p/checkout' && request.method === 'POST') {
+        return json(response, 201, {
+          success: true,
+          data: { id: 'pay-m-1', status: 'PENDING', holdExpiresAt: '2026-11-29T02:05:00Z', replayed: false }
+        })
+      }
+      if (request.url === '/api/payments/topups' && request.method === 'POST') {
+        return json(response, 201, {
+          success: true,
+          data: {
+            topupId: 'topup-uuid-1',
+            paymentUrl: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=NAP123456'
+          }
+        })
+      }
+      if (request.url === '/api/payments/topups/topup-uuid-1' && request.method === 'GET') {
+        return json(response, 200, {
+          success: true,
+          data: {
+            id: 'topup-uuid-1',
+            amount: '100000.00',
+            code: 'NAP123456',
+            status: 'PENDING',
+            expiresAt: '2026-11-29T03:00:00Z'
+          }
+        })
+      }
+      if (request.url === '/api/payments/topups' && request.method === 'GET') {
+        return json(response, 200, {
+          success: true,
+          data: [
+            {
+              id: 'topup-uuid-1',
+              amount: '100000.00',
+              code: 'NAP123456',
+              status: 'PENDING',
+              expiresAt: '2026-11-29T03:00:00Z'
+            }
+          ]
+        })
+      }
+      if (request.url === '/api/funding/cash-out' && request.method === 'POST') {
+        return json(response, 201, {
+          success: true,
+          data: {
+            id: 'cashout-uuid-1',
+            userId: 'auth-1',
+            amount: '50000',
+            destination: null,
+            status: 'REQUESTED',
+            failureReason: null,
+            createdAt: '2026-12-01T00:00:00Z',
+            updatedAt: '2026-12-01T00:00:00Z'
+          }
+        })
+      }
+      if (request.url === '/api/funding/cash-out/cashout-uuid-1/confirm' && request.method === 'POST') {
+        return json(response, 200, {
+          success: true,
+          data: {
+            id: 'cashout-uuid-1',
+            userId: 'auth-1',
+            amount: '50000',
+            destination: null,
+            status: 'SUCCEEDED',
+            failureReason: null,
+            createdAt: '2026-12-01T00:00:00Z',
+            updatedAt: '2026-12-01T00:01:00Z'
+          }
+        })
+      }
+      if (request.url === '/api/funding/cash-out/cashout-uuid-1' && request.method === 'GET') {
+        return json(response, 200, {
+          success: true,
+          data: {
+            id: 'cashout-uuid-1',
+            userId: 'auth-1',
+            amount: '50000',
+            destination: null,
+            status: 'PAYOUT_PENDING',
+            failureReason: null,
+            createdAt: '2026-12-01T00:00:00Z',
+            updatedAt: '2026-12-01T00:01:00Z'
+          }
+        })
+      }
+      return json(response, 404, { success: false, error: { code: 'NOT_FOUND', message: 'Not found' } })
+    })
+  })
+  t.after(server.close)
+
+  const api = createApiClient({
+    baseURL: server.baseURL,
+    platform: 'mobile',
+    tokenStore: store({ accessToken: 'mobile-token', userId: 'auth-1' })
+  })
+
+  const me = await api.users.getMe()
+  assert.equal(me.id, 'profile-1')
+  assert.equal(me.authUserId, 'auth-1')
+  assert.equal(me.phone, null)
+
+  const updated = await api.users.updateProfile('auth-1', { fullName: 'Nguyen Huu' })
+  assert.equal(updated.fullName, 'Nguyen Huu')
+  assert.equal(updated.phone, null)
+  const updateReq = requests.find(r => r.url === '/api/users/by-auth/auth-1')
+  assert.deepEqual(JSON.parse(updateReq.rawBody), { fullName: 'Nguyen Huu' })
+
+  const kycStatus = await api.users.getMyKyc()
+  assert.equal(kycStatus.kycStatus, 'REJECTED')
+  assert.equal(kycStatus.kycRejectReason, 'Ảnh mờ')
+
+  const form = new FormData()
+  form.append('idNumber', '079200001234')
+  form.append('front', new Blob(['a'], { type: 'image/png' }), 'front.png')
+  form.append('back', new Blob(['b'], { type: 'image/jpeg' }), 'back.jpg')
+  const kycSubmitted = await api.users.submitKyc(form)
+  assert.equal(kycSubmitted.kycStatus, 'PENDING')
+
+  const qrVerified = await api.merchants.verifyQr('abc.def')
+  assert.equal(qrVerified.merchantId, 'merchant-1')
+  assert.equal(qrVerified.paymentDestination.destinationOwnerType, 'MERCHANT')
+
+  const qrLogin = await api.auth.confirmQr({ qrId: 'qr-1', nonce: 'nonce-1' })
+  assert.equal(qrLogin.status, 'APPROVED')
+
+  const quote = await api.payments.p2pQuote({
+    destinationUserId: 'merchant-1',
+    destinationOwnerType: 'MERCHANT',
+    amount: '50000'
+  })
+  assert.equal(quote.fee, 0)
+  assert.equal(quote.destinationOwnerType, 'MERCHANT')
+
+  const checkout = await api.payments.p2pCheckout(
+    {
+      destinationUserId: qrVerified.paymentDestination.destinationUserId,
+      destinationOwnerType: qrVerified.paymentDestination.destinationOwnerType,
+      amount: '50000'
+    },
+    'idem-merchant-1'
+  )
+  assert.equal(checkout.id, 'pay-m-1')
+
+  const createdTopup = await api.topups.create('100000', 'idem-topup-uuid-1')
+  assert.equal(createdTopup.topupId, 'topup-uuid-1')
+  const topupCreateReq = requests.find(r => r.url === '/api/payments/topups' && r.method === 'POST')
+  assert.equal(topupCreateReq.headers['idempotency-key'], 'idem-topup-uuid-1')
+  assert.deepEqual(JSON.parse(topupCreateReq.rawBody), { amount: '100000' })
+
+  const topupStatus = await api.topups.getById('topup-uuid-1')
+  assert.equal(topupStatus.status, 'PENDING')
+  assert.equal(topupStatus.code, 'NAP123456')
+
+  const topupHistory = await api.topups.list()
+  assert.equal(topupHistory.length, 1)
+
+  const createdCashOut = await api.cashout.create({ amount: '50000' }, 'idem-cashout-uuid-1')
+  assert.equal(createdCashOut.id, 'cashout-uuid-1')
+  assert.equal(createdCashOut.status, 'REQUESTED')
+  const cashOutCreateReq = requests.find(r => r.url === '/api/funding/cash-out' && r.method === 'POST')
+  assert.equal(cashOutCreateReq.headers['idempotency-key'], 'idem-cashout-uuid-1')
+  assert.deepEqual(JSON.parse(cashOutCreateReq.rawBody), { amount: '50000' })
+
+  const confirmedCashOut = await api.cashout.confirm('cashout-uuid-1', 'txn-token-cashout')
+  assert.equal(confirmedCashOut.status, 'SUCCEEDED')
+  const cashOutConfirmReq = requests.find(r => r.url === '/api/funding/cash-out/cashout-uuid-1/confirm')
+  assert.equal(cashOutConfirmReq.headers['x-transaction-token'], 'txn-token-cashout')
+
+  const polledCashOut = await api.cashout.getById('cashout-uuid-1')
+  assert.equal(polledCashOut.status, 'PAYOUT_PENDING')
+})

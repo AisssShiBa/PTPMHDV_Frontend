@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
-import { ArrowDownLeft, ArrowUpRight, RefreshCw, Search, X } from 'lucide-react-native'
+import { ArrowDown, ArrowUpRight, Clock3, RefreshCw, Search, X } from 'lucide-react-native'
 import { Button } from '../../components/Button'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
@@ -259,6 +259,7 @@ function TransactionRow({
   onPress?: (id: string) => void
 }) {
   const incoming = item.flow === 'in'
+  const isWarning = item.statusTone === 'warning'
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -280,7 +281,9 @@ function TransactionRow({
       <View style={styles.transactionBody}>
         <Text style={styles.itemTitle}>{item.title}</Text>
         <Text style={styles.muted}>{item.detail}</Text>
-        {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
+        {item.note ? (
+          <Text style={[styles.note, isWarning && styles.warningNote]}>{item.note}</Text>
+        ) : null}
       </View>
       <View style={styles.transactionEnd}>
         {item.amountLabel ? (
@@ -347,7 +350,6 @@ const styles = StyleSheet.create({
   },
   searchInput: { ...typography.label, color: colors.text, flex: 1, minWidth: 0, height: 44 },
   muted: { ...typography.caption, color: colors.textMuted },
-  link: { ...typography.label, color: colors.primary },
   filters: { gap: spacing.md },
   filterRow: { gap: spacing.sm },
   filter: {
@@ -361,8 +363,8 @@ const styles = StyleSheet.create({
   },
   selectedFilter: { backgroundColor: colors.primary, borderColor: colors.primary },
   filterLabel: { ...typography.label, color: colors.textMuted },
-  selectedLabel: { ...typography.label, color: colors.primaryForeground },
-  groups: { gap: spacing.xl },
+  selectedLabel: { ...typography.label, fontFamily: 'BeVietnamPro-SemiBold', color: colors.primaryForeground },
+  groups: { gap: spacing.lg },
   group: { gap: spacing.sm },
   groupHeading: {
     flexDirection: 'row',
@@ -397,11 +399,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   incomingIcon: { backgroundColor: colors.successBackground },
-  transactionBody: { flex: 1, minWidth: 120, gap: spacing.xs },
-  itemTitle: { ...typography.label, color: colors.text, fontWeight: '600' },
-  note: { ...typography.caption, color: colors.textMuted },
-  transactionEnd: { alignItems: 'flex-end', gap: spacing.xs, flexShrink: 1, maxWidth: '100%' },
-  amount: { ...typography.label, color: colors.outgoing, fontVariant: ['tabular-nums'] },
+  warningIcon: { backgroundColor: colors.warningBackground },
+  transactionBody: { flex: 1, minWidth: 120, gap: 2 },
+  itemTitle: { ...typography.label, fontFamily: 'BeVietnamPro-SemiBold', color: colors.text },
+  note: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
+  warningNote: { color: colors.warning },
+  transactionEnd: { alignItems: 'flex-end', gap: 6, flexShrink: 1, maxWidth: '100%' },
+  amount: {
+    ...typography.label,
+    fontFamily: 'BeVietnamPro-Bold',
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+  },
   incoming: { color: colors.incoming },
   status: {
     ...typography.caption,

@@ -226,10 +226,23 @@ function PinSheet({ model, visible, onClose, onNext }: { model: PinModel; visibl
         <SafeAreaView edges={['bottom']} style={styles.sheet}>
           <ScrollView contentContainerStyle={styles.sheetContent}>
             <View style={styles.handle} />
-            <View style={s.row}><View style={s.grow}><Text accessibilityRole="header" style={s.section}>Xác thực mã PIN</Text><Text style={s.caption}>Bảo mật giao dịch FinVault · Mô phỏng</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Đóng bảng PIN" onPress={onClose} style={styles.close}><X size={18} color={colors.textMuted} /></Pressable></View>
-            <PreviewRows rows={model.page.rows} />
+            <View style={s.row}>
+              <View style={s.grow}>
+                <Text accessibilityRole="header" style={s.section}>Xác thực mã PIN</Text>
+                <Text style={s.caption}>Bảo mật giao dịch FinVault · Mô phỏng</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Đóng bảng PIN" onPress={onClose} style={styles.close}>
+                <X size={18} color={colors.textMuted} />
+              </Pressable>
+            </View>
+            <View style={styles.summaryBox}>
+              <PreviewRows rows={model.page.rows} />
+            </View>
             <PreviewScenario model={model} variants={model.ui.states} field="pinState" />
             <PinPad digits={model.ui.digits} disabled={blocked} label="Xác nhận PIN" onContinue={onNext} />
+            <Text style={styles.sheetFooter}>
+              FinVault là đồ án học tập mô phỏng ví điện tử, không phải dịch vụ tài chính thật.
+            </Text>
           </ScrollView>
         </SafeAreaView>
       </View>
@@ -256,5 +269,7 @@ const styles = StyleSheet.create({
   sheet: { maxHeight: '92%', width: '100%', maxWidth: 720, alignSelf: 'center', backgroundColor: colors.surface, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet },
   sheetContent: { padding: spacing.lg, gap: spacing.lg },
   handle: { width: 40, height: 4, borderRadius: radii.pill, backgroundColor: colors.border, alignSelf: 'center' },
-  close: { minHeight: sizes.minimumTouchTarget, minWidth: sizes.minimumTouchTarget, justifyContent: 'center', alignItems: 'center' },
+  close: { minHeight: sizes.minimumTouchTarget, minWidth: sizes.minimumTouchTarget, borderRadius: radii.pill, backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' },
+  summaryBox: { backgroundColor: colors.background, borderRadius: radii.card, borderWidth: 1, borderColor: colors.border, padding: spacing.md },
+  sheetFooter: { ...s.caption, textAlign: 'center', paddingTop: spacing.xs },
 })

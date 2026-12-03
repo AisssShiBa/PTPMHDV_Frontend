@@ -648,6 +648,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   incomingBackground: { backgroundColor: colors.successBackground },
+  outgoingBackground: { backgroundColor: colors.errorBackground },
   incoming: { color: colors.incoming },
   transactionTitle: { ...typography.label, color: colors.text, fontFamily: 'BeVietnamPro-SemiBold' },
   end: { alignItems: 'flex-end', gap: 3 },

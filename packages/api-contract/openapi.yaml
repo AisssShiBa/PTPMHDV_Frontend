@@ -988,6 +988,62 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /merchants/qr/verify:
+    post:
+      tags: [Merchants]
+      summary: Verify a scanned outlet QR token server-side (C08)
+      description: |
+        Customer-callable endpoint (requires authenticated Gateway user; NOT owner-only).
+        Verifies HMAC-SHA256 signature using server secret, optional TTL (`MERCHANT_QR_TTL_MS`),
+        merchant APPROVED status, outlet ownership, and returns the MERCHANT payment destination.
+      x-backend-service: merchant-service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              additionalProperties: false
+              properties:
+                token:
+                  type: string
+                  minLength: 1
+                  maxLength: 2048
+                  pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+      responses:
+        '200':
+          description: Verified merchant outlet QR and payment destination
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/MerchantQrVerifyResult' }
+        '400':
+          description: INVALID_QR or VALIDATION_ERROR
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Merchant or outlet not found (NOT_FOUND, OUTLET_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '409':
+          description: MERCHANT_NOT_APPROVED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '410':
+          description: QR_EXPIRED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
   /merchants/{id}/api-keys:
     post:
       tags: [Merchants]
@@ -1536,6 +1592,7 @@ paths:
               required: [destinationUserId, amount]
               properties:
                 destinationUserId: { type: string, format: uuid }
+                destinationOwnerType: { type: string, enum: [USER, MERCHANT, SYSTEM], default: USER }
                 amount:
                   oneOf:
                     - { type: string, example: '25000' }
@@ -2966,6 +3023,8 @@ paths:
     $ref: '#/paths/~1merchants~1{id}~1outlets'
   /api/merchants/{id}/outlets/{outletId}/qr:
     $ref: '#/paths/~1merchants~1{id}~1outlets~1{outletId}~1qr'
+  /api/merchants/qr/verify:
+    $ref: '#/paths/~1merchants~1qr~1verify'
   /api/merchants/{id}/api-keys:
     $ref: '#/paths/~1merchants~1{id}~1api-keys'
   /api/merchants/{id}/api-keys/{keyId}:
@@ -3460,6 +3519,40 @@ components:
         token: { type: string }
         signature: { type: string }
         algorithm: { type: string, enum: [HMAC-SHA256] }
+
+    MerchantQrVerifyResult:
+      type: object
+      required:
+        [
+          verified,
+          merchantId,
+          merchantOwnerAuthUserId,
+          businessName,
+          merchantStatus,
+          outletId,
+          outletCode,
+          outletName,
+          issuedAt,
+          expiresAt,
+          paymentDestination
+        ]
+      properties:
+        verified: { type: boolean, enum: [true] }
+        merchantId: { type: string, format: uuid }
+        merchantOwnerAuthUserId: { type: string, format: uuid }
+        businessName: { type: string }
+        merchantStatus: { type: string, enum: [APPROVED] }
+        outletId: { type: string, format: uuid }
+        outletCode: { type: string }
+        outletName: { type: string }
+        issuedAt: { type: integer, description: Unix epoch milliseconds }
+        expiresAt: { type: integer, nullable: true, description: Unix epoch milliseconds or null for static QR }
+        paymentDestination:
+          type: object
+          required: [destinationUserId, destinationOwnerType]
+          properties:
+            destinationUserId: { type: string, format: uuid }
+            destinationOwnerType: { type: string, enum: [MERCHANT] }
 
     MerchantApiKey:
       type: object
