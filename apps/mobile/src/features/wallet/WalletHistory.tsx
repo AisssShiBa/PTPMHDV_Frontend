@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
-import { ArrowDownLeft, ArrowUpRight, RefreshCw, Search, X } from 'lucide-react-native'
+import { ArrowDown, ArrowUpRight, Clock3, RefreshCw, Search, X } from 'lucide-react-native'
 import { Button } from '../../components/Button'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
@@ -111,7 +111,6 @@ function HistoryFilters({
   filter,
   onQueryChange,
   onFilterChange,
-  onResetFilters,
   pendingAvailable = false,
   searchLimitedToLoaded = false,
 }: WalletHistoryProps) {
@@ -122,6 +121,7 @@ function HistoryFilters({
         <TextInput
           accessibilityLabel="Tìm giao dịch"
           placeholder="Tìm kiếm theo ghi chú, mã GD…"
+          placeholderTextColor={colors.textMuted}
           value={query}
           onChangeText={onQueryChange}
           editable={Boolean(onQueryChange)}
@@ -172,14 +172,6 @@ function HistoryFilters({
           )
         })}
       </ScrollView>
-      {query || filter !== 'all' ? (
-        <Button
-          label="Đặt lại bộ lọc"
-          variant="secondary"
-          disabled={!onResetFilters}
-          onPress={onResetFilters}
-        />
-      ) : null}
     </View>
   )
 }
@@ -241,8 +233,13 @@ function HistoryContent({
               {group.dateLabel ? <Text style={styles.muted}>{group.dateLabel}</Text> : null}
             </View>
             <View style={styles.list}>
-              {group.items.map((item) => (
-                <TransactionRow key={item.id} item={item} onPress={onItemPress} />
+              {group.items.map((item, index) => (
+                <TransactionRow
+                  key={item.id}
+                  item={item}
+                  isLast={index === group.items.length - 1}
+                  onPress={onItemPress}
+                />
               ))}
             </View>
           </View>
@@ -253,12 +250,15 @@ function HistoryContent({
 
 function TransactionRow({
   item,
+  isLast,
   onPress,
 }: {
   item: WalletHistoryItem
+  isLast: boolean
   onPress?: (id: string) => void
 }) {
   const incoming = item.flow === 'in'
+  const isWarning = item.statusTone === 'warning'
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -266,21 +266,33 @@ function TransactionRow({
       onPress={() => onPress?.(item.id)}
       style={({ pressed }) => [
         styles.transaction,
-        item.statusTone === 'warning' && styles.pendingRow,
+        isLast && styles.transactionLast,
+        isWarning && styles.pendingRow,
         pressed && styles.pressed,
       ]}
     >
-      <View accessible={false} style={[styles.icon, incoming && styles.incomingIcon]}>
-        {incoming ? (
-          <ArrowDownLeft size={22} color={colors.incoming} />
+      <View
+        accessible={false}
+        style={[
+          styles.icon,
+          incoming && styles.incomingIcon,
+          isWarning && styles.warningIcon,
+        ]}
+      >
+        {isWarning ? (
+          <Clock3 size={20} color={colors.warning} />
+        ) : incoming ? (
+          <ArrowDown size={20} color={colors.incoming} />
         ) : (
-          <ArrowUpRight size={22} color={colors.outgoing} />
+          <ArrowUpRight size={20} color={colors.outgoing} />
         )}
       </View>
       <View style={styles.transactionBody}>
         <Text style={styles.itemTitle}>{item.title}</Text>
         <Text style={styles.muted}>{item.detail}</Text>
-        {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
+        {item.note ? (
+          <Text style={[styles.note, isWarning && styles.warningNote]}>{item.note}</Text>
+        ) : null}
       </View>
       <View style={styles.transactionEnd}>
         {item.amountLabel ? (
@@ -314,16 +326,6 @@ function HistorySkeleton() {
 }
 
 const styles = StyleSheet.create({
-  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  title: { ...typography.screenTitle, color: colors.text, flexShrink: 1 },
-  previewBadge: {
-    ...typography.caption,
-    color: colors.warning,
-    backgroundColor: colors.warningBackground,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
   refresh: {
     width: 40,
     height: 40,
@@ -347,7 +349,6 @@ const styles = StyleSheet.create({
   },
   searchInput: { ...typography.label, color: colors.text, flex: 1, minWidth: 0, height: 44 },
   muted: { ...typography.caption, color: colors.textMuted },
-  link: { ...typography.label, color: colors.primary },
   filters: { gap: spacing.md },
   filterRow: { gap: spacing.sm },
   filter: {
@@ -361,16 +362,24 @@ const styles = StyleSheet.create({
   },
   selectedFilter: { backgroundColor: colors.primary, borderColor: colors.primary },
   filterLabel: { ...typography.label, color: colors.textMuted },
-  selectedLabel: { ...typography.label, color: colors.primaryForeground },
-  groups: { gap: spacing.xl },
+  selectedLabel: { ...typography.label, fontFamily: 'BeVietnamPro-SemiBold', color: colors.primaryForeground },
+  groups: { gap: spacing.lg },
   group: { gap: spacing.sm },
   groupHeading: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     flexWrap: 'wrap',
     gap: spacing.sm,
+    paddingHorizontal: 2,
   },
-  groupTitle: { ...typography.label, color: colors.textMuted },
+  groupTitle: {
+    ...typography.caption,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
   list: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -381,12 +390,14 @@ const styles = StyleSheet.create({
   transaction: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 14,
-    minHeight: 84,
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    minHeight: 80,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
+  transactionLast: { borderBottomWidth: 0 },
   pendingRow: { backgroundColor: colors.warningBackground },
   icon: {
     width: 40,
@@ -397,17 +408,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   incomingIcon: { backgroundColor: colors.successBackground },
-  transactionBody: { flex: 1, minWidth: 120, gap: spacing.xs },
-  itemTitle: { ...typography.label, color: colors.text, fontWeight: '600' },
-  note: { ...typography.caption, color: colors.textMuted },
-  transactionEnd: { alignItems: 'flex-end', gap: spacing.xs, flexShrink: 1, maxWidth: '100%' },
-  amount: { ...typography.label, color: colors.outgoing, fontVariant: ['tabular-nums'] },
+  warningIcon: { backgroundColor: colors.warningBackground },
+  transactionBody: { flex: 1, minWidth: 120, gap: 2 },
+  itemTitle: { ...typography.label, fontFamily: 'BeVietnamPro-SemiBold', color: colors.text },
+  note: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
+  warningNote: { color: colors.warning },
+  transactionEnd: { alignItems: 'flex-end', gap: 6, flexShrink: 1, maxWidth: '100%' },
+  amount: {
+    ...typography.label,
+    fontFamily: 'BeVietnamPro-Bold',
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+  },
   incoming: { color: colors.incoming },
   status: {
     ...typography.caption,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.small,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
     overflow: 'hidden',
   },
   success: { color: colors.success, backgroundColor: colors.successBackground },
