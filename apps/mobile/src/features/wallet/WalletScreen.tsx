@@ -31,7 +31,7 @@ import { Button } from '../../components/Button'
 import { PreviewInspector } from '../../components/PreviewInspector'
 import { colors, radii, spacing, typography } from '../../theme/tokens'
 import { formatVnd } from '../../lib/money'
-import { useWalletPreview, type WalletPreviewModel } from './useWalletPreview'
+import { useWalletPreview, type WalletPreviewModel, type WalletPreviewOptions } from './useWalletPreview'
 import { WalletHistory } from './WalletHistory'
 import { WalletTransactionDetail } from './WalletTransactionDetail'
 import type { WalletView } from './types'
@@ -39,19 +39,21 @@ import type { WalletView } from './types'
 type Props = {
   view: WalletView
   recordId?: string
+  dataSource?: WalletPreviewOptions
+  accountName?: string
   onScan?: () => void
   onHistory?: () => void
   onBill?: () => void
   onNotifications?: () => void
 } & ScaffoldNavigation
 
-export function WalletScreen({ view, recordId, ...navigation }: Props) {
-  const model = useWalletPreview(view, recordId)
+export function WalletScreen({ view, recordId, dataSource = { mode: 'preview' }, ...navigation }: Props) {
+  const model = useWalletPreview(view, recordId, dataSource)
   const [inspect, setInspect] = useState(false)
   const isPreview = model.source !== 'api'
 
   if (view === 'overview') {
-    return <WalletOverview model={model} {...navigation} />
+    return <WalletOverview model={model} dataSource={dataSource} {...navigation} />
   }
 
   return (
@@ -61,13 +63,13 @@ export function WalletScreen({ view, recordId, ...navigation }: Props) {
           {...model.history}
           onItemPress={navigation.onItemPress}
           onBack={navigation.onBack}
-          onInspect={() => setInspect(true)}
+          onInspect={isPreview ? () => setInspect(true) : undefined}
         />
       ) : (
         <WalletTransactionDetail
           {...model.detail}
           onBack={navigation.onBack}
-          onInspect={() => setInspect(true)}
+          onInspect={isPreview ? () => setInspect(true) : undefined}
           backLabel={navigation.backLabel ?? 'Quay lại Lịch sử giao dịch'}
         />
       )}
@@ -84,6 +86,8 @@ export function WalletScreen({ view, recordId, ...navigation }: Props) {
 
 function WalletOverview({
   model,
+  dataSource,
+  accountName,
   actions,
   onScan,
   onHistory,
@@ -91,10 +95,11 @@ function WalletOverview({
   onItemPress,
   onNotifications,
 }: { model: WalletPreviewModel } & Omit<Props, 'view'>) {
-  const history = useWalletPreview('history')
+  const history = useWalletPreview('history', undefined, dataSource)
   const [inspect, setInspect] = useState(false)
   const action = (label: string) => actions?.find((item) => item.label === label)?.onPress
   const isPreview = model.source !== 'api'
+  const name = isPreview ? undefined : accountName?.trim()
 
   const handleOverviewRefresh = async () => {
     await Promise.allSettled([
@@ -112,12 +117,12 @@ function WalletOverview({
       header={
         <View style={s.header}>
           <View style={s.avatar}>
-            <Text style={s.avatarText}>{model.ui.initial}</Text>
+            <Text style={s.avatarText}>{name ? name.charAt(0).toLocaleUpperCase('vi-VN') : model.ui.initial}</Text>
           </View>
           <View style={s.grow}>
             <View style={s.line}>
-              <Text accessibilityRole="header" style={s.greeting}>
-                {model.ui.greeting}
+              <Text accessibilityRole="header" numberOfLines={1} style={s.greeting}>
+                {name ? `Xin chào, ${name}` : model.ui.greeting}
               </Text>
               {isPreview ? (
                 <Pressable onLongPress={() => setInspect(true)} accessibilityLabel="Bản mô phỏng">
@@ -130,6 +135,7 @@ function WalletOverview({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Thông báo"
+            disabled={!onNotifications}
             onPress={onNotifications}
             style={s.bell}
           >
@@ -168,6 +174,7 @@ function WalletOverview({
         }
       >
         <BalanceCard model={model} />
+        <LimitsCard model={model} />
 
         <View style={s.shortcuts}>
           <Shortcut label="Quét QR" icon={QrCode} onPress={onScan} />
@@ -203,8 +210,6 @@ function WalletOverview({
           </Pressable>
         </View>
         <RecentTransactions model={history} onItemPress={onItemPress} />
-
-        <LimitsCard model={model} />
 
         <Text style={s.footer}>FinVault · Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật.</Text>
       </ScrollView>
@@ -249,62 +254,58 @@ function BalanceCard({ model }: { model: WalletPreviewModel }) {
 
   return (
     <View style={s.balance}>
-      <Svg
-        viewBox="0 0 360 176"
-        preserveAspectRatio="none"
-        width="100%"
-        height="100%"
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      >
-        <Defs>
-          <LinearGradient id="walletGradient" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={colors.primary} />
-            <Stop offset="1" stopColor={colors.accent} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="360" height="176" fill="url(#walletGradient)" />
-        <Circle cx="340" cy="166" r="70" fill={colors.surface} opacity={0.06} />
-        <Circle cx="290" cy="0" r="50" fill={colors.surface} opacity={0.06} />
-      </Svg>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Svg width="100%" height="100%" viewBox="0 0 400 200" preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id="walletGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+              <Stop offset="0" stopColor={colors.primary} />
+              <Stop offset="1" stopColor={colors.accent} />
+            </LinearGradient>
+          </Defs>
+          <Rect width={400} height={200} fill="url(#walletGradient)" />
+          <Circle cx={380} cy={190} r={70} fill={colors.surface} opacity={0.05} />
+          <Circle cx={320} cy={0} r={50} fill={colors.surface} opacity={0.05} />
+        </Svg>
+      </View>
 
-      <View style={s.balanceInner}>
-        <View style={s.section}>
-          <View style={s.line}>
-            <Text style={s.white}>{available.label}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={hidden ? 'Hiện số dư' : 'Ẩn số dư'}
-              onPress={() => setHidden((value) => !value)}
-              style={s.eye}
-            >
-              {hidden ? (
-                <EyeOff size={16} color={colors.primaryForeground} />
-              ) : (
-                <Eye size={16} color={colors.primaryForeground} />
-              )}
-            </Pressable>
-          </View>
-          {isLocked ? (
-            <View style={s.lockedBadge}>
-              <Lock size={12} color={colors.error} />
-              <Text style={s.lockedText}>Ví bị khóa</Text>
-            </View>
-          ) : (
-            <Text style={s.study}>Đồ án học tập</Text>
-          )}
+      <View style={s.balanceRow}>
+        <View style={[s.line, s.balanceLabel]}>
+          <Text style={[s.white, s.balanceLabel]}>{available.label}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={hidden ? 'Hiện số dư' : 'Ẩn số dư'}
+            onPress={() => setHidden((value) => !value)}
+            style={s.eye}
+          >
+            {hidden ? (
+              <EyeOff size={16} color={colors.primaryForeground} />
+            ) : (
+              <Eye size={16} color={colors.primaryForeground} />
+            )}
+          </Pressable>
         </View>
-
-        <Text style={s.balanceAmount}>{hidden ? '•••••• ₫' : available.value}</Text>
-
-        <View style={s.balanceBottom}>
-          <View style={s.section}>
-            <Text style={s.white}>
-              {held?.label}: <Text style={s.boldWhite}>{hidden ? '•••••• ₫' : held?.value}</Text>
-            </Text>
-            <Text style={s.kyc}>✓ KYC {kyc?.value}</Text>
+        {isLocked ? (
+          <View style={s.lockedBadge}>
+            <Lock size={12} color={colors.error} />
+            <Text style={s.lockedText}>Ví bị khóa</Text>
           </View>
+        ) : (
+          <Text style={s.study}>Ví chính</Text>
+        )}
+      </View>
+
+      <Text style={s.balanceAmount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
+        {hidden ? '•••••• ₫' : available.value}
+      </Text>
+
+      <View style={s.balanceBottom}>
+        <View style={s.balanceRow}>
+          <Text style={[s.white, s.balanceLabel]}>
+            {held?.label}: <Text style={s.boldWhite}>{hidden ? '•••••• ₫' : held?.value}</Text>
+          </Text>
+          <Text style={s.kyc}>✓ {kyc?.value}</Text>
         </View>
+        <Text style={s.balanceNote}>Khoản chờ đối soát, không trừ lần nữa khỏi số dư khả dụng.</Text>
       </View>
     </View>
   )
@@ -426,24 +427,19 @@ function RecentTransactions({
   }
   return (
     <View style={s.transactions}>
-      {items.map((item, idx) => (
+      {items.map((item) => (
         <Pressable
           key={item.id}
           accessibilityRole="button"
           disabled={!onItemPress}
           onPress={() => onItemPress?.(item.id)}
-          style={[s.transaction, idx === items.length - 1 && s.transactionLast]}
+          style={s.transaction}
         >
-          <View
-            style={[
-              s.transactionIcon,
-              item.flow === 'in' ? s.incomingBackground : s.outgoingBackground,
-            ]}
-          >
+          <View style={[s.transactionIcon, item.flow === 'in' && s.incomingBackground]}>
             {item.flow === 'in' ? (
               <ArrowDownLeft size={22} color={colors.incoming} />
             ) : (
-              <ArrowUpRight size={22} color={colors.error} />
+              <ArrowUpRight size={22} color={colors.outgoing} />
             )}
           </View>
           <View style={s.grow}>
@@ -485,7 +481,7 @@ const s = StyleSheet.create({
   },
   avatarText: { ...typography.sectionTitle, color: colors.primary },
   grow: { flex: 1, minWidth: 0, gap: 3 },
-  greeting: { ...typography.sectionTitle, fontSize: 17, color: colors.text },
+  greeting: { ...typography.sectionTitle, fontSize: 17, color: colors.text, flexShrink: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   badge: {
     ...typography.caption,
@@ -529,16 +525,17 @@ const s = StyleSheet.create({
     borderRadius: 4,
   },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 16, paddingBottom: 32, gap: 12 },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 32, gap: 16 },
   balance: {
-    borderRadius: radii.card,
     backgroundColor: colors.primary,
-    overflow: 'hidden',
-  },
-  balanceInner: {
+    borderRadius: radii.card,
     padding: 16,
-    gap: 6,
+    minHeight: 176,
+    overflow: 'hidden',
+    gap: 3,
   },
+  balanceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  balanceLabel: { flexShrink: 1 },
   section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   white: { ...typography.caption, color: colors.primaryForeground },
   boldWhite: { fontFamily: 'BeVietnamPro-SemiBold' },
@@ -558,8 +555,6 @@ const s = StyleSheet.create({
     fontSize: 34,
     lineHeight: 44,
     color: colors.primaryForeground,
-    position: 'relative',
-    zIndex: 1,
   },
   balanceBottom: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -577,6 +572,7 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.primaryForeground,
   },
+  balanceNote: { ...typography.caption, fontSize: 10, color: colors.primaryForeground },
   limitsCard: {
     backgroundColor: colors.surface,
     borderRadius: 16,
@@ -606,26 +602,26 @@ const s = StyleSheet.create({
   },
   shortcutLabel: { ...typography.label, fontSize: 12, color: colors.text },
   sectionTitle: { ...typography.sectionTitle, color: colors.text },
-  utilities: { flexDirection: 'row', gap: 10 },
+  utilities: { flexDirection: 'row', gap: 12 },
   utility: {
     flex: 1,
-    padding: 12,
+    padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    gap: 6,
+    gap: 8,
   },
   utilityIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  utilityTitle: { ...typography.label, fontFamily: 'BeVietnamPro-SemiBold', fontSize: 12.5, color: colors.text },
-  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 32 },
+  utilityTitle: { ...typography.label, fontFamily: 'BeVietnamPro-SemiBold', color: colors.text },
+  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 36 },
   link: { ...typography.label, color: colors.primary },
   transactions: {
     borderRadius: 16,
@@ -638,14 +634,10 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minHeight: 68,
+    padding: 14,
+    minHeight: 72,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
-  },
-  transactionLast: {
-    borderBottomWidth: 0,
   },
   transactionIcon: {
     width: 40,

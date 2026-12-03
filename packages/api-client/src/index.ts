@@ -79,11 +79,13 @@ export class ApiError extends Error {
 interface SessionRequestConfig extends InternalAxiosRequestConfig {
   _retried?: boolean
   _owner?: string
+  _noReplay?: boolean
 }
 
 interface ApiRequestConfig extends AxiosRequestConfig {
   _owner?: string
   _retried?: boolean
+  _noReplay?: boolean
 }
 
 export type Platform = 'web' | 'mobile'
@@ -206,11 +208,11 @@ export function normalizeAxiosError(error: AxiosError): ApiError {
 
 function isAuthRequest(url?: string): boolean {
   if (!url) return false
+  let path = url
   try {
-    return new URL(url, 'http://finvault.local').pathname.startsWith('/auth/')
-  } catch {
-    return url.startsWith('/auth/')
-  }
+    path = new URL(url, 'http://finvault.local').pathname
+  } catch { /* Use the original path for an unparseable URL. */ }
+  return path.startsWith('/auth/') && !path.startsWith('/auth/pin/')
 }
 
 function platformSession(session: SessionData, platform: Platform): SessionData {
@@ -381,6 +383,11 @@ export interface PinStatusResponse {
   remainingLockSeconds: number
 }
 
+export interface QrLoginConfirmation {
+  qrId: string
+  nonce: string
+}
+
 export interface PinVerifyResponse {
   transactionToken: string
   expiresIn: number
@@ -509,7 +516,7 @@ export function createApiClient({
       const error = unknownError as AxiosError
       const original = error.config as SessionRequestConfig | undefined
       if (original?.signal?.aborted) return Promise.reject(error)
-      if (!original || isAuthRequest(original.url) || error.response?.status !== 401 || original._retried) {
+      if (!original || original._noReplay || isAuthRequest(original.url) || error.response?.status !== 401 || original._retried) {
         return Promise.reject(normalizeAxiosError(error))
       }
 
@@ -564,6 +571,35 @@ export function createApiClient({
         throw err
       } finally {
         tokenStore.clear()
+      }
+    },
+    async confirmQrLogin({ qrId, nonce }: QrLoginConfirmation, signal?: AbortSignal): Promise<void> {
+      const cancelled = () => new ApiError(0, 'QR_CANCELLED', 'Đã hủy xác nhận đăng nhập.')
+      if (signal?.aborted) throw cancelled()
+      if (typeof qrId !== 'string' || !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(qrId) ||
+          typeof nonce !== 'string' || !/^[\da-f]{64}$/i.test(nonce)) {
+        throw new ApiError(400, 'QR_INVALID', 'Mã QR đăng nhập không hợp lệ.')
+      }
+      const owner = currentOwnerId()
+      if (!owner || !tokenStore.getAccessToken()) {
+        throw new ApiError(401, 'UNAUTHORIZED', 'Bạn cần đăng nhập trên điện thoại để xác nhận.')
+      }
+
+      const config: ApiRequestConfig = { signal, _owner: owner, _noReplay: true }
+      try {
+        const response = await http.post<ApiResponse<{ message: string }>>('/auth/qr-login/confirm', { qrId, nonce }, config)
+        if (signal?.aborted) throw cancelled()
+        if (currentOwnerId() !== owner) {
+          throw new ApiError(401, 'SESSION_CHANGED', 'Tài khoản đã thay đổi. Vui lòng thử lại.')
+        }
+        const result = unwrap(response.data)
+        if (typeof result?.message !== 'string' || !result.message.trim()) {
+          throw new ApiError(502, 'QR_RESPONSE_INVALID', 'Phản hồi xác nhận QR không hợp lệ.')
+        }
+      } catch (err) {
+        if (signal?.aborted) throw cancelled()
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
       }
     },
     async refresh<T extends SessionData = SessionData>(): Promise<T> {
@@ -638,15 +674,16 @@ export function createApiClient({
     },
     async confirm(paymentId: string, transactionToken: string, signal?: AbortSignal): Promise<{ status: PaymentStatus }> {
       try {
+        const config: ApiRequestConfig = {
+          headers: { 'X-Transaction-Token': transactionToken },
+          // A confirmation must reconcile the existing payment before obtaining another token.
+          _noReplay: true,
+          signal,
+        }
         const res = await http.post<ApiResponse<{ status: PaymentStatus }>>(
           `/payments/${encodeURIComponent(paymentId)}/confirm`,
           {},
-          {
-            headers: {
-              'X-Transaction-Token': transactionToken
-            },
-            signal
-          }
+          config
         )
         return unwrap(res.data)
       } catch (err) {
@@ -835,20 +872,38 @@ export function createApiClient({
     }
   }
 
+  async function postPin<T>(action: 'setup' | 'change' | 'verify', payload: object, signal?: AbortSignal): Promise<T> {
+    try {
+      const res = await http.post<ApiResponse<T>>(`/auth/pin/${action}`, payload, { signal })
+      return unwrap(res.data)
+    } catch (err) {
+      if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+      throw err
+    }
+  }
+
   const pin = {
-    async verify(payload: { pin: string; paymentId: string; amount: string }): Promise<PinVerifyResponse> {
-      try {
-        const res = await http.post<ApiResponse<PinVerifyResponse>>('/auth/pin/verify', payload)
-        return unwrap(res.data)
-      } catch (err) {
-        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
-        throw err
-      }
+    setup(payload: { pin: string; confirmPin: string }, signal?: AbortSignal) {
+      return postPin<{ message: string }>('setup', payload, signal)
     },
-    async status(): Promise<PinStatusResponse> {
+    change(payload: { oldPin: string; newPin: string; confirmNewPin: string }, signal?: AbortSignal) {
+      return postPin<{ message: string }>('change', payload, signal)
+    },
+    verify(payload: { pin: string; paymentId: string; amount: string }, signal?: AbortSignal) {
+      return postPin<PinVerifyResponse>('verify', payload, signal)
+    },
+    async status(signal?: AbortSignal): Promise<PinStatusResponse> {
       try {
-        const res = await http.get<ApiResponse<PinStatusResponse>>('/auth/pin/status')
-        return unwrap(res.data)
+        const res = await http.get<ApiResponse<PinStatusResponse>>('/auth/pin/status', {
+          signal,
+          headers: { 'Cache-Control': 'no-cache, no-store' },
+        })
+        const status = unwrap(res.data)
+        if (!status || typeof status.hasPin !== 'boolean' || typeof status.isLocked !== 'boolean' ||
+          !Number.isInteger(status.remainingLockSeconds) || status.remainingLockSeconds < 0) {
+          throw new ApiError(502, 'PIN_STATUS_INVALID', 'Invalid PIN status response')
+        }
+        return status
       } catch (err) {
         if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
         throw err

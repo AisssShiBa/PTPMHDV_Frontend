@@ -1,4 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native'
+import { createContext, useContext, type Dispatch, type SetStateAction } from 'react'
 import type { PinOrigin, PinView } from '../features/auth'
 import type { WalletView } from '../features/wallet'
 import type { PaymentView } from '../features/payment'
@@ -29,7 +30,36 @@ export type MobileTabParams = {
 export type MobileStackParams = {
   MainTabs: NavigatorScreenParams<MobileTabParams> | undefined
   Feature: FeatureRoute
+  ManagePin: undefined
+}
+
+export type PreviewStackParams = Omit<MobileStackParams, 'ManagePin'> & {
   Catalog: undefined
+}
+
+// This draft belongs to the signed-in account. Never persist it or include it in route params.
+export type MobileFlowDraft = {
+  amount: string
+  destinationUserId?: string
+  note?: string
+  origin?: PinOrigin
+  intentId?: string
+  idempotencyKey?: string
+  paymentId?: string
+  orderId?: string
+  topupId?: string
+  cashoutId?: string
+}
+
+export const MobileFlowContext = createContext<{
+  draft: MobileFlowDraft | null
+  setDraft: Dispatch<SetStateAction<MobileFlowDraft | null>>
+} | null>(null)
+
+export function useMobileFlow() {
+  const flow = useContext(MobileFlowContext)
+  if (!flow) throw new Error('Mobile flow requires an authenticated navigator')
+  return flow
 }
 
 export const mobileTabs = {

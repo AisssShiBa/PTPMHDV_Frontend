@@ -111,6 +111,7 @@ function HistoryFilters({
   filter,
   onQueryChange,
   onFilterChange,
+  onResetFilters,
   pendingAvailable = false,
   searchLimitedToLoaded = false,
 }: WalletHistoryProps) {
@@ -121,7 +122,6 @@ function HistoryFilters({
         <TextInput
           accessibilityLabel="Tìm giao dịch"
           placeholder="Tìm kiếm theo ghi chú, mã GD…"
-          placeholderTextColor={colors.textMuted}
           value={query}
           onChangeText={onQueryChange}
           editable={Boolean(onQueryChange)}
@@ -172,6 +172,14 @@ function HistoryFilters({
           )
         })}
       </ScrollView>
+      {query || filter !== 'all' ? (
+        <Button
+          label="Đặt lại bộ lọc"
+          variant="secondary"
+          disabled={!onResetFilters}
+          onPress={onResetFilters}
+        />
+      ) : null}
     </View>
   )
 }
@@ -233,13 +241,8 @@ function HistoryContent({
               {group.dateLabel ? <Text style={styles.muted}>{group.dateLabel}</Text> : null}
             </View>
             <View style={styles.list}>
-              {group.items.map((item, index) => (
-                <TransactionRow
-                  key={item.id}
-                  item={item}
-                  isLast={index === group.items.length - 1}
-                  onPress={onItemPress}
-                />
+              {group.items.map((item) => (
+                <TransactionRow key={item.id} item={item} onPress={onItemPress} />
               ))}
             </View>
           </View>
@@ -250,11 +253,9 @@ function HistoryContent({
 
 function TransactionRow({
   item,
-  isLast,
   onPress,
 }: {
   item: WalletHistoryItem
-  isLast: boolean
   onPress?: (id: string) => void
 }) {
   const incoming = item.flow === 'in'
@@ -266,25 +267,15 @@ function TransactionRow({
       onPress={() => onPress?.(item.id)}
       style={({ pressed }) => [
         styles.transaction,
-        isLast && styles.transactionLast,
-        isWarning && styles.pendingRow,
+        item.statusTone === 'warning' && styles.pendingRow,
         pressed && styles.pressed,
       ]}
     >
-      <View
-        accessible={false}
-        style={[
-          styles.icon,
-          incoming && styles.incomingIcon,
-          isWarning && styles.warningIcon,
-        ]}
-      >
-        {isWarning ? (
-          <Clock3 size={20} color={colors.warning} />
-        ) : incoming ? (
-          <ArrowDown size={20} color={colors.incoming} />
+      <View accessible={false} style={[styles.icon, incoming && styles.incomingIcon]}>
+        {incoming ? (
+          <ArrowDownLeft size={22} color={colors.incoming} />
         ) : (
-          <ArrowUpRight size={20} color={colors.outgoing} />
+          <ArrowUpRight size={22} color={colors.outgoing} />
         )}
       </View>
       <View style={styles.transactionBody}>
@@ -326,6 +317,16 @@ function HistorySkeleton() {
 }
 
 const styles = StyleSheet.create({
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  title: { ...typography.screenTitle, color: colors.text, flexShrink: 1 },
+  previewBadge: {
+    ...typography.caption,
+    color: colors.warning,
+    backgroundColor: colors.warningBackground,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
   refresh: {
     width: 40,
     height: 40,
@@ -368,18 +369,10 @@ const styles = StyleSheet.create({
   groupHeading: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    paddingHorizontal: 2,
   },
-  groupTitle: {
-    ...typography.caption,
-    fontFamily: 'BeVietnamPro-SemiBold',
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
+  groupTitle: { ...typography.label, color: colors.textMuted },
   list: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -390,14 +383,12 @@ const styles = StyleSheet.create({
   transaction: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    minHeight: 80,
+    gap: 10,
+    padding: 14,
+    minHeight: 84,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  transactionLast: { borderBottomWidth: 0 },
   pendingRow: { backgroundColor: colors.warningBackground },
   icon: {
     width: 40,
@@ -423,10 +414,9 @@ const styles = StyleSheet.create({
   incoming: { color: colors.incoming },
   status: {
     ...typography.caption,
-    fontFamily: 'BeVietnamPro-SemiBold',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.small,
     overflow: 'hidden',
   },
   success: { color: colors.success, backgroundColor: colors.successBackground },

@@ -2,6 +2,8 @@
 
 Ứng dụng React Native / Expo SDK 58. Android là nền tảng nghiệm thu; iPhone có thể dùng Expo Go tương thích để xem và thử giao diện. Web và mobile gọi cùng Gateway/backend, không có backend riêng cho mobile.
 
+Khi nhận việc nối API, bắt đầu từ [bảng đối chiếu Stitch theo từng màn](#đối-chiếu-stitch-theo-từng-màn) để mở đúng giao diện và tìm đúng component.
+
 ## Bản nền trưởng nhóm đang chốt
 
 Các quyết định của Đạt: bốn tab **Ví / Lịch sử / Quét / Tôi**; thông báo mở từ trang Ví; Stitch v2 là nguồn bố cục và nội dung được sửa theo contract thực tế. Đạt quản lý nền chung. Hữu nhận QR thanh toán mobile; Khoa tiếp tục sở hữu backend thanh toán; QR login Web thuộc nghiệp vụ Auth của Đạt.
@@ -24,10 +26,10 @@ React Navigation quản lý tab và stack native. `ScreenChrome` chỉ định c
 Cài dependency từ `Frontend` bằng `npm ci` nếu chưa cài. Chạy `npm run dev:mobile` từ đó, hoặc chạy trong `apps/mobile`:
 
 ```powershell
-npx expo start --go --tunnel --clear
+npx expo start --go
 ```
 
-Tunnel mặc định yêu cầu đăng nhập Expo bằng `npx expo login`. Với mạng LAN truy cập được, có thể bỏ `--tunnel`. Giữ terminal chạy và quét mã QR bằng thiết bị. Tunnel của Expo phục vụ code ứng dụng; nó không tự mở backend cho điện thoại.
+Giữ terminal chạy và quét mã QR bằng Expo Go. Nếu thiết bị không truy cập Metro qua LAN, có thể thêm `--tunnel` theo cấu hình Expo của bạn. Tunnel chỉ phục vụ mã ứng dụng. Điện thoại vẫn cần truy cập Gateway để dùng phần đăng nhập và API thật.
 
 Trong bản phát triển, app mặc định mở giao diện mẫu bốn tab. Vào **Tôi → nhấn giữ “Mô phỏng” → Thử đăng nhập thật** để kiểm tra auth hiện có. Ở chế độ mẫu, `useAuthSession` không được mount nên không tự khôi phục/gọi backend chỉ để xem UI.
 
@@ -44,6 +46,12 @@ EXPO_PUBLIC_USE_MOCK=false
 Địa chỉ mặc định trong code là `http://10.0.2.2:3000/api`, chỉ phù hợp Android Emulator. Điện thoại thật phải dùng IP LAN hoặc URL backend mà điện thoại truy cập được; iOS simulator cần cấu hình riêng. Không đặt secret trong `EXPO_PUBLIC_*`.
 
 `npm run mock` ở `Frontend` chạy Prism. `EXPO_PUBLIC_USE_MOCK=true` chọn cổng 4010 khi chưa đặt URL riêng; đây là API giả, không phải chế độ giao diện offline. Cấu hình HTTP phát triển nằm ở `app.config.ts`; production tắt cleartext.
+
+### Camera, chọn ảnh và mở trang thanh toán
+
+- Expo SDK 58 dùng `expo-camera` cho quét QR và `expo-image-picker` cho chụp/chọn ảnh KYC. `app.config.ts` cấu hình lời nhắc camera/thư viện ảnh bằng tiếng Việt. Các luồng này không xin micro. Android thật cần được kiểm cả khi cấp và từ chối quyền trong màn của Hữu.
+- Mở URL thanh toán do backend trả bằng `Linking.openURL` của React Native. Khi app trở lại foreground, feature Funding tra trạng thái theo ID đơn. Nếu dùng deep link, chốt URL return theo C10 trước khi nối. Return chỉ kích hoạt tra cứu, còn backend quyết định trạng thái nạp.
+- Sau khi cập nhật dependency từ nhánh nhóm, chạy `npm ci` và `npm run typecheck --workspace @finvault/mobile` ở `Frontend`. Chạy `npx expo install --check` trong `apps/mobile`. Sau đó mở app trên Android để kiểm tab, Back, bàn phím, quyền camera/ảnh và quay lại app từ trình duyệt. iPhone dùng để kiểm bổ sung.
 
 ## Cấu trúc và nơi chỉnh sửa
 
@@ -131,6 +139,55 @@ Token không đi qua props màn hình. Thao tác SecureStore được xếp hàn
 | Nguyên | `src/features/notifications/`, `src/features/utilities/` | Danh sách/đọc/realtime, tiện ích/PIN/trạng thái hoàn tiền |
 
 QR login: Hữu phân loại mã và chuyển tới interface Auth do Đạt cung cấp; không tự triển khai xác thực Web trong API merchant. Màn `qr/login-confirm` có bố cục xác nhận và các trạng thái mẫu, chưa gọi API Auth. Phân công này ghi nhận quyết định mới của Đạt cho mobile, không tự đổi owner backend trong tài liệu kỹ thuật.
+
+### Đối chiếu Stitch theo từng màn
+
+**Bản tham chiếu giao diện là commit `7c7badc`.** Mỗi người tiếp tục dùng nhánh đang làm. Nếu nhánh chưa có thư mục `apps/mobile` hoặc thiếu danh mục preview, cập nhật từ nhánh tích hợp đã chứa bộ khung trước khi nối API.
+
+Mở `index.html` trong bộ `FinVault_Mobile_Stitch_Sua_Lai_20261129.zip` do Đạt chia sẻ riêng. Dùng cột **STITCH GỐC** để đối chiếu bố cục và cột **SAU SỬA — RENDER CODE** để nhận ra khung Mobile đã bàn giao. Tên ảnh `stitch/NN.png` trong bảng tính từ thư mục chứa `index.html`. Một ảnh Stitch có thể chứa nhiều biến thể và được dùng cho nhiều mục.
+
+| Người | Màn trong bộ đối chiếu | Ảnh Stitch gốc | Component khung tại `7c7badc` |
+|---|---|---|---|
+| Khoa | 03. Trang chủ Ví | `stitch/33.png` | `wallet/WalletScreen.tsx` |
+| Khoa | 04. Lịch sử giao dịch | `stitch/17.png` | `wallet/WalletHistory.tsx` |
+| Khoa | 05. Chi tiết giao dịch | `stitch/18.png` | `wallet/WalletTransactionDetail.tsx` |
+| Khoa | 06. Chuyển tiền — nhập thông tin | `stitch/26.png` | `payment/PaymentScreen.tsx` |
+| Khoa | 07. Báo giá chuyển tiền | `stitch/13.png` | `payment/PaymentScreen.tsx` |
+| Khoa | 08. Xác nhận chuyển tiền | `stitch/13.png` | `payment/PaymentScreen.tsx` |
+| Khoa | 09. Kết quả chuyển tiền | `stitch/14.png` | `payment/PaymentScreen.tsx` |
+| Hữu | 10. Nạp tiền VNPAY | `stitch/27.png` | `funding/FundingScreen.tsx` |
+| Hữu | 11. Kết quả nạp tiền | `stitch/15.png` | `funding/FundingScreen.tsx` |
+| Hữu | 12. Rút tiền | `stitch/28.png` | `funding/FundingScreen.tsx` |
+| Hữu | 13. Trạng thái rút tiền | `stitch/29.png` | `funding/FundingScreen.tsx` |
+| Hữu | 14. Tôi — Hồ sơ | `stitch/31.png` | `profile/ProfileScreen.tsx` |
+| Hữu | 15. Xác minh KYC | `stitch/34.png` | `profile/ProfileScreen.tsx` |
+| Hữu | 20. Quét QR | `stitch/32.png` | `qr/QrScreen.tsx` |
+| Hữu | 21. Quyền camera | `stitch/32.png` | `qr/QrScreen.tsx` |
+| Hữu | 22. Xác nhận đăng nhập Web | `stitch/23.png` | `qr/QrScreen.tsx` |
+| Hữu | 23. Xác nhận thanh toán QR | `stitch/25.png` | `qr/QrScreen.tsx` |
+| Nguyên | 16. Thông báo | `stitch/19.png` | `notifications/NotificationsScreen.tsx` |
+| Nguyên | 17. Nạp điện thoại | `stitch/16.png` | `utilities/UtilitiesScreen.tsx` |
+| Nguyên | 18. Hóa đơn | `stitch/30.png` | `utilities/UtilitiesScreen.tsx` |
+| Nguyên | 19. Kết quả tiện ích | `stitch/16.png` | `utilities/UtilitiesScreen.tsx` |
+| Đạt | 01. Đăng nhập | `stitch/04.png` | `auth/SignInScreen.tsx` |
+| Đạt | 02. Đăng ký | `stitch/10.png` | `auth/RegisterScreen.tsx` |
+| Đạt | 24. Tạo PIN | `stitch/11.png` | `auth/PinScreen.tsx` |
+| Đạt | 25. Đổi PIN | `stitch/11.png` | `auth/PinScreen.tsx` |
+| Đạt | 26. Bảng nhập PIN dùng chung | `stitch/12.png` | `auth/PinScreen.tsx` |
+| Đạt ghép màn, Nguyên nối dữ liệu | 27. Thiết bị đã đăng nhập | `stitch/20.png` | `auth/PinScreen.tsx` |
+
+Các component trong bảng nằm dưới `src/features/`. Nếu cần mở bản gốc trên một nhánh đã đổi component, dùng `git show 7c7badc:apps/mobile/src/features/<đường-dẫn-trong-bảng>`.
+
+**Cách làm cho mỗi màn**
+
+1. Đặt `EXPO_PUBLIC_START_MODE=preview` trong `apps/mobile/.env.local`. Khởi động lại Expo từ `apps/mobile` bằng `npx expo start --go`. Vào **Tôi → nhấn giữ “Mô phỏng” → Danh mục 25 khung**, rồi chọn màn tương ứng. Đăng nhập và đăng ký nằm ở luồng Auth.
+2. Xác định **component đang vẽ màn**, **hook/adapter cung cấp dữ liệu** và **route sẽ mở màn sau đăng nhập**. Giữ bố cục, font, icon, khoảng cách và vị trí nút đã bàn giao. Dùng [token Mobile](src/theme/tokens.ts) cho màu, cỡ chữ, bo góc và khoảng cách. Đưa dữ liệu thật, trạng thái tải/rỗng/lỗi và callback vào khung hiện có. Nếu API buộc thay đổi bố cục hoặc thao tác, ghi lý do trong PR.
+3. Chuyển `EXPO_PUBLIC_START_MODE=auth`, đặt `EXPO_PUBLIC_USE_MOCK=false` và dùng URL Gateway truy cập được từ thiết bị. Khởi động lại Expo, đăng nhập và mở màn qua đường đi thật. Đối chiếu với ảnh cùng tên, kiểm tra dữ liệu đúng tài khoản và phản hồi khi API lỗi. Ví dụ, **tab Ví khi đã đăng nhập phải hiện bố cục 03 và số dư thật của tài khoản**.
+4. Trong PR, ghi tên hoặc số màn, component, route, dữ liệu đã kiểm và phần còn chờ ghép. Nếu route thật chưa mở được màn, ghi rõ route đang chờ Đạt tích hợp. Kết quả xem preview chỉ xác nhận phần bố cục.
+
+**Prompt cho AI**
+
+> Đọc `apps/mobile/README.md`, mục **Đối chiếu Stitch theo từng màn** và gói việc của [tên]. Làm màn [số và tên], dùng ảnh Stitch đính kèm và commit `7c7badc` để đối chiếu. Chỉ ra component, hook/adapter và route trước khi sửa. Giữ bố cục và dùng `src/theme/tokens.ts`, sau đó gắn dữ liệu thật, trạng thái tải/rỗng/lỗi và callback vào khung hiện có. Kiểm tra màn mở từ luồng Auth và ghi rõ trong PR những route còn chờ ghép.
 
 ### Bản nền được bàn giao và giới hạn nghiệm thu
 
@@ -242,7 +299,7 @@ Thiết bị, lệnh kiểm tra, ca thành công/lỗi/bấm lặp và kết qu�
 ### Quy trình nhận việc để giảm xung đột
 
 1. Đạt chuẩn bị một commit nền đã kiểm tra để chia sẻ. Các thay đổi đang ở working tree chưa được coi là bản nền đã bàn giao; không gửi nguyên `node_modules`, `.env.local`, cache hoặc secret.
-2. Mỗi thành viên lấy đúng commit nền, chạy được app mẫu và báo lại revision/môi trường trước khi sửa. Dùng nhánh riêng cho một nhiệm vụ nhỏ; không dùng chung nhánh đang làm.
+2. Mỗi thành viên tiếp tục dùng nhánh của mình, kiểm tra đã có khung Stitch, mở preview của phần mình và xác nhận môi trường chạy trước khi sửa.
 3. Mỗi gói việc ghi: owner, file được sửa, màn/luồng, contract API, phần đang mock, phụ thuộc, ca kiểm và bằng chứng. Owner review kiểu/callback trước; phần chưa chốt ghi rõ, không đoán.
 4. Thành viên sửa feature được giao. `AppRoot`, `MobileNavigator`, `navigation.ts`, component/token/client chung, `package.json`, lockfile và `packages/api-client` cần phối hợp Đạt trước. Người cần dependency mới gửi tên/lý do; tránh nhiều người tự cài package cùng lúc.
 5. PR nhỏ, nêu hành vi thay đổi và cách thử, có ít nhất một người khác review. Cập nhật từ nhánh tích hợp và xử lý conflict theo ý nghĩa hai thay đổi; không chọn toàn bộ Current/Incoming theo tên người.

@@ -4,14 +4,14 @@ import { Button } from '../components/Button'
 import { Screen } from '../components/Screen'
 import { RegisterScreen, SignInScreen, useAuthSession } from '../features/auth'
 import { errorMessage } from '../lib/errors'
-import { colors, radii, spacing, typography } from '../theme/tokens'
-import { MobileNavigator } from './MobileNavigator'
+import { colors, typography } from '../theme/tokens'
+import { AuthenticatedNavigator, MobilePreviewNavigator } from './MobileNavigator'
 import { resolveStartMode } from './navigation'
 
 export function AppRoot() {
   const [mode, setMode] = useState(() => resolveStartMode(__DEV__, process.env.EXPO_PUBLIC_START_MODE))
   if (__DEV__ && mode === 'preview') {
-    return <MobileNavigator onOpenAuth={() => setMode('auth')} />
+    return <MobilePreviewNavigator onOpenAuth={() => setMode('auth')} />
   }
   return <AuthenticatedApp onPreview={__DEV__ ? () => setMode('preview') : undefined} />
 }
@@ -33,8 +33,11 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
 
   if (auth.session) {
     return (
-      <MobileNavigator
-        onOpenAuth={() => void auth.signOut()}
+      <AuthenticatedNavigator
+        key={auth.session.user.id}
+        userId={auth.session.user.id}
+        firstName={auth.session.user.firstName}
+        signingOut={auth.signingOut}
         onSignOut={() => void auth.signOut()}
       />
     )
@@ -74,16 +77,5 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
 
 const styles = StyleSheet.create({
   centered: { alignItems: 'center', justifyContent: 'center' },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.card,
-    gap: spacing.lg,
-    maxWidth: 440,
-    padding: spacing.xl,
-    width: '100%',
-  },
-  title: { ...typography.screenTitle, color: colors.text },
-  body: { ...typography.body, color: colors.text },
   muted: { ...typography.label, color: colors.textMuted, textAlign: 'center' },
-  error: { ...typography.label, color: colors.error },
 })

@@ -1,30 +1,62 @@
-import { createContext, useContext } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
 import { Wallet, History, QrCode, UserRound } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { NavigationContainer, DefaultTheme, type CompositeScreenProps } from '@react-navigation/native'
 import { createBottomTabNavigator, type BottomTabScreenProps } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack'
-import { ScreenChrome } from '../components/Screen'
-import { PinScreen } from '../features/auth'
-import { WalletScreen } from '../features/wallet'
-import { PaymentScreen } from '../features/payment'
+import { Button } from '../components/Button'
+import { Screen, ScreenChrome } from '../components/Screen'
+import { ScreenHeader } from '../components/ScreenHeader'
+import { ManagePinScreen, PinScreen, TransactionPinScreen, type TransactionPinAuthorization } from '../features/auth'
+import { WalletScreen, clearWalletCache } from '../features/wallet'
+import { PaymentScreen, clearPaymentFlowCache, type PaymentPinHandlers, type PaymentPinRequest } from '../features/payment'
 import { FundingScreen } from '../features/funding'
 import { ProfileScreen } from '../features/profile'
-import { NotificationsScreen } from '../features/notifications'
+import { NotificationsScreen, useNotificationSummary } from '../features/notifications'
 import { UtilitiesScreen } from '../features/utilities'
 import { QrScreen } from '../features/qr'
 import { colors, sizes, typography } from '../theme/tokens'
 import { FeaturePreview } from './FeaturePreview'
-import { mobileTabs, nextPreviewStep, type FeatureRoute, type MobileStackParams, type MobileTabParams } from './navigation'
+import {
+  mobileTabs, MobileFlowContext, nextPreviewStep, type FeatureRoute, type MobileFlowDraft,
+  type MobileStackParams, type MobileTabParams, type PreviewStackParams,
+} from './navigation'
 
 const Stack = createNativeStackNavigator<MobileStackParams>()
+const PreviewStack = createNativeStackNavigator<PreviewStackParams>()
 const Tabs = createBottomTabNavigator<MobileTabParams>()
 const PreviewActions = createContext<{ onOpenAuth: () => void; onSignOut?: () => void } | null>(null)
 
+type SignedInAccount = {
+  userId: string
+  firstName?: string
+  signingOut: boolean
+  onSignOut: () => void
+}
+
+const SignedInAccountContext = createContext<SignedInAccount | null>(null)
+const navigationTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: colors.primary,
+    background: colors.background,
+    card: colors.surface,
+    text: colors.text,
+    border: colors.border,
+  },
+}
+const stackOptions = {
+  headerShown: false,
+  headerTintColor: colors.text,
+  headerBackTitle: 'Quay lại',
+  contentStyle: { backgroundColor: colors.background },
+}
+
 type TabProps<T extends keyof MobileTabParams> = CompositeScreenProps<
   BottomTabScreenProps<MobileTabParams, T>,
-  NativeStackScreenProps<MobileStackParams, 'MainTabs'>
+  NativeStackScreenProps<PreviewStackParams, 'MainTabs'>
 >
 
 function usePreviewActions() {
@@ -89,7 +121,7 @@ function AccountTab({ navigation }: TabProps<'Account'>) {
   )
 }
 
-function MainTabs() {
+function TabLayout({ children, hideBarOnScan = false }: { children: ReactNode; hideBarOnScan?: boolean }) {
   const insets = useSafeAreaInsets()
   return (
     <ScreenChrome edges={['top', 'left', 'right']}>
@@ -104,22 +136,30 @@ function MainTabs() {
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarHideOnKeyboard: true,
-          tabBarStyle: route.name === 'Scan' ? { display: 'none' } : { backgroundColor: colors.surface, borderTopColor: colors.border, height: 64 + insets.bottom, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 6) },
+          tabBarStyle: hideBarOnScan && route.name === 'Scan' ? { display: 'none' } : { backgroundColor: colors.surface, borderTopColor: colors.border, height: 64 + insets.bottom, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 6) },
           tabBarItemStyle: { minHeight: sizes.minimumTouchTarget },
           tabBarLabelStyle: typography.caption,
           tabBarIcon: ({ color }) => { const Icon = { Wallet, History, Scan: QrCode, Account: UserRound }[route.name]; return route.name === 'Scan' ? <View style={styles.scanTab}><Icon size={24} color={colors.primaryForeground} strokeWidth={2} /></View> : <Icon size={23} color={color} strokeWidth={1.8} /> },
         })}
       >
-        <Tabs.Screen name="Wallet" component={WalletTab} />
-        <Tabs.Screen name="History" component={HistoryTab} />
-        <Tabs.Screen name="Scan" component={ScanTab} />
-        <Tabs.Screen name="Account" component={AccountTab} />
+        {children}
       </Tabs.Navigator>
     </ScreenChrome>
   )
 }
 
-function FeatureScreen({ route, navigation }: NativeStackScreenProps<MobileStackParams, 'Feature'>) {
+function PreviewTabs() {
+  return (
+    <TabLayout hideBarOnScan>
+      <Tabs.Screen name="Wallet" component={WalletTab} />
+      <Tabs.Screen name="History" component={HistoryTab} />
+      <Tabs.Screen name="Scan" component={ScanTab} />
+      <Tabs.Screen name="Account" component={AccountTab} />
+    </TabLayout>
+  )
+}
+
+function FeatureScreen({ route, navigation }: NativeStackScreenProps<PreviewStackParams, 'Feature'>) {
   const { onOpenAuth } = usePreviewActions()
   const target = route.params
   const next = nextPreviewStep(target)
@@ -161,7 +201,7 @@ function FeatureScreen({ route, navigation }: NativeStackScreenProps<MobileStack
   return <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>{content}</ScreenChrome>
 }
 
-function CatalogScreen({ navigation }: NativeStackScreenProps<MobileStackParams, 'Catalog'>) {
+function CatalogScreen({ navigation }: NativeStackScreenProps<PreviewStackParams, 'Catalog'>) {
   return (
     <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>
       <FeaturePreview onExit={() => navigation.goBack()} />
@@ -169,20 +209,221 @@ function CatalogScreen({ navigation }: NativeStackScreenProps<MobileStackParams,
   )
 }
 
-export function MobileNavigator({ onOpenAuth, onSignOut }: { onOpenAuth: () => void; onSignOut?: () => void }) {
+export function MobilePreviewNavigator({ onOpenAuth }: { onOpenAuth: () => void }) {
   return (
-    <PreviewActions.Provider value={{ onOpenAuth, onSignOut }}>
-      <NavigationContainer theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: colors.primary, background: colors.background, card: colors.surface, text: colors.text, border: colors.border } }}>
-        <Stack.Navigator screenOptions={{ headerShown: false, headerTintColor: colors.text, headerBackTitle: 'Quay lại', contentStyle: { backgroundColor: colors.background } }}>
-          <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
-          <Stack.Screen name="Feature" component={FeatureScreen} options={{ title: 'Bản mẫu FinVault' }} />
-          <Stack.Screen name="Catalog" component={CatalogScreen} options={{ title: 'Danh mục khung' }} />
-        </Stack.Navigator>
+    <PreviewActions.Provider value={{ onOpenAuth }}>
+      <NavigationContainer theme={navigationTheme}>
+        <PreviewStack.Navigator screenOptions={stackOptions}>
+          <PreviewStack.Screen name="MainTabs" component={PreviewTabs} />
+          <PreviewStack.Screen name="Feature" component={FeatureScreen} options={{ title: 'Bản mẫu FinVault' }} />
+          <PreviewStack.Screen name="Catalog" component={CatalogScreen} options={{ title: 'Danh mục khung' }} />
+        </PreviewStack.Navigator>
       </NavigationContainer>
     </PreviewActions.Provider>
   )
 }
 
+function PendingScanTab() {
+  return (
+    <Screen header={<ScreenHeader title={mobileTabs.Scan} badge={false} />}>
+      <Text style={styles.body}>Tính năng quét mã QR đang chờ kết nối.</Text>
+    </Screen>
+  )
+}
+
+type SignedInTabProps<T extends keyof MobileTabParams> = CompositeScreenProps<
+  BottomTabScreenProps<MobileTabParams, T>,
+  NativeStackScreenProps<MobileStackParams, 'MainTabs'>
+>
+
+function SignedInWalletTab({ navigation }: SignedInTabProps<'Wallet'>) {
+  const account = useContext(SignedInAccountContext)
+  if (!account) return null
+  return (
+    <WalletScreen
+      view="overview"
+      dataSource={{ mode: 'live', ownerId: account.userId }}
+      accountName={account.firstName}
+      onHistory={() => navigation.navigate('History')}
+      actions={[{ label: 'Chuyển tiền', onPress: () => navigation.navigate('Feature', { feature: 'payment', view: 'transfer' }) }]}
+      onItemPress={(recordId) => navigation.navigate('Feature', { feature: 'wallet', view: 'detail', recordId })}
+    />
+  )
+}
+
+function SignedInHistoryTab({ navigation }: SignedInTabProps<'History'>) {
+  const account = useContext(SignedInAccountContext)
+  if (!account) return null
+  return (
+    <WalletScreen
+      view="history"
+      dataSource={{ mode: 'live', ownerId: account.userId }}
+      onItemPress={(recordId) => navigation.navigate('Feature', { feature: 'wallet', view: 'detail', recordId })}
+    />
+  )
+}
+
+function SignedInAccountTab({ navigation }: SignedInTabProps<'Account'>) {
+  const account = useContext(SignedInAccountContext)
+  const notifications = useNotificationSummary(account?.userId ?? null)
+  if (!account) return null
+
+  return (
+    <Screen header={<ScreenHeader title={mobileTabs.Account} badge={false} />}>
+      {account.firstName ? <Text style={styles.accountName}>{account.firstName}</Text> : null}
+      <Text style={styles.body}>
+        Thông báo chưa đọc: {notifications.errorMessage ? 'Chưa tải được' : notifications.unreadCount ?? 'Đang tải…'}
+      </Text>
+      {notifications.errorMessage ? <Text style={styles.body}>{notifications.errorMessage}</Text> : null}
+      <Button label="Mã PIN giao dịch" variant="secondary" disabled={account.signingOut} onPress={() => navigation.navigate('ManagePin')} />
+      <Button label="Đăng xuất" variant="secondary" loading={account.signingOut} loadingLabel="Đang đăng xuất…" onPress={account.onSignOut} />
+    </Screen>
+  )
+}
+
+function SignedInTabs() {
+  return (
+    <TabLayout>
+      <Tabs.Screen name="Wallet" component={SignedInWalletTab} />
+      <Tabs.Screen name="History" component={SignedInHistoryTab} />
+      <Tabs.Screen name="Scan" component={PendingScanTab} />
+      <Tabs.Screen name="Account" component={SignedInAccountTab} />
+    </TabLayout>
+  )
+}
+
+function SignedInFeature({ route, navigation }: NativeStackScreenProps<MobileStackParams, 'Feature'>) {
+  const account = useContext(SignedInAccountContext)
+  const target = route.params
+  if (account && target.feature === 'wallet') {
+    return (
+      <WalletScreen
+        view={target.view}
+        recordId={target.recordId}
+        dataSource={{ mode: 'live', ownerId: account.userId }}
+        onBack={navigation.goBack}
+      />
+    )
+  }
+  if (account && target.feature === 'payment' && !target.origin) {
+    return <SignedInPaymentScreen ownerId={account.userId} view={target.view} navigation={navigation} />
+  }
+  return (
+    <Screen header={<ScreenHeader title="Tính năng" onBack={navigation.goBack} badge={false} />}>
+      <Text style={styles.body}>Tính năng này đang chờ kết nối.</Text>
+    </Screen>
+  )
+}
+
+type PendingPaymentPin = { request: PaymentPinRequest; handlers: PaymentPinHandlers }
+
+function SignedInPaymentScreen({ ownerId, view, navigation }: {
+  ownerId: string
+  view: Extract<FeatureRoute, { feature: 'payment' }>['view']
+  navigation: NativeStackScreenProps<MobileStackParams, 'Feature'>['navigation']
+}) {
+  const [pin, setPin] = useState<PendingPaymentPin | null>(null)
+  const activePin = useRef<PendingPaymentPin | null>(null)
+  const mounted = useRef(false)
+
+  useEffect(() => {
+    mounted.current = true
+    const unsubscribe = navigation.addListener('blur', () => {
+      const pending = activePin.current
+      activePin.current = null
+      setPin(null)
+      pending?.handlers.cancel()
+    })
+    return () => {
+      mounted.current = false
+      unsubscribe()
+      const pending = activePin.current
+      activePin.current = null
+      pending?.handlers.cancel()
+    }
+  }, [navigation])
+
+  const requestPin = useCallback((request: PaymentPinRequest, handlers: PaymentPinHandlers) => {
+    if (!mounted.current || !navigation.isFocused()) {
+      handlers.cancel()
+      return
+    }
+    if (activePin.current?.request.requestId === request.requestId) return
+    const pending = { request, handlers }
+    activePin.current = pending
+    setPin(pending)
+  }, [navigation])
+
+  const finishPin = (pending: PendingPaymentPin, proof?: TransactionPinAuthorization) => {
+    if (activePin.current !== pending) return
+    activePin.current = null
+    setPin(null)
+    if (proof && proof.paymentId === pending.request.paymentId && proof.amount === pending.request.amount &&
+        proof.expiresAt > Date.now()) {
+      pending.handlers.submitToken(proof.transactionToken)
+    } else {
+      pending.handlers.cancel()
+    }
+  }
+
+  return (
+    <>
+      <PaymentScreen
+        view={view}
+        dataSource={{ mode: 'live', ownerId }}
+        onBack={navigation.goBack}
+        onNext={() => navigation.push('Feature', { feature: 'payment', view: 'quote' })}
+        onRequestPin={requestPin}
+        actions={[
+          { label: 'Về Ví', onPress: () => navigation.popTo('MainTabs', { screen: 'Wallet' }) },
+          { label: 'Lịch sử giao dịch', onPress: () => navigation.popTo('MainTabs', { screen: 'History' }) },
+        ]}
+      />
+      {pin ? (
+        <TransactionPinScreen
+          key={pin.request.requestId}
+          request={{
+            origin: 'payment',
+            paymentId: pin.request.paymentId,
+            amount: pin.request.amount,
+            recipientLabel: pin.request.recipientMaskedName,
+          }}
+          onSuccess={(proof) => finishPin(pin, proof)}
+          onCancel={() => finishPin(pin)}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function ManagePinRoute({ navigation }: NativeStackScreenProps<MobileStackParams, 'ManagePin'>) {
+  return <ManagePinScreen onDone={navigation.goBack} />
+}
+
+export function AuthenticatedNavigator(account: SignedInAccount) {
+  const [draft, setDraft] = useState<MobileFlowDraft | null>(null)
+  const { userId } = account
+  useEffect(() => () => {
+    clearPaymentFlowCache(userId)
+    clearWalletCache()
+  }, [userId])
+  return (
+    <SignedInAccountContext.Provider value={account}>
+      <MobileFlowContext.Provider value={{ draft, setDraft }}>
+        <NavigationContainer theme={navigationTheme}>
+          <Stack.Navigator screenOptions={stackOptions}>
+            <Stack.Screen name="MainTabs" component={SignedInTabs} />
+            <Stack.Screen name="Feature" component={SignedInFeature} />
+            <Stack.Screen name="ManagePin" component={ManagePinRoute} />
+          </Stack.Navigator>
+        </NavigationContainer>
+      </MobileFlowContext.Provider>
+    </SignedInAccountContext.Provider>
+  )
+}
+
 const styles = StyleSheet.create({
+  accountName: { ...typography.screenTitle, color: colors.text },
+  body: { ...typography.body, color: colors.text },
   scanTab: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary, borderWidth: 4, borderColor: colors.background, alignItems: 'center', justifyContent: 'center', marginTop: -22 },
 })
