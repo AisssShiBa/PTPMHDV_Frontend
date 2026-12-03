@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, Text } from 'react-native'
 import { Button } from '../components/Button'
 import { Screen } from '../components/Screen'
 import { RegisterScreen, SignInScreen, useAuthSession } from '../features/auth'
-import { useNotificationSummary } from '../features/notifications'
 import { errorMessage } from '../lib/errors'
 import { colors, radii, spacing, typography } from '../theme/tokens'
 import { MobileNavigator } from './MobileNavigator'
@@ -19,7 +18,6 @@ export function AppRoot() {
 
 function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
   const auth = useAuthSession()
-  const notifications = useNotificationSummary(auth.session?.user.id ?? null)
   const [authScreen, setAuthScreen] = useState<'signin' | 'signup'>('signin')
   const [username, setUsername] = useState('')
 
@@ -35,27 +33,10 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
 
   if (auth.session) {
     return (
-      <Screen contentContainerStyle={styles.centered}>
-        <View style={styles.card}>
-          <Text style={styles.title}>Xin chào {auth.session.user.firstName || auth.session.user.id}</Text>
-          <Text style={styles.body}>
-            Thông báo chưa đọc: {notifications.errorMessage
-              ? 'Chưa tải được'
-              : notifications.unreadCount ?? 'Đang tải...'}
-          </Text>
-          {notifications.errorMessage ? (
-            <Text style={styles.error}>{notifications.errorMessage}</Text>
-          ) : null}
-          {auth.errorMessage ? <Text style={styles.error}>{auth.errorMessage}</Text> : null}
-          <Button
-            label="Đăng xuất"
-            loading={auth.signingOut}
-            loadingLabel="Đang đăng xuất…"
-            onPress={() => void auth.signOut()}
-          />
-          {__DEV__ && onPreview ? <Button label="Xem bản mẫu mobile" variant="secondary" onPress={onPreview} /> : null}
-        </View>
-      </Screen>
+      <MobileNavigator
+        onOpenAuth={() => void auth.signOut()}
+        onSignOut={() => void auth.signOut()}
+      />
     )
   }
 

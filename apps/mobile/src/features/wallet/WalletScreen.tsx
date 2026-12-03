@@ -168,7 +168,6 @@ function WalletOverview({
         }
       >
         <BalanceCard model={model} />
-        <LimitsCard model={model} />
 
         <View style={s.shortcuts}>
           <Shortcut label="Quét QR" icon={QrCode} onPress={onScan} />
@@ -204,6 +203,8 @@ function WalletOverview({
           </Pressable>
         </View>
         <RecentTransactions model={history} onItemPress={onItemPress} />
+
+        <LimitsCard model={model} />
 
         <Text style={s.footer}>FinVault · Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật.</Text>
       </ScrollView>
@@ -248,54 +249,62 @@ function BalanceCard({ model }: { model: WalletPreviewModel }) {
 
   return (
     <View style={s.balance}>
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg
+        viewBox="0 0 360 176"
+        preserveAspectRatio="none"
+        width="100%"
+        height="100%"
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      >
         <Defs>
           <LinearGradient id="walletGradient" x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={colors.primary} />
             <Stop offset="1" stopColor={colors.accent} />
           </LinearGradient>
         </Defs>
-        <Rect width="100%" height="100%" rx={16} fill="url(#walletGradient)" />
-        <Circle cx="95%" cy="95%" r="70" fill={colors.surface} opacity={0.05} />
-        <Circle cx="80%" cy="0" r="50" fill={colors.surface} opacity={0.05} />
+        <Rect x="0" y="0" width="360" height="176" fill="url(#walletGradient)" />
+        <Circle cx="340" cy="166" r="70" fill={colors.surface} opacity={0.06} />
+        <Circle cx="290" cy="0" r="50" fill={colors.surface} opacity={0.06} />
       </Svg>
 
-      <View style={s.section}>
-        <View style={s.line}>
-          <Text style={s.white}>{available.label}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={hidden ? 'Hiện số dư' : 'Ẩn số dư'}
-            onPress={() => setHidden((value) => !value)}
-            style={s.eye}
-          >
-            {hidden ? (
-              <EyeOff size={16} color={colors.primaryForeground} />
-            ) : (
-              <Eye size={16} color={colors.primaryForeground} />
-            )}
-          </Pressable>
-        </View>
-        {isLocked ? (
-          <View style={s.lockedBadge}>
-            <Lock size={12} color={colors.error} />
-            <Text style={s.lockedText}>Ví bị khóa</Text>
-          </View>
-        ) : (
-          <Text style={s.study}>Ví chính</Text>
-        )}
-      </View>
-
-      <Text style={s.balanceAmount}>{hidden ? '•••••• ₫' : available.value}</Text>
-
-      <View style={s.balanceBottom}>
+      <View style={s.balanceInner}>
         <View style={s.section}>
-          <Text style={s.white}>
-            {held?.label}: <Text style={s.boldWhite}>{hidden ? '•••••• ₫' : held?.value}</Text>
-          </Text>
-          <Text style={s.kyc}>✓ {kyc?.value}</Text>
+          <View style={s.line}>
+            <Text style={s.white}>{available.label}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={hidden ? 'Hiện số dư' : 'Ẩn số dư'}
+              onPress={() => setHidden((value) => !value)}
+              style={s.eye}
+            >
+              {hidden ? (
+                <EyeOff size={16} color={colors.primaryForeground} />
+              ) : (
+                <Eye size={16} color={colors.primaryForeground} />
+              )}
+            </Pressable>
+          </View>
+          {isLocked ? (
+            <View style={s.lockedBadge}>
+              <Lock size={12} color={colors.error} />
+              <Text style={s.lockedText}>Ví bị khóa</Text>
+            </View>
+          ) : (
+            <Text style={s.study}>Đồ án học tập</Text>
+          )}
         </View>
-        <Text style={s.balanceNote}>Khoản chờ đối soát, không trừ lần nữa khỏi số dư khả dụng.</Text>
+
+        <Text style={s.balanceAmount}>{hidden ? '•••••• ₫' : available.value}</Text>
+
+        <View style={s.balanceBottom}>
+          <View style={s.section}>
+            <Text style={s.white}>
+              {held?.label}: <Text style={s.boldWhite}>{hidden ? '•••••• ₫' : held?.value}</Text>
+            </Text>
+            <Text style={s.kyc}>✓ KYC {kyc?.value}</Text>
+          </View>
+        </View>
       </View>
     </View>
   )
@@ -417,19 +426,24 @@ function RecentTransactions({
   }
   return (
     <View style={s.transactions}>
-      {items.map((item) => (
+      {items.map((item, idx) => (
         <Pressable
           key={item.id}
           accessibilityRole="button"
           disabled={!onItemPress}
           onPress={() => onItemPress?.(item.id)}
-          style={s.transaction}
+          style={[s.transaction, idx === items.length - 1 && s.transactionLast]}
         >
-          <View style={[s.transactionIcon, item.flow === 'in' && s.incomingBackground]}>
+          <View
+            style={[
+              s.transactionIcon,
+              item.flow === 'in' ? s.incomingBackground : s.outgoingBackground,
+            ]}
+          >
             {item.flow === 'in' ? (
               <ArrowDownLeft size={22} color={colors.incoming} />
             ) : (
-              <ArrowUpRight size={22} color={colors.outgoing} />
+              <ArrowUpRight size={22} color={colors.error} />
             )}
           </View>
           <View style={s.grow}>
@@ -515,8 +529,16 @@ const s = StyleSheet.create({
     borderRadius: 4,
   },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 16, paddingBottom: 32, gap: 16 },
-  balance: { borderRadius: radii.card, padding: 16, minHeight: 176, overflow: 'hidden', gap: 3 },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 32, gap: 12 },
+  balance: {
+    borderRadius: radii.card,
+    backgroundColor: colors.primary,
+    overflow: 'hidden',
+  },
+  balanceInner: {
+    padding: 16,
+    gap: 6,
+  },
   section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   white: { ...typography.caption, color: colors.primaryForeground },
   boldWhite: { fontFamily: 'BeVietnamPro-SemiBold' },
@@ -555,7 +577,6 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.primaryForeground,
   },
-  balanceNote: { ...typography.caption, fontSize: 10, color: colors.primaryForeground },
   limitsCard: {
     backgroundColor: colors.surface,
     borderRadius: 16,
@@ -585,26 +606,26 @@ const s = StyleSheet.create({
   },
   shortcutLabel: { ...typography.label, fontSize: 12, color: colors.text },
   sectionTitle: { ...typography.sectionTitle, color: colors.text },
-  utilities: { flexDirection: 'row', gap: 12 },
+  utilities: { flexDirection: 'row', gap: 10 },
   utility: {
     flex: 1,
-    padding: 14,
+    padding: 12,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    gap: 8,
+    gap: 6,
   },
   utilityIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  utilityTitle: { ...typography.label, fontFamily: 'BeVietnamPro-SemiBold', color: colors.text },
-  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 36 },
+  utilityTitle: { ...typography.label, fontFamily: 'BeVietnamPro-SemiBold', fontSize: 12.5, color: colors.text },
+  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 32 },
   link: { ...typography.label, color: colors.primary },
   transactions: {
     borderRadius: 16,
@@ -617,10 +638,14 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 14,
-    minHeight: 72,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 68,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
+  },
+  transactionLast: {
+    borderBottomWidth: 0,
   },
   transactionIcon: {
     width: 40,
@@ -631,6 +656,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   incomingBackground: { backgroundColor: colors.successBackground },
+  outgoingBackground: { backgroundColor: colors.errorBackground },
   incoming: { color: colors.incoming },
   transactionTitle: { ...typography.label, color: colors.text, fontFamily: 'BeVietnamPro-SemiBold' },
   end: { alignItems: 'flex-end', gap: 3 },

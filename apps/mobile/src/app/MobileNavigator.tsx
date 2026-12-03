@@ -20,7 +20,7 @@ import { mobileTabs, nextPreviewStep, type FeatureRoute, type MobileStackParams,
 
 const Stack = createNativeStackNavigator<MobileStackParams>()
 const Tabs = createBottomTabNavigator<MobileTabParams>()
-const PreviewActions = createContext<{ onOpenAuth: () => void } | null>(null)
+const PreviewActions = createContext<{ onOpenAuth: () => void; onSignOut?: () => void } | null>(null)
 
 type TabProps<T extends keyof MobileTabParams> = CompositeScreenProps<
   BottomTabScreenProps<MobileTabParams, T>,
@@ -72,7 +72,7 @@ function ScanTab({ navigation }: TabProps<'Scan'>) {
 }
 
 function AccountTab({ navigation }: TabProps<'Account'>) {
-  const { onOpenAuth } = usePreviewActions()
+  const { onOpenAuth, onSignOut } = usePreviewActions()
   return (
     <ProfileScreen
       view="account"
@@ -83,6 +83,7 @@ function AccountTab({ navigation }: TabProps<'Account'>) {
         { label: 'Thông báo', onPress: () => navigation.navigate('Feature', { feature: 'notifications', view: 'list' }) },
         { label: 'Danh mục 25 khung', onPress: () => navigation.navigate('Catalog') },
         { label: 'Thử đăng nhập thật', onPress: onOpenAuth },
+        { label: 'Đăng xuất', onPress: onSignOut ?? onOpenAuth },
       ]}
     />
   )
@@ -168,9 +169,9 @@ function CatalogScreen({ navigation }: NativeStackScreenProps<MobileStackParams,
   )
 }
 
-export function MobileNavigator({ onOpenAuth }: { onOpenAuth: () => void }) {
+export function MobileNavigator({ onOpenAuth, onSignOut }: { onOpenAuth: () => void; onSignOut?: () => void }) {
   return (
-    <PreviewActions.Provider value={{ onOpenAuth }}>
+    <PreviewActions.Provider value={{ onOpenAuth, onSignOut }}>
       <NavigationContainer theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: colors.primary, background: colors.background, card: colors.surface, text: colors.text, border: colors.border } }}>
         <Stack.Navigator screenOptions={{ headerShown: false, headerTintColor: colors.text, headerBackTitle: 'Quay lại', contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   ActivityIndicator,
   Pressable,
@@ -18,6 +19,7 @@ export type ButtonProps = Pick<
   disabled?: boolean
   loading?: boolean
   loadingLabel?: string
+  leftIcon?: ReactNode
   style?: StyleProp<ViewStyle>
 }
 
@@ -27,6 +29,7 @@ export function Button({
   disabled = false,
   loading = false,
   loadingLabel = 'Đang xử lý…',
+  leftIcon,
   onPress,
   accessibilityLabel,
   accessibilityHint,
@@ -63,7 +66,9 @@ export function Button({
           color={foreground}
           size="small"
         />
-      ) : null}
+      ) : (
+        leftIcon ?? null
+      )}
       <Text style={[styles.label, { color: foreground }]}>
         {loading ? loadingLabel : label}
       </Text>

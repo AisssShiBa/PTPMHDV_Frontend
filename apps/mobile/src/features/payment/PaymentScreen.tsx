@@ -1,11 +1,14 @@
 import type { FeatureScaffoldModel, ScaffoldNavigation } from '../../lib/featureScaffold'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import {
+  ArrowRight,
   Check,
+  CheckCircle2,
   CircleAlert,
   CircleX,
   Clock3,
-  Send,
+  Home,
+  ReceiptText,
   ShieldCheck,
   UserRound,
   Wallet,
@@ -114,7 +117,7 @@ function LivePaymentFlowScreen({
     stage === 'transfer'
       ? 'Chuyển tiền'
       : stage === 'quote'
-        ? 'Xác nhận chuyển tiền'
+        ? 'Xác nhận giao dịch'
         : stage === 'confirm'
           ? 'Xác thực giao dịch'
           : 'Biên lai giao dịch'
@@ -124,7 +127,7 @@ function LivePaymentFlowScreen({
     footer = (
       <View style={localStyles.footerBar}>
         <Button
-          label="Lấy báo giá"
+          label="Tiếp tục"
           loading={transferVm.quoting}
           loadingLabel="Đang lấy báo giá…"
           disabled={!transferVm.canRequestQuote}
@@ -201,6 +204,8 @@ function LivePaymentFlowScreen({
       navigation.actions?.filter(
         (item) => item.label.includes('Về Ví') || item.label.includes('Lịch sử')
       ) ?? []
+    const primaryExit = exitActions[0]
+    const secondaryExit = exitActions[1]
 
     footer = (
       <View style={localStyles.footerBar}>
@@ -217,26 +222,39 @@ function LivePaymentFlowScreen({
 
         {receiptVm.canStartNewTransfer ? (
           <>
-            {exitActions.map((act, idx) => (
+            {primaryExit ? (
               <Button
-                key={act.label}
-                label={act.label.replace(' (mẫu)', '')}
-                variant={idx === 0 ? 'primary' : 'secondary'}
+                label={primaryExit.label.replace(' (mẫu)', '')}
+                leftIcon={<Home size={18} color={colors.primaryForeground} />}
                 onPress={() => {
                   model.onStartNewTransfer?.()
-                  act.onPress()
+                  primaryExit.onPress()
                 }}
               />
-            ))}
-            <Button
-              label="Thực hiện giao dịch mới"
-              variant={exitActions.length > 0 ? 'secondary' : 'primary'}
-              onPress={() => {
-                if (model.onStartNewTransfer?.() && navigation.onBack) {
-                  navigation.onBack()
-                }
-              }}
-            />
+            ) : null}
+            <View style={localStyles.footerSecondaryRow}>
+              {secondaryExit ? (
+                <Button
+                  label={secondaryExit.label.replace(' (mẫu)', '')}
+                  variant="secondary"
+                  style={localStyles.footerSecondaryBtn}
+                  onPress={() => {
+                    model.onStartNewTransfer?.()
+                    secondaryExit.onPress()
+                  }}
+                />
+              ) : null}
+              <Button
+                label="Giao dịch mới"
+                variant={primaryExit ? 'secondary' : 'primary'}
+                style={localStyles.footerSecondaryBtn}
+                onPress={() => {
+                  if (model.onStartNewTransfer?.() && navigation.onBack) {
+                    navigation.onBack()
+                  }
+                }}
+              />
+            </View>
           </>
         ) : null}
       </View>
@@ -278,6 +296,74 @@ function LivePaymentFlowScreen({
   )
 }
 
+function formatCountdown(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds))
+  const mins = String(Math.floor(safe / 60)).padStart(2, '0')
+  const secs = String(safe % 60).padStart(2, '0')
+  return `${mins}:${secs}`
+}
+
+function getInitials(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter((part) => /[a-zA-ZÀ-ỹ0-9]/.test(part))
+  if (parts.length === 0) return 'FV'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
+function TransferSteps({ activeStep }: { activeStep: 1 | 2 | 3 }) {
+  const items: readonly { step: 1 | 2 | 3; label: string }[] = [
+    { step: 1, label: 'Người nhận & số tiền' },
+    { step: 2, label: 'Xác nhận' },
+    { step: 3, label: 'Nhập PIN' },
+  ]
+  return (
+    <View style={localStyles.stepper}>
+      {items.map((item, idx) => {
+        const isActive = item.step === activeStep
+        const isDone = item.step < activeStep
+        return (
+          <View key={item.step} style={localStyles.stepItem}>
+            <View
+              style={[
+                localStyles.stepCircle,
+                isActive && localStyles.stepCircleActive,
+                isDone && localStyles.stepCircleDone,
+              ]}
+            >
+              {isDone ? (
+                <Check size={12} color={colors.primary} strokeWidth={2.5} />
+              ) : (
+                <Text
+                  style={[
+                    localStyles.stepNumber,
+                    isActive && localStyles.stepNumberActive,
+                  ]}
+                >
+                  {item.step}
+                </Text>
+              )}
+            </View>
+            <Text
+              numberOfLines={1}
+              style={[
+                localStyles.stepLabel,
+                isActive && localStyles.stepLabelActive,
+                isDone && localStyles.stepLabelDone,
+              ]}
+            >
+              {item.label}
+            </Text>
+            {idx < items.length - 1 ? <View style={localStyles.stepLine} /> : null}
+          </View>
+        )
+      })}
+    </View>
+  )
+}
+
 function LiveTransferEntry({
   model,
   vm,
@@ -287,11 +373,7 @@ function LiveTransferEntry({
 }) {
   return (
     <>
-      <View style={s.steps}>
-        <Text style={s.stepActive}>① Người nhận & Số tiền</Text>
-        <Text style={s.caption}>② Xác nhận báo giá</Text>
-        <Text style={s.caption}>③ Nhập PIN</Text>
-      </View>
+      <TransferSteps activeStep={1} />
 
       {vm.lockedByPendingTransfer ? (
         <PreviewCard title="Giao dịch trước đang xử lý">
@@ -301,22 +383,21 @@ function LiveTransferEntry({
         </PreviewCard>
       ) : null}
 
-      <View style={s.source}>
-        <Wallet size={20} color={colors.primary} />
-        <View style={s.grow}>
-          <Text style={s.caption}>Nguồn trích ví · Ví FinVault</Text>
-          <Text style={s.strong}>
+      <View style={localStyles.balancePillRow}>
+        <View style={localStyles.balancePill}>
+          <Wallet size={15} color={colors.primary} />
+          <Text style={localStyles.balancePillText}>
             {vm.availableBalanceLabel
-              ? `Khả dụng: ${vm.availableBalanceLabel}`
-              : 'Ví cá nhân đang hoạt động'}
+              ? `Số dư khả dụng: ${vm.availableBalanceLabel}`
+              : 'Ví cá nhân FinVault'}
           </Text>
         </View>
-        <Text style={s.badge}>Ví cá nhân</Text>
       </View>
 
-      <PreviewCard title="Người nhận">
+      <PreviewCard>
+        <Text style={localStyles.cardLabel}>Số điện thoại / Email / Tài khoản FinVault</Text>
         <TextField
-          label="Email hoặc số điện thoại FinVault"
+          label=""
           placeholder="Nhập chính xác email hoặc số điện thoại"
           value={vm.recipientQuery}
           disabled={vm.lockedByPendingTransfer}
@@ -346,15 +427,20 @@ function LiveTransferEntry({
         />
 
         {vm.recipient ? (
-          <View style={s.source}>
-            <View style={s.smallAvatar}>
-              <UserRound size={18} color={colors.primary} />
+          <View style={localStyles.recipientVerifiedCard}>
+            <View style={localStyles.recipientAvatarSolid}>
+              <Text style={localStyles.recipientAvatarText}>
+                {getInitials(vm.recipient.maskedName)}
+              </Text>
             </View>
             <View style={s.grow}>
-              <Text style={s.strong}>{vm.recipient.maskedName}</Text>
-              <Text style={s.caption}>Ví cá nhân FinVault · Đã xác minh</Text>
+              <Text style={localStyles.recipientName}>{vm.recipient.maskedName}</Text>
+              <Text style={s.caption}>Ví FinVault cá nhân</Text>
             </View>
-            <ShieldCheck size={20} color={colors.primary} />
+            <View style={localStyles.validBadge}>
+              <Check size={12} color={colors.success} strokeWidth={2.5} />
+              <Text style={localStyles.validBadgeText}>Hợp lệ</Text>
+            </View>
           </View>
         ) : null}
 
@@ -366,13 +452,17 @@ function LiveTransferEntry({
       </PreviewCard>
 
       <PreviewCard>
-        <View style={s.row}>
-          <Text style={s.section}>Số tiền chuyển</Text>
-          <Text style={s.caption}>Báo giá phí trực tiếp từ hệ thống</Text>
+        <View style={localStyles.cardHeaderRow}>
+          <Text style={localStyles.cardLabel}>Số tiền chuyển (VND)</Text>
+          <View style={localStyles.infoPill}>
+            <Text style={localStyles.infoPillText}>Báo giá trực tiếp</Text>
+          </View>
         </View>
 
         <AmountField
-          label="Số tiền (VND)"
+          label=""
+          centered
+          hint="Chạm để chỉnh sửa số tiền"
           value={vm.amount}
           onChange={(val) => model.onAmountChange?.(val)}
         />
@@ -389,21 +479,27 @@ function LiveTransferEntry({
           onChange={(val) => model.onAmountChange?.(val)}
         />
 
+        {vm.quoteError ? (
+          <Text accessibilityRole="alert" style={localStyles.errorText}>
+            {vm.quoteError}
+          </Text>
+        ) : null}
+      </PreviewCard>
+
+      <PreviewCard>
+        <View style={localStyles.cardHeaderRow}>
+          <Text style={localStyles.cardLabel}>Lời nhắn tới người nhận</Text>
+          <Text style={s.caption}>{vm.note.length}/255</Text>
+        </View>
         <TextField
-          label="Lời nhắn (tùy chọn)"
-          placeholder="Nhập nội dung chuyển tiền (tối đa 255 ký tự)"
+          label=""
+          placeholder="Nhập nội dung chuyển tiền (tùy chọn)"
           value={vm.note}
           disabled={vm.lockedByPendingTransfer}
           onChangeText={(val) => model.onNoteChange?.(val)}
           error={vm.noteError || undefined}
           maxLength={260}
         />
-
-        {vm.quoteError ? (
-          <Text accessibilityRole="alert" style={localStyles.errorText}>
-            {vm.quoteError}
-          </Text>
-        ) : null}
       </PreviewCard>
     </>
   )
@@ -461,11 +557,7 @@ function LiveQuoteReview({
 
   return (
     <>
-      <View style={s.steps}>
-        <Text style={s.caption}>① Người nhận & Số tiền</Text>
-        <Text style={s.stepActive}>② Xác nhận báo giá</Text>
-        <Text style={s.caption}>③ Nhập PIN</Text>
-      </View>
+      <TransferSteps activeStep={2} />
 
       {isCheckoutUnknown ? (
         <PreviewCard title="Chưa xác định được kết quả giữ tiền">
@@ -475,20 +567,43 @@ function LiveQuoteReview({
           </Text>
         </PreviewCard>
       ) : (
-        <PreviewCard
-          soft={!isExpired}
-          title={
-            isExpired ? 'Báo giá giao dịch đã hết hạn' : 'Báo giá giao dịch có hiệu lực'
-          }
+        <View
+          style={[
+            localStyles.quoteBanner,
+            isExpired ? localStyles.quoteBannerExpired : localStyles.quoteBannerValid,
+          ]}
         >
-          <View style={s.row}>
-            <Clock3 size={18} color={isExpired ? colors.error : colors.primary} />
-            <Text style={[s.body, { flex: 1 }]}>
-              {isExpired
-                ? 'Thời hạn báo giá đã kết thúc. Vui lòng lấy lại báo giá trước khi xác nhận.'
-                : `Hiệu lực còn lại: ${vm.remainingSeconds} giây`}
-            </Text>
+          <View style={localStyles.quoteBannerTop}>
+            <View
+              style={[
+                localStyles.quoteBannerIcon,
+                isExpired ? localStyles.quoteBannerIconExpired : localStyles.quoteBannerIconValid,
+              ]}
+            >
+              <Clock3
+                size={18}
+                color={isExpired ? colors.error : colors.primaryForeground}
+              />
+            </View>
+            <View style={s.grow}>
+              <Text style={localStyles.quoteBannerTitle}>
+                {isExpired ? 'Báo giá giao dịch đã hết hạn' : 'Báo giá giao dịch có hiệu lực'}
+              </Text>
+            </View>
+            {!isExpired ? (
+              <View style={localStyles.countdownPill}>
+                <Clock3 size={12} color={colors.primary} />
+                <Text style={localStyles.countdownText}>
+                  {formatCountdown(vm.remainingSeconds)}
+                </Text>
+              </View>
+            ) : null}
           </View>
+          <Text style={s.caption}>
+            {isExpired
+              ? 'Thời hạn báo giá đã kết thúc. Vui lòng lấy lại báo giá trước khi xác nhận.'
+              : 'Phí giao dịch và số tiền trừ ví được hệ thống backend cam kết trong thời hạn đếm ngược.'}
+          </Text>
           {vm.quoteError ? (
             <Text accessibilityRole="alert" style={localStyles.errorText}>
               {vm.quoteError}
@@ -512,31 +627,64 @@ function LiveQuoteReview({
               }}
             />
           ) : null}
-        </PreviewCard>
+        </View>
       )}
 
-      <PreviewCard title="Thông tin người nhận">
+      <PreviewCard>
+        <View style={localStyles.cardHeaderRow}>
+          <View style={localStyles.eyebrowRow}>
+            <UserRound size={14} color={colors.primary} />
+            <Text style={localStyles.eyebrow}>Thông tin người nhận</Text>
+          </View>
+          <View style={localStyles.infoPill}>
+            <Text style={localStyles.infoPillText}>Ví FinVault cá nhân</Text>
+          </View>
+        </View>
+
         <View style={s.row}>
-          <View style={s.avatar}>
-            <UserRound size={24} color={colors.primary} />
+          <View style={localStyles.recipientAvatarSoft}>
+            <Text style={localStyles.recipientAvatarSoftText}>
+              {getInitials(vm.recipientMaskedName)}
+            </Text>
           </View>
           <View style={s.grow}>
-            <Text style={s.strong}>{vm.recipientMaskedName}</Text>
-            <Text style={s.caption}>Ví cá nhân FinVault</Text>
+            <View style={localStyles.recipientNameRow}>
+              <Text style={localStyles.recipientName}>{vm.recipientMaskedName}</Text>
+              <View style={localStyles.validBadge}>
+                <Text style={localStyles.validBadgeText}>Đã xác minh</Text>
+              </View>
+            </View>
+            <Text style={s.caption}>Tài khoản nhận FinVault</Text>
           </View>
         </View>
+
+        {vm.note ? (
+          <View style={localStyles.noteInset}>
+            <Text style={s.caption}>Lời nhắn người gửi:</Text>
+            <Text style={localStyles.noteInsetText}>“{vm.note}”</Text>
+          </View>
+        ) : null}
       </PreviewCard>
 
-      <PreviewCard title="Hạch toán trừ ví">
-        <View style={s.center}>
-          <Send size={20} color={colors.primary} />
-          <Text style={s.amount}>{vm.totalDebitLabel}</Text>
+      <PreviewCard>
+        <View style={localStyles.cardHeaderRow}>
+          <View style={localStyles.eyebrowRow}>
+            <Wallet size={14} color={colors.primary} />
+            <Text style={localStyles.eyebrow}>Hạch toán trừ ví</Text>
+          </View>
+          <Text style={s.caption}>Nguồn: Ví cá nhân FinVault</Text>
         </View>
+
+        <View style={localStyles.amountHeroBox}>
+          <Text style={s.caption}>Số tiền giao dịch:</Text>
+          <Text style={localStyles.amountHeroValue}>{vm.amountLabel}</Text>
+        </View>
+
         <PreviewRows rows={vm.rows} />
       </PreviewCard>
 
       <View style={s.source}>
-        <ShieldCheck size={22} color={colors.primary} />
+        <ShieldCheck size={20} color={colors.primary} />
         <Text style={[s.caption, { flex: 1 }]}>
           Giao dịch yêu cầu xác thực bằng mã PIN 6 số. Kiểm tra kỹ thông tin người thụ hưởng trước khi tiếp tục.
         </Text>
@@ -586,61 +734,81 @@ function LiveConfirmStage({
 
   return (
     <>
-      <View style={s.steps}>
-        <Text style={s.caption}>① Người nhận & Số tiền</Text>
-        <Text style={s.caption}>② Xác nhận báo giá</Text>
-        <Text style={s.stepActive}>③ Nhập PIN</Text>
-      </View>
+      <TransferSteps activeStep={3} />
 
-      <PreviewCard
-        soft
-        title={
-          vm.phase === 'confirming' || vm.phase === 'checking'
-            ? 'Đang xác nhận giao dịch'
-            : vm.phase === 'pin-required'
-              ? 'Yêu cầu xác thực mã PIN mới'
-              : 'Đã khởi tạo khoản giữ tiền'
-        }
-      >
-        <View style={s.row}>
-          {vm.phase === 'confirming' || vm.phase === 'checking' ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : (
-            <Clock3 size={18} color={colors.primary} />
-          )}
-          <Text style={[s.body, { flex: 1 }]}>
-            {vm.phase === 'confirming'
-              ? 'Đang gửi mã xác thực giao dịch lên máy chủ…'
-              : vm.phase === 'checking'
-                ? 'Đang đối soát kết quả thực thi giao dịch…'
-                : vm.holdRemainingSeconds > 0
-                  ? `Thời hạn giữ tiền còn lại: ${vm.holdRemainingSeconds} giây`
-                  : 'Đang kiểm tra hiệu lực khoản giữ tiền trên máy chủ'}
-          </Text>
+      <View style={[localStyles.quoteBanner, localStyles.quoteBannerValid]}>
+        <View style={localStyles.quoteBannerTop}>
+          <View style={[localStyles.quoteBannerIcon, localStyles.quoteBannerIconValid]}>
+            {vm.phase === 'confirming' || vm.phase === 'checking' ? (
+              <ActivityIndicator size="small" color={colors.primaryForeground} />
+            ) : (
+              <Clock3 size={18} color={colors.primaryForeground} />
+            )}
+          </View>
+          <View style={s.grow}>
+            <Text style={localStyles.quoteBannerTitle}>
+              {vm.phase === 'confirming' || vm.phase === 'checking'
+                ? 'Đang xác nhận giao dịch'
+                : vm.phase === 'pin-required'
+                  ? 'Yêu cầu xác thực mã PIN mới'
+                  : 'Đã khởi tạo khoản giữ tiền'}
+            </Text>
+          </View>
+          {vm.holdRemainingSeconds > 0 &&
+          vm.phase !== 'confirming' &&
+          vm.phase !== 'checking' ? (
+            <View style={localStyles.countdownPill}>
+              <Clock3 size={12} color={colors.primary} />
+              <Text style={localStyles.countdownText}>
+                {formatCountdown(vm.holdRemainingSeconds)}
+              </Text>
+            </View>
+          ) : null}
         </View>
+        <Text style={s.caption}>
+          {vm.phase === 'confirming'
+            ? 'Đang gửi mã xác thực giao dịch lên máy chủ…'
+            : vm.phase === 'checking'
+              ? 'Đang đối soát kết quả thực thi giao dịch…'
+              : 'Nhập mã PIN 6 số để hoàn tất xác thực khoản chuyển tiền.'}
+        </Text>
         {vm.errorMessage ? (
           <Text accessibilityRole="alert" style={localStyles.errorText}>
             {vm.errorMessage}
           </Text>
         ) : null}
-      </PreviewCard>
+      </View>
 
-      <PreviewCard title="Người thụ hưởng">
+      <PreviewCard>
+        <View style={localStyles.cardHeaderRow}>
+          <View style={localStyles.eyebrowRow}>
+            <UserRound size={14} color={colors.primary} />
+            <Text style={localStyles.eyebrow}>Người thụ hưởng</Text>
+          </View>
+        </View>
         <View style={s.row}>
-          <View style={s.avatar}>
-            <UserRound size={24} color={colors.primary} />
+          <View style={localStyles.recipientAvatarSoft}>
+            <Text style={localStyles.recipientAvatarSoftText}>
+              {getInitials(vm.recipientMaskedName)}
+            </Text>
           </View>
           <View style={s.grow}>
-            <Text style={s.strong}>{vm.recipientMaskedName}</Text>
+            <Text style={localStyles.recipientName}>{vm.recipientMaskedName}</Text>
             <Text style={s.caption}>Ví cá nhân FinVault</Text>
           </View>
         </View>
       </PreviewCard>
 
-      <PreviewCard title="Chi tiết khoản cần xác thực">
-        <View style={s.center}>
-          <Send size={20} color={colors.primary} />
-          <Text style={s.amount}>{vm.totalDebitLabel}</Text>
+      <PreviewCard>
+        <View style={localStyles.cardHeaderRow}>
+          <View style={localStyles.eyebrowRow}>
+            <Wallet size={14} color={colors.primary} />
+            <Text style={localStyles.eyebrow}>Chi tiết khoản cần xác thực</Text>
+          </View>
+        </View>
+        <View style={localStyles.amountHeroBox}>
+          <Text style={s.caption}>Tổng tiền trừ ví:</Text>
+          <Text style={localStyles.amountHeroValue}>{vm.totalDebitLabel}</Text>
         </View>
         <PreviewRows rows={vm.rows} />
       </PreviewCard>
@@ -663,7 +831,7 @@ function LiveReceiptStage({
 
   const StatusIcon =
     vm.tone === 'success'
-      ? Check
+      ? CheckCircle2
       : vm.tone === 'error'
         ? CircleX
         : vm.tone === 'warning'
@@ -690,23 +858,28 @@ function LiveReceiptStage({
 
   return (
     <>
-      <PreviewCard>
-        <View style={s.center}>
-          <View style={[localStyles.receiptIconCircle, { backgroundColor: badgeBg }]}>
-            <StatusIcon size={32} color={iconColor} strokeWidth={2.2} />
-          </View>
-          <Text style={[localStyles.statusPill, { color: iconColor, backgroundColor: badgeBg }]}>
+      <View style={localStyles.receiptHero}>
+        <View style={[localStyles.receiptIconCircle, { backgroundColor: badgeBg }]}>
+          <StatusIcon size={34} color={iconColor} strokeWidth={2.2} />
+        </View>
+        <Text style={localStyles.receiptTitle}>{vm.title}</Text>
+        <Text style={localStyles.receiptAmount}>{vm.amountHeadline}</Text>
+        <View style={[localStyles.statusPillRow, { backgroundColor: badgeBg }]}>
+          <StatusIcon size={14} color={iconColor} />
+          <Text style={[localStyles.statusPillText, { color: iconColor }]}>
             {vm.badgeLabel}
           </Text>
-          <Text style={s.section}>{vm.title}</Text>
-          <Text style={s.amount}>{vm.amountHeadline}</Text>
-          <Text style={[s.caption, { textAlign: 'center' }]}>{vm.message}</Text>
         </View>
-      </PreviewCard>
+      </View>
 
-      <PreviewCard title="Thông tin biên lai">
+      <PreviewCard>
         <PreviewRows rows={vm.rows} />
       </PreviewCard>
+
+      <View style={localStyles.receiptNoteCard}>
+        <ReceiptText size={16} color={colors.primary} />
+        <Text style={[s.caption, { flex: 1 }]}>{vm.message}</Text>
+      </View>
     </>
   )
 }
@@ -818,7 +991,7 @@ function PreviewTransferReview({
       </PreviewCard>
       <PreviewCard title={confirm ? 'Thông tin cần xác thực' : 'Hạch toán trừ ví'}>
         <View style={s.center}>
-          <Send size={20} color={colors.primary} />
+          <ArrowRight size={20} color={colors.primary} />
           <Text style={s.amount}>{model.ui.quoteAmount}</Text>
         </View>
         <PreviewRows
@@ -850,6 +1023,258 @@ const localStyles = StyleSheet.create({
     backgroundColor: colors.background,
     gap: spacing.sm,
   },
+  footerSecondaryRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  footerSecondaryBtn: {
+    flex: 1,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: spacing.xs,
+  },
+  stepItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minWidth: 0,
+  },
+  stepCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepCircleActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  stepCircleDone: {
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primarySoft,
+  },
+  stepNumber: {
+    ...typography.caption,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.textMuted,
+  },
+  stepNumberActive: {
+    color: colors.primaryForeground,
+  },
+  stepLabel: {
+    ...typography.caption,
+    color: colors.textMuted,
+    flexShrink: 1,
+  },
+  stepLabelActive: {
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.text,
+  },
+  stepLabelDone: {
+    color: colors.primary,
+  },
+  stepLine: {
+    width: 12,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  balancePillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  balancePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radii.pill,
+  },
+  balancePillText: {
+    ...typography.caption,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.primary,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  cardLabel: {
+    ...typography.label,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.text,
+  },
+  infoPill: {
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+  },
+  infoPillText: {
+    ...typography.caption,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.primary,
+  },
+  recipientVerifiedCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.control,
+    padding: spacing.md,
+  },
+  recipientAvatarSolid: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recipientAvatarText: {
+    ...typography.label,
+    fontFamily: 'BeVietnamPro-Bold',
+    color: colors.primaryForeground,
+  },
+  recipientAvatarSoft: {
+    width: 42,
+    height: 42,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recipientAvatarSoftText: {
+    ...typography.label,
+    fontFamily: 'BeVietnamPro-Bold',
+    color: colors.primary,
+  },
+  recipientNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  recipientName: {
+    ...typography.label,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.text,
+  },
+  validBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.successBackground,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+  },
+  validBadgeText: {
+    ...typography.caption,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.success,
+  },
+  quoteBanner: {
+    borderRadius: radii.card,
+    borderWidth: 1,
+    padding: 14,
+    gap: 8,
+  },
+  quoteBannerValid: {
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.border,
+  },
+  quoteBannerExpired: {
+    backgroundColor: colors.errorBackground,
+    borderColor: colors.error,
+  },
+  quoteBannerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  quoteBannerIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quoteBannerIconValid: {
+    backgroundColor: colors.primary,
+  },
+  quoteBannerIconExpired: {
+    backgroundColor: colors.surface,
+  },
+  quoteBannerTitle: {
+    ...typography.label,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.text,
+  },
+  countdownPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+  },
+  countdownText: {
+    ...typography.caption,
+    fontFamily: 'BeVietnamPro-Bold',
+    color: colors.primary,
+    fontVariant: ['tabular-nums'],
+  },
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  eyebrow: {
+    ...typography.caption,
+    fontFamily: 'BeVietnamPro-SemiBold',
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  noteInset: {
+    backgroundColor: colors.background,
+    borderRadius: radii.control,
+    padding: 12,
+    gap: 4,
+  },
+  noteInsetText: {
+    ...typography.label,
+    color: colors.text,
+    fontStyle: 'italic',
+  },
+  amountHeroBox: {
+    backgroundColor: colors.background,
+    borderRadius: radii.control,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    gap: 4,
+  },
+  amountHeroValue: {
+    ...typography.amount,
+    color: colors.text,
+  },
   pendingIntegrationHint: {
     ...typography.caption,
     color: colors.textMuted,
@@ -863,19 +1288,53 @@ const localStyles = StyleSheet.create({
     ...typography.caption,
     color: colors.warning,
   },
+  receiptHero: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+  },
   receiptIconCircle: {
-    width: 64,
-    height: 64,
+    width: 68,
+    height: 68,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: spacing.xs,
   },
-  statusPill: {
-    ...typography.label,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+  receiptTitle: {
+    ...typography.screenTitle,
+    color: colors.text,
+    textAlign: 'center',
+  },
+  receiptAmount: {
+    ...typography.balance,
+    fontSize: 34,
+    lineHeight: 42,
+    color: colors.text,
+    textAlign: 'center',
+  },
+  statusPillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: radii.pill,
-    overflow: 'hidden',
+  },
+  statusPillText: {
+    ...typography.caption,
+    fontFamily: 'BeVietnamPro-SemiBold',
+  },
+  receiptNoteCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.control,
+    padding: 12,
   },
   footerText: {
     ...typography.caption,
