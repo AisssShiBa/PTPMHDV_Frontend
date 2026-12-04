@@ -67,6 +67,10 @@ export function splitDevices(
   }
 }
 
+export function canRevokeDevice(isCurrent: boolean): boolean {
+  return !isCurrent
+}
+
 export function getDeviceRowPresentation(
   device: NotificationDeviceDto,
   isCurrent: boolean,

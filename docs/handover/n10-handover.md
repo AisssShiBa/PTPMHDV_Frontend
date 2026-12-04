@@ -2,6 +2,10 @@
 
 ## Commit
 
+- Frontend merge/main HEAD sau merge: `727083d`
+- Frontend evidence commits: `29994d8`, `9cfb75a`
+- Backend Gateway N03 commit: `d2a99a0`
+- Backend N08 script commit: `5fbdaa0`
 - Backend merge/main SHA: `ac01be4bcd199d54005fd7592e2a6587cf8f5fa5`
 - Frontend merge/main SHA: `09b03b99aa941b956561b493fd0c9b3f33a7bba9`
 - Frontend implementation commit: `2042176`
@@ -12,7 +16,7 @@
 
 | Test | Result | Limit |
 |---|---|---|
-| Mobile `npm run typecheck --workspace @finvault/mobile` | PASS | Static typecheck |
+| Mobile `npm run typecheck --workspace @finvault/mobile` | FAIL | Hữu: `WalletHistory.tsx:276` dùng `ArrowDownLeft` chưa import sau merge main |
 | Mobile focused tests | PASS | 13 files / 52 tests |
 | Frontend `npm run check` | PASS | 0 lint errors, 16 warnings; 21 page files checked; build passed |
 | Frontend `npm run test:unit` | PASS | 30 suites / 262 tests |
@@ -20,7 +24,7 @@
 | Gateway `npx tsc --noEmit` | PASS | Static typecheck |
 | Gateway `npm test` | PASS | 51 tests; run with ephemeral test-only `ACCESS_TOKEN_SECRET` |
 | Notification + Utilities backend tests on Docker DB/RabbitMQ | PASS | 103/103 + 42/42 tests |
-| N08 live Admin ↔ mobile KYC API | FAIL (partial flow passed) | Wallet DB tier became 1 but `GET /wallets/me` stayed at tier 0 and old daily limit |
+| N08 live Admin ↔ mobile KYC API | FAIL P1 | Wallet DB tier became 1 but `GET /wallets/me` stayed at tier 0 and old limits after old token, refresh and login again |
 | N09 broker outage/recovery live | PASS | K=2, M=2; 4 events, 8 notifications, no duplicates; 31.55 s recovery |
 | Android emulator/physical-device realtime | NOT_RUN | No emulator/device session available |
 
@@ -43,7 +47,7 @@
 - N03: socket ticket auth callback, terminal 429/401/403 handling, dedupe, listener cleanup and AppState foreground/background lifecycle are implemented. Ticket-authenticated Socket.IO was exercised in N08/N09; physical mobile runtime is NOT_RUN.
 - N05/N06: utility idempotency controller, payment amount comparison, polling, terminal-state stop and refunded-only wallet refresh signal are implemented without UI 17–19.
 - N07: SecureStore device ID uses crypto APIs only and exposes deterministic storage/generation errors. Device screen 27 is unchanged.
-- N08: API-level pass for the KYC flows and real notification delivery; wallet API tier/limit mismatch remains a FAIL. Mobile profile/tier cache invalidation and UI screenshot are NOT_RUN.
+- N08: API-level pass for the KYC flows and real notification delivery; wallet API tier/limit mismatch remains FAIL P1 after old token, refresh and login again. Gateway/Wallet are not changed; mobile KYC bridge remains pending owner/API correction and UI screenshot is NOT_RUN.
 - N09: PASS on isolated Docker stack; no emulator or throughput benchmark.
 
 ## Raw command results
@@ -123,7 +127,7 @@ deduplicated. PASS; isolated project and volumes cleaned.
 
 - **N04/N05 — Nạp điện thoại và hóa đơn:** đã nối các API hiện có, lấy chiết khấu từ `order.discountAmount`, lấy số tiền xác nhận/PIN từ `Payment`, giữ cùng Idempotency-Key khi thử lại cùng ý định, khóa gửi trùng và giữ preview/fixture.
 - **N06 — Kết quả tiện ích:** màn nhận `orderId`, đọc order/Payment, poll nhanh rồi chậm và dừng ở `SUCCESS`, `FAILED`, `REFUNDED`, `REFUND_FAILED`. `PROVIDER_PENDING` được ghi “Đang xử lý nhà cung cấp”; chỉ đồng bộ ví khi server xác nhận `REFUNDED`. Trạng thái lạ hiển thị an toàn.
-- **N07 — Thiết bị:** màn thật có skeleton/lỗi/rỗng/danh sách, refresh, tự đăng ký device ID hiện tại nếu chưa có trong danh sách, nhóm hiện tại/khác, xác nhận thu hồi và rollback UI khi API lỗi. Không hiển thị push token/OS version/IP/location; không có “Đăng xuất tất cả”; không cho thu hồi thiết bị hiện tại.
+- **N07 — Thiết bị:** màn thật có skeleton/lỗi/rỗng/danh sách, refresh, tự đăng ký device ID hiện tại nếu chưa có trong danh sách, nhóm hiện tại/khác, xác nhận thu hồi và rollback UI khi API lỗi. Thiết bị khớp SecureStore hiển thị nhãn "Thiết bị này" và `canRevokeDevice(true) === false`; dòng khác mới có nút thu hồi. Không hiển thị push token/OS version/IP/location; không có “Đăng xuất tất cả”.
 - **Preview:** `EXPO_PUBLIC_START_MODE=preview` và fixture của màn tiện ích vẫn giữ. Các mệnh giá/provider còn thiếu contract được gắn nhãn tạm; lưới nhà mạng không hiển thị.
 - **PIN/auth:** dùng bridge gọi `api.pin.verify` và `api.payments.confirm` hiện có; không sửa logic đăng nhập, lưu token hoặc logic PIN cốt lõi.
 - **Nguồn thiết kế:** không tìm thấy `stitch/20.png`, `stitch/16.png`, `stitch/30.png` trong các vị trí đã kiểm. Theo xác nhận của Đạt, dùng khung mobile hiện có; không tuyên bố đã đối chiếu pixel-perfect.

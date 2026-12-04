@@ -7,6 +7,7 @@ import {
   getDevicePlatform,
   getDeviceScreenState,
   getDeviceLabel,
+  canRevokeDevice,
   revokeWithRollback,
   shortenDeviceId,
   splitDevices,
@@ -34,6 +35,8 @@ describe('device presentation', () => {
     expect(getDevicePlatform('web')).toBe('WEB')
     expect(shortenDeviceId(current.deviceId)).toBe('curr…1234')
     expect(shortenDeviceId('short')).not.toContain('short')
+    expect(canRevokeDevice(true)).toBe(false)
+    expect(canRevokeDevice(false)).toBe(true)
   })
 
   it('exposes only masked device details and activity text in the row presentation', () => {

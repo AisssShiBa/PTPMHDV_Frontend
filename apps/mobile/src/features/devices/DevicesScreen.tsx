@@ -14,6 +14,7 @@ import {
   getDevicePlatform,
   getDeviceScreenState,
   getDeviceLabel,
+  canRevokeDevice,
   revokeWithRollback,
   shortenDeviceId,
   splitDevices,
@@ -176,7 +177,7 @@ function DeviceRow({ device, current, revoking, onRevoke }: {
           </View>
         </View>
       </View>
-      {!current && onRevoke ? (
+      {canRevokeDevice(Boolean(current)) && onRevoke ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: Boolean(revoking) }}
