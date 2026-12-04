@@ -1,10 +1,15 @@
-import { useState } from 'react'
-import { ActivityIndicator, StyleSheet, Text } from 'react-native'
+import { useEffect, useState } from 'react'
+import { ActivityIndicator, AppState, Platform, StyleSheet, Text } from 'react-native'
+import { ApiError } from '@finvault/api-client'
 import { Button } from '../components/Button'
 import { Screen } from '../components/Screen'
 import { RegisterScreen, SignInScreen, useAuthSession } from '../features/auth'
+import { useNotificationSummary, NotificationRealtime } from '../features/notifications'
+import { getOrCreateDeviceId, registerDevice } from '../features/devices/devices.adapter'
+import { baseURL } from '../lib/api'
 import { errorMessage } from '../lib/errors'
 import { colors, typography } from '../theme/tokens'
+import { getDevicePlatform } from '../features/devices/devices.presentation'
 import { AuthenticatedNavigator, MobilePreviewNavigator } from './MobileNavigator'
 import { resolveStartMode } from './navigation'
 
@@ -18,8 +23,69 @@ export function AppRoot() {
 
 function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
   const auth = useAuthSession()
+  const notifications = useNotificationSummary(auth.session?.user.id ?? null)
+  const refreshNotifications = notifications.refresh
   const [authScreen, setAuthScreen] = useState<'signin' | 'signup'>('signin')
   const [username, setUsername] = useState('')
+  const [realtimeError, setRealtimeError] = useState('')
+
+  useEffect(() => {
+    if (!auth.session) return
+    let active = true
+    let realtime: NotificationRealtime | null = null
+    const resetErrorTimer = setTimeout(() => setRealtimeError(''), 0)
+    void (async () => {
+      try {
+        const deviceId = await getOrCreateDeviceId()
+        await registerDevice(deviceId, getDevicePlatform(Platform.OS))
+        if (!active) return
+        realtime = new NotificationRealtime({
+          baseUrl: baseURL,
+          deviceId,
+          onNotification: () => {
+            void refreshNotifications()
+          },
+          onError: (caught) => {
+            if (caught instanceof ApiError) {
+              if (caught.code === 'DEVICE_LIMIT_REACHED') {
+                setRealtimeError('Thiết bị đã đạt giới hạn 10 thiết bị. Vui lòng thu hồi thiết bị cũ.')
+              } else if (caught.code === 'DEVICE_REVOKED' || caught.status === 403) {
+                setRealtimeError('Thiết bị này đã bị thu hồi. Vui lòng đăng nhập lại để đăng ký thiết bị mới.')
+              } else if (caught.status === 429 || caught.code === 'RATE_LIMITED') {
+                setRealtimeError('Tạm thời không thể nhận thông báo realtime. Ứng dụng sẽ thử lại theo chu kỳ.')
+              } else {
+                setRealtimeError(errorMessage(caught))
+              }
+            } else {
+              setRealtimeError('Không thể kết nối thông báo realtime. Danh sách vẫn tự làm mới theo chu kỳ.')
+            }
+          },
+        })
+        if (AppState.currentState === 'active') await realtime.connect()
+      } catch (caught) {
+        if (caught instanceof ApiError && caught.code === 'DEVICE_LIMIT_REACHED') {
+          setRealtimeError('Thiết bị đã đạt giới hạn 10 thiết bị. Vui lòng thu hồi thiết bị cũ.')
+        } else if (caught instanceof ApiError && caught.code === 'DEVICE_REVOKED') {
+          setRealtimeError('Thiết bị này đã bị thu hồi. Vui lòng đăng nhập lại để đăng ký thiết bị mới.')
+        } else {
+          setRealtimeError('Không thể thiết lập thông báo realtime. Danh sách vẫn tự làm mới theo chu kỳ.')
+        }
+      }
+    })()
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        if (realtime) void realtime.connect()
+      } else {
+        realtime?.disconnect()
+      }
+    })
+    return () => {
+      active = false
+      clearTimeout(resetErrorTimer)
+      appStateSubscription.remove()
+      realtime?.disconnect()
+    }
+  }, [auth.session, refreshNotifications])
 
   if (auth.loading) {
     return (
@@ -32,12 +98,15 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
   }
 
   if (auth.session) {
+    const statusMessage = realtimeError || notifications.errorMessage ||
+      (notifications.unreadCount === null ? '' : `Thông báo chưa đọc: ${notifications.unreadCount}`)
     return (
       <AuthenticatedNavigator
         key={auth.session.user.id}
         userId={auth.session.user.id}
         firstName={auth.session.user.firstName}
         signingOut={auth.signingOut}
+        statusMessage={statusMessage}
         onSignOut={() => void auth.signOut()}
       />
     )

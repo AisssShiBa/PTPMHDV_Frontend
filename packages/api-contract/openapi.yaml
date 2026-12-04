@@ -2284,6 +2284,75 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
 
+  /utilities/topup/options:
+    get:
+      tags: [Utilities]
+      summary: Proposed top-up options contract (not implemented)
+      description: |
+        Proposal only. The server is the sole source of supported denominations,
+        discount amounts and payable amounts. Values are integer VND strings and
+        discount calculations must use the same discountFor rule as order creation.
+      x-proposed: true
+      x-backend-service: utilities-service
+      responses:
+        '200':
+          description: Proposed denomination and server-calculated discount options
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [currency, denominations, discountPercent]
+                    properties:
+                      currency: { type: string, enum: [VND] }
+                      discountPercent: { type: string, pattern: '^\d+$' }
+                      denominations:
+                        type: array
+                        items:
+                          type: object
+                          required: [amount, discountAmount, payableAmount]
+                          properties:
+                            amount: { type: string, pattern: '^\d+$' }
+                            discountAmount: { type: string, pattern: '^\d+$' }
+                            payableAmount: { type: string, pattern: '^\d+$' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /utilities/providers:
+    get:
+      tags: [Utilities]
+      summary: Proposed utility provider catalog contract (not implemented)
+      description: |
+        Proposal only. The backend currently accepts a free-form provider string;
+        this catalog must not be treated as live until the service validates and uses it.
+      x-proposed: true
+      x-backend-service: utilities-service
+      responses:
+        '200':
+          description: Proposed providers grouped by utility category
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [providers]
+                    properties:
+                      providers:
+                        type: array
+                        items:
+                          type: object
+                          required: [code, name, category]
+                          properties:
+                            code: { type: string }
+                            name: { type: string }
+                            category: { type: string, enum: [ELECTRICITY, WATER, INTERNET] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /utilities/bills/pay:
     post:
       tags: [Utilities]
@@ -2466,6 +2535,95 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '429': { $ref: '#/components/responses/RateLimited' }
+
+  /notifications/devices:
+    get:
+      tags: [Notifications]
+      summary: List active notification devices
+      x-backend-service: notification-service
+      responses:
+        '200':
+          description: Active devices for the signed-in user
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [devices]
+                        properties:
+                          devices:
+                            type: array
+                            items: { $ref: '#/components/schemas/NotificationDevice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Notifications]
+      summary: Register or re-activate a notification device
+      x-backend-service: notification-service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, platform]
+              properties:
+                deviceId: { type: string, pattern: '^[A-Za-z0-9._:-]+$', minLength: 1, maxLength: 128 }
+                platform: { type: string, enum: [ANDROID, IOS, WEB] }
+                pushToken: { type: string, maxLength: 512, nullable: true }
+      responses:
+        '200':
+          description: Existing device returned
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/NotificationDevice' }
+        '201':
+          description: Device registered
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/NotificationDevice' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: DEVICE_LIMIT_REACHED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /notifications/devices/{id}:
+    delete:
+      tags: [Notifications]
+      summary: Revoke a notification device
+      x-backend-service: notification-service
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Revoked device
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/NotificationDevice' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ── Admin ───────────────────────────────────────────────────────────────
   /admin/dashboard:
@@ -3103,6 +3261,10 @@ paths:
     $ref: '#/paths/~1funding~1vnpay~1return'
   /api/utilities/topup:
     $ref: '#/paths/~1utilities~1topup'
+  /api/utilities/topup/options:
+    $ref: '#/paths/~1utilities~1topup~1options'
+  /api/utilities/providers:
+    $ref: '#/paths/~1utilities~1providers'
   /api/utilities/bills/lookup:
     $ref: '#/paths/~1utilities~1bills~1lookup'
   /api/utilities/bills/pay:
@@ -3117,6 +3279,10 @@ paths:
     $ref: '#/paths/~1notifications~1{id}~1read'
   /api/notifications/socket-ticket:
     $ref: '#/paths/~1notifications~1socket-ticket'
+  /api/notifications/devices:
+    $ref: '#/paths/~1notifications~1devices'
+  /api/notifications/devices/{id}:
+    $ref: '#/paths/~1notifications~1devices~1{id}'
   /api/admin/dashboard:
     $ref: '#/paths/~1admin~1dashboard'
   /api/admin/dashboard/stats:
@@ -3847,6 +4013,19 @@ components:
       properties:
         ticket: { type: string }
         expiresAt: { type: string, format: date-time }
+
+    NotificationDevice:
+      type: object
+      required: [id, deviceId, platform, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        deviceId: { type: string, pattern: '^[A-Za-z0-9._:-]+$', maxLength: 128 }
+        platform: { type: string, enum: [ANDROID, IOS, WEB] }
+        pushToken: { type: string, nullable: true }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        lastSeenAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
 
     AdminDashboardStats:
       type: object

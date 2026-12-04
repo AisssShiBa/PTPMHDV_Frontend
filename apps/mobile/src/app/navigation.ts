@@ -16,7 +16,7 @@ export type FeatureRoute =
   | { feature: 'funding'; view: FundingView }
   | { feature: 'profile'; view: ProfileView }
   | { feature: 'notifications'; view: NotificationsView }
-  | { feature: 'utilities'; view: UtilitiesView; origin?: 'telco' | 'bill' }
+  | { feature: 'utilities'; view: UtilitiesView; origin?: 'telco' | 'bill'; orderId?: string }
   | { feature: 'qr'; view: QrView }
 
 export type MobileTabParams = {
@@ -30,10 +30,11 @@ export type MobileTabParams = {
 export type MobileStackParams = {
   MainTabs: NavigatorScreenParams<MobileTabParams> | undefined
   Feature: FeatureRoute
+  Devices: undefined
   ManagePin: undefined
 }
 
-export type PreviewStackParams = Omit<MobileStackParams, 'ManagePin'> & {
+export type PreviewStackParams = Omit<MobileStackParams, 'ManagePin' | 'Devices'> & {
   Catalog: undefined
 }
 

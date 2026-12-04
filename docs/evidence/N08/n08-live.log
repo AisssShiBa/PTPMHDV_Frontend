@@ -1,0 +1,9 @@
+2026-12-04T12:51:10.131Z Compose command: docker compose -p finvault-acceptance-d899b9ed16f6 up -d --build --wait --wait-timeout 300 gateway user-publisher user-consumer
+2026-12-04T12:52:03.380Z PASS isolated Gateway, User, Admin, Wallet, Notification, Auth, PostgreSQL, RabbitMQ and MinIO health checks; User registration consumer is running
+2026-12-04T12:52:10.955Z PASS synthetic USER accounts and isolated ADMIN account signed in; both KYC Socket.IO clients connected using Gateway tickets
+2026-12-04T12:52:12.594Z PASS mobile-used KYC multipart endpoint returned PENDING and Admin GET /kyc listed the submitted profile
+2026-12-04T12:52:21.342Z PASS Admin approval reached mobile KYC, GET /notifications/me and Socket.IO
+2026-12-04T12:52:21.343Z FAIL Wallet API tier/limit assertions: Wallet API reports KYC tier 0 with the old access token after the isolated Wallet DB reached tier 1; Wallet API reports KYC tier 0 after refresh after the isolated Wallet DB reached tier 1; Wallet API reports KYC tier 0 after login again after the isolated Wallet DB reached tier 1; Wallet API daily limit remained unchanged in at least one approval session state
+2026-12-04T12:52:27.834Z PASS rejection reason was limited to 200 display characters without control characters; mobile resubmission returned to PENDING and Admin listed it
+2026-12-04T12:52:27.835Z PASS KYC approval, rejection and resubmission left both users’ balances, held balances and ledger counts unchanged
+2026-12-04T12:52:40.807Z Cleanup: removed isolated Compose project finvault-acceptance-d899b9ed16f6 and its volumes

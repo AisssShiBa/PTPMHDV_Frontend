@@ -40,6 +40,7 @@ Cập nhật 23/11/2026, nhánh `fix/week4-integration`: FE nền `464b017`, BE 
 | Cashout recovery | Có GET theo UUID; timeout create rồi reload mất UUID/key chưa có lookup-by-key đã xác nhận. Không tạo đơn mới để che kết quả chưa rõ. | Hữu + chủ Payment |
 | Utilities recovery | FE giữ orderId trong RAM; chưa có API list/recovery được xác nhận cho reload mất ID. Không tự bịa endpoint. | Nguyên + Utilities |
 | Merchant API key | Secret chỉ hiện một lần; metadata sau mất response và API list keys chưa được tự bổ sung. QR outlet chỉ hiển thị trên Web. | Hữu + Merchant |
+
 | N15 filters/devices | Type/unread lọc trên các trang đã tải; không coi là server filter toàn bộ. Route device tồn tại nhưng Web chưa có màn thiết kế; không tự thêm. | Nguyên |
 | Đ20 Home/kiến trúc | Đã tách HomeLanding, WalletDashboard, WalletTransactions; bỏ thông tin An/số dư giả, adapter User sang api/user.api.ts; caller/mock và guard tiền đổi theo source mới. | Đạt + chủ feature |
 | OpenAPI | Đã cập nhật Admin Topup và amount string/legacy integer của các alias; lint hợp lệ, cảnh báo còn ghi trong log. | Nguyên + Đạt |
@@ -78,3 +79,28 @@ Kết quả chạy ngày 23/11/2026 trên working tree đang bàn giao:
 Tại Frontend: `npm run check`, `npm run test:unit`, `npm run contract:lint`. Hai lệnh browser/phase3-live chỉ chạy sau khi xác nhận stack riêng và seed phù hợp; một số harness có thao tác tạo/reset dữ liệu. Xem [runbook](handover/huu-fe-demo-runbook.md) trước khi chạy.
 
 Nguồn Backend gần nhất: [seed H15/N20 và kết quả live](../../Backend/tests/acceptance/README.md), [event catalog/rollout](../../Backend/services/notification-service/EVENTS.md). Không có thay đổi nghiệp vụ service hoặc quyết định đóng W4 trong lượt cập nhật này.
+
+## Câu hỏi N01–N10 bổ sung
+
+- Mobile đã đăng ký device theo enum backend `ANDROID/IOS/WEB`; device ID stable chỉ lưu trong SecureStore.
+- Ticket socket luôn có thể gửi kèm `deviceId` sau đăng ký; backend từ chối khi thiết bị không còn active.
+- Utilities lấy amount thanh toán từ order/payment server; không cộng trừ số dư ở client.
+- Luồng KYC hai chiều cần H02/K08 live; chưa xác nhận trong workspace hiện tại.
+
+## Câu hỏi còn mở cho đợt A
+
+- Device ID: implementation uses `globalThis.crypto.randomUUID()` or `getRandomValues()` only. There is no fallback dependency; if Hermes/runtime has neither source, registration stops with `DeviceIdGenerationError` and the issue must be confirmed before adding a source.
+- Utility resume: order ID is kept only in current session memory. Backend has no confirmed list/resume endpoint, so app restart cannot recover an order without the caller retaining it externally.
+- Ghi chú lịch sử đợt A: lúc đó màn 17/27 chưa được nối. Đợt B đã triển khai màn mobile thật; các gap về mệnh giá, provider, carrier và trạng thái no-debt/paid vẫn chưa có contract, được ghi ở phần dưới.
+
+## N01–N10 đợt B — tiện ích và thiết bị
+
+| Contract gap | Trạng thái source hiện tại | Đề xuất / xử lý FE |
+|---|---|---|
+| Danh sách mệnh giá và chiết khấu top-up | `POST /utilities/topup` chỉ nhận `phone`, `amount`; `VALID_AMOUNTS` và `discountFor` hiện nằm trong utilities-service. Không có API options. | Đề xuất `GET /api/utilities/topup/options` trả `currency`, `denominations[{amount,discountAmount,payableAmount}]`, `discountPercent`, tất cả là chuỗi VND nguyên; server dùng cùng `discountFor`. Đã thêm OpenAPI dạng `x-proposed: true`, chưa triển khai. UI hiện dùng đúng sáu mệnh giá tạm có nhãn contract-gap; không tự tính số tiền trả. |
+| Nhà mạng điện thoại | Request top-up chỉ có `{phone, amount}`; không có trường carrier hoặc API nhận diện nhà mạng đã xác nhận. | FE không hiển thị lưới nhà mạng. Cần chủ dịch vụ quyết định bỏ lựa chọn nhà mạng hay bổ sung contract mà backend thật sự sử dụng. |
+| Danh mục nhà cung cấp điện/nước/internet | Lookup nhận `provider` dạng chuỗi tự do; chưa có API liệt kê/validate danh mục. | Đề xuất `GET /api/utilities/providers` trả `{data:{providers:[{code,name,category}]}}`; OpenAPI đánh dấu `x-proposed: true`, chưa triển khai. Các mã sandbox trong UI được gắn nhãn tạm, không phải danh mục production. |
+| Hóa đơn không nợ / đã thanh toán | Lookup sandbox hiện luôn trả số tiền dương với mã hợp lệ; không có trạng thái no-debt/paid. | Chỉ giữ hai tình huống minh họa có nhãn “Bản mẫu — không gọi API”; không suy diễn từ response thật. |
+| Thiếu số dư / vượt hạn mức Utilities | Utilities chuyển mã lỗi checkout xác định từ Payment về caller (`orderService.ts`); Wallet có `INSUFFICIENT_BALANCE` và `LIMIT_EXCEEDED`. Outcome không xác định trả `UPSTREAM_UNAVAILABLE`, không suy đoán là giao dịch đã thất bại. | Màn thật ánh xạ `INSUFFICIENT_BALANCE`, `INSUFFICIENT_FUNDS`, `LIMIT_EXCEEDED`; `UPSTREAM_UNAVAILABLE` hướng dẫn kiểm tra lại/tránh tạo yêu cầu mới. |
+| Tiếp tục order sau khi app khởi động lại | Có `GET /utilities/orders/{id}` nếu caller giữ UUID; chưa có API list/recovery theo người dùng hoặc `Idempotency-Key`. | FE polling theo orderId trong phiên. Không tự tạo endpoint; cần đề xuất API liệt kê order chưa terminal để khôi phục phiên sau restart. |
+| Thu hồi thiết bị hiện tại | Backend hỗ trợ thu hồi theo row ID nhưng không có contract logout/session-revoke toàn bộ app hiện tại. | FE ẩn nút thu hồi ở dòng đang dùng; không tự đăng xuất người dùng. Cần Đạt chốt nếu sau này muốn hỗ trợ tự thu hồi. |

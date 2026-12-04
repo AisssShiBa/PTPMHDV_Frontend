@@ -15,6 +15,7 @@ import { FundingScreen } from '../features/funding'
 import { ProfileScreen } from '../features/profile'
 import { NotificationsScreen, useNotificationSummary } from '../features/notifications'
 import { UtilitiesScreen } from '../features/utilities'
+import { DevicesScreen } from '../features/devices/DevicesScreen'
 import { QrScreen } from '../features/qr'
 import { colors, sizes, typography } from '../theme/tokens'
 import { FeaturePreview } from './FeaturePreview'
@@ -32,6 +33,7 @@ type SignedInAccount = {
   userId: string
   firstName?: string
   signingOut: boolean
+  statusMessage?: string
   onSignOut: () => void
 }
 
@@ -195,7 +197,18 @@ function FeatureScreen({ route, navigation }: NativeStackScreenProps<PreviewStac
     case 'funding': content = <FundingScreen view={target.view} {...callbacks} actions={actions} />; break
     case 'profile': content = <ProfileScreen view={target.view} {...callbacks} />; break
     case 'notifications': content = <NotificationsScreen view={target.view} {...callbacks} />; break
-    case 'utilities': content = <UtilitiesScreen view={target.view} origin={target.origin} {...callbacks} actions={actions} />; break
+    case 'utilities': content = (
+      <UtilitiesScreen
+        view={target.view}
+        origin={target.origin}
+        orderId={target.orderId}
+        onOpenOrderResult={(orderId) => navigation.push('Feature', { feature: 'utilities', view: 'result', origin: target.view === 'bill' ? 'bill' : 'telco', orderId })}
+        onOpenHome={() => navigation.navigate('MainTabs', { screen: 'Wallet' })}
+        onRetry={(order) => navigation.push('Feature', { feature: 'utilities', view: order.type === 'TELCO_TOPUP' ? 'phone' : 'bill' })}
+        {...callbacks}
+        actions={actions}
+      />
+    ); break
     case 'qr': content = <QrScreen view={target.view} {...callbacks} />; break
   }
   return <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>{content}</ScreenChrome>
@@ -271,11 +284,13 @@ function SignedInAccountTab({ navigation }: SignedInTabProps<'Account'>) {
   return (
     <Screen header={<ScreenHeader title={mobileTabs.Account} badge={false} />}>
       {account.firstName ? <Text style={styles.accountName}>{account.firstName}</Text> : null}
+      {account.statusMessage ? <Text accessibilityRole="alert" style={styles.body}>{account.statusMessage}</Text> : null}
       <Text style={styles.body}>
         Thông báo chưa đọc: {notifications.errorMessage ? 'Chưa tải được' : notifications.unreadCount ?? 'Đang tải…'}
       </Text>
       {notifications.errorMessage ? <Text style={styles.body}>{notifications.errorMessage}</Text> : null}
       <Button label="Mã PIN giao dịch" variant="secondary" disabled={account.signingOut} onPress={() => navigation.navigate('ManagePin')} />
+      <Button label="Thiết bị đã đăng nhập" variant="secondary" onPress={() => navigation.navigate('Devices')} />
       <Button label="Đăng xuất" variant="secondary" loading={account.signingOut} loadingLabel="Đang đăng xuất…" onPress={account.onSignOut} />
     </Screen>
   )
@@ -400,6 +415,14 @@ function ManagePinRoute({ navigation }: NativeStackScreenProps<MobileStackParams
   return <ManagePinScreen onDone={navigation.goBack} />
 }
 
+function DevicesRoute({ navigation }: NativeStackScreenProps<MobileStackParams, 'Devices'>) {
+  return (
+    <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>
+      <DevicesScreen onBack={() => navigation.goBack()} />
+    </ScreenChrome>
+  )
+}
+
 export function AuthenticatedNavigator(account: SignedInAccount) {
   const [draft, setDraft] = useState<MobileFlowDraft | null>(null)
   const { userId } = account
@@ -415,6 +438,7 @@ export function AuthenticatedNavigator(account: SignedInAccount) {
             <Stack.Screen name="MainTabs" component={SignedInTabs} />
             <Stack.Screen name="Feature" component={SignedInFeature} />
             <Stack.Screen name="ManagePin" component={ManagePinRoute} />
+            <Stack.Screen name="Devices" component={DevicesRoute} />
           </Stack.Navigator>
         </NavigationContainer>
       </MobileFlowContext.Provider>
