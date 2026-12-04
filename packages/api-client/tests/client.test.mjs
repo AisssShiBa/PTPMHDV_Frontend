@@ -392,6 +392,7 @@ test('wallet, payment and PIN endpoints read backend response shapes and pass he
       })
     }
     if (request.url === '/api/auth/pin/status') {
+      assert.equal(request.headers['cache-control'], 'no-cache, no-store')
       return json(response, 200, {
         success: true,
         data: { hasPin: true, isLocked: true, remainingLockSeconds: 123 }
@@ -478,6 +479,120 @@ test('wallet, payment and PIN endpoints read backend response shapes and pass he
   const payment = await api.payments.getById(checkout.id)
   assert.equal(payment.status, 'REFUNDING')
   assert.equal(payment.destinationUserId, null)
+})
+
+test('PIN status distinguishes a new account from an existing PIN and rejects malformed flags', async t => {
+  const statuses = [
+    { hasPin: false, isLocked: false, remainingLockSeconds: 0 },
+    { hasPin: 'false', isLocked: false, remainingLockSeconds: 0 },
+  ]
+  const server = await listen((_request, response) => json(response, 200, { success: true, data: statuses.shift() }))
+  t.after(server.close)
+  const api = createApiClient({ baseURL: server.baseURL, platform: 'mobile', tokenStore: store() })
+  assert.equal((await api.pin.status()).hasPin, false)
+  await assert.rejects(api.pin.status(), { code: 'PIN_STATUS_INVALID' })
+})
+
+test('mobile PIN calls keep leading zeroes, bind verification to the checkout, and never replay confirmation', async t => {
+  const calls = []
+  const server = await listen(async (request, response) => {
+    const chunks = []
+    for await (const chunk of request) chunks.push(chunk)
+    const raw = Buffer.concat(chunks).toString()
+    calls.push([request.url, raw ? JSON.parse(raw) : undefined])
+
+    if (request.url === '/api/auth/refresh') {
+      return json(response, 200, {
+        success: true,
+        data: { accessToken: 'pin-access-new', refreshToken: 'pin-refresh-new', user: { id: 'user-a' } }
+      })
+    }
+    if (request.url === '/api/auth/pin/status') {
+      if (request.headers.authorization !== 'Bearer pin-access-new') {
+        return json(response, 401, { success: false, error: { code: 'TOKEN_EXPIRED' } })
+      }
+      return json(response, 200, { success: true, data: { hasPin: true, isLocked: false, remainingLockSeconds: 0 } })
+    }
+    if (request.url === '/api/auth/pin/verify') {
+      return json(response, 200, { success: true, data: { transactionToken: 'single-use-test', expiresIn: 60 } })
+    }
+    if (request.url.endsWith('/confirm')) {
+      assert.equal(request.headers['x-transaction-token'], 'single-use-test')
+      return json(response, 401, { success: false, error: { code: 'TXN_TOKEN_EXPIRED' } })
+    }
+    return json(response, 200, { success: true, data: { message: 'Updated' } })
+  })
+  t.after(server.close)
+  const tokenStore = store({ refreshToken: 'pin-refresh' })
+  const api = createApiClient({ baseURL: server.baseURL, platform: 'mobile', tokenStore })
+
+  assert.equal((await api.pin.status()).hasPin, true)
+  await api.pin.setup({ pin: '012345', confirmPin: '012345' })
+  await api.pin.change({ oldPin: '012345', newPin: '023456', confirmNewPin: '023456' })
+  const proof = await api.pin.verify({ pin: '023456', paymentId: 'payment-a', amount: '15000' })
+  assert.equal(proof.expiresIn, 60)
+  await assert.rejects(api.payments.confirm('payment-a', proof.transactionToken), { code: 'TXN_TOKEN_EXPIRED' })
+  assert.deepEqual(calls, [
+    ['/api/auth/pin/status', undefined],
+    ['/api/auth/refresh', { refreshToken: 'pin-refresh' }],
+    ['/api/auth/pin/status', undefined],
+    ['/api/auth/pin/setup', { pin: '012345', confirmPin: '012345' }],
+    ['/api/auth/pin/change', { oldPin: '012345', newPin: '023456', confirmNewPin: '023456' }],
+    ['/api/auth/pin/verify', { pin: '023456', paymentId: 'payment-a', amount: '15000' }],
+    ['/api/payments/payment-a/confirm', {}]
+  ])
+})
+
+test('mobile QR approval sends only the scanned fields and skips cancelled or unauthenticated requests', async t => {
+  const qrId = '89b7dcc3-c412-4ed4-a851-b5662c67066a'
+  const nonce = 'a'.repeat(64)
+  const observed = []
+  const server = await listen(async (request, response) => {
+    const chunks = []
+    for await (const chunk of request) chunks.push(chunk)
+    observed.push({
+      url: request.url, body: JSON.parse(Buffer.concat(chunks).toString()),
+      platform: request.headers['x-client-platform'], authorization: request.headers.authorization,
+      pollSecret: request.headers['x-poll-secret']
+    })
+    return json(response, 200, { success: true, data: { message: 'Approved' } })
+  })
+  t.after(server.close)
+  const tokenStore = store()
+  const api = createApiClient({ baseURL: server.baseURL, platform: 'mobile', tokenStore })
+
+  const controller = new AbortController()
+  controller.abort()
+  await assert.rejects(api.auth.confirmQrLogin({ qrId, nonce }, controller.signal), { code: 'QR_CANCELLED' })
+  await assert.rejects(api.auth.confirmQrLogin({ qrId: 'invalid', nonce }), { code: 'QR_INVALID' })
+  await api.auth.confirmQrLogin({ qrId, nonce, pollSecret: 'web-only', expiresAt: 'test-only' })
+  tokenStore.clear()
+  await assert.rejects(api.auth.confirmQrLogin({ qrId, nonce }), { code: 'UNAUTHORIZED' })
+  assert.deepEqual(observed, [{
+    url: '/api/auth/qr-login/confirm', body: { qrId, nonce },
+    platform: 'mobile', authorization: 'Bearer old-token', pollSecret: undefined
+  }])
+})
+
+test('mobile QR approval cannot switch to a different account before the request or accept a stale response', async t => {
+  const payload = { qrId: '89b7dcc3-c412-4ed4-a851-b5662c67066a', nonce: 'b'.repeat(64) }
+  const tokenStore = store()
+  let requests = 0
+  const server = await listen((request, response) => {
+    requests++
+    assert.equal(request.headers.authorization, 'Bearer account-b')
+    tokenStore.replace({ accessToken: 'account-c', user: { id: 'user-c' } })
+    return json(response, 200, { success: true, data: { message: 'Approved' } })
+  })
+  t.after(server.close)
+  const api = createApiClient({ baseURL: server.baseURL, platform: 'mobile', tokenStore })
+
+  const first = api.auth.confirmQrLogin(payload)
+  tokenStore.replace({ accessToken: 'account-b', user: { id: 'user-b' } })
+  await assert.rejects(first, { code: 'SESSION_CHANGED' })
+  assert.equal(requests, 0)
+  await assert.rejects(api.auth.confirmQrLogin(payload), { code: 'SESSION_CHANGED' })
+  assert.equal(requests, 1)
 })
 
 test('signout sends the refresh token in the mobile body and leaves Web cookie-based', async t => {

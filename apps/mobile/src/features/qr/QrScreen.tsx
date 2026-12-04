@@ -1,15 +1,29 @@
 import { useState, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { Camera, CameraOff, CircleCheck, Clock3, Flashlight, Image, Monitor, QrCode, ShieldCheck, Store, X } from 'lucide-react-native'
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import {
+  AlertCircle,
+  Camera,
+  CameraOff,
+  CircleCheck,
+  Clock3,
+  Flashlight,
+  Image,
+  Monitor,
+  QrCode,
+  ShieldCheck,
+  Store,
+  X
+} from 'lucide-react-native'
 import { api as sharedApi } from '../../lib/api'
 import type { ScaffoldNavigation } from '../../lib/featureScaffold'
 import { Button } from '../../components/Button'
 import { Screen } from '../../components/Screen'
+import { ScreenHeader } from '../../components/ScreenHeader'
 import { PreviewCard, PreviewLayout, PreviewRows } from '../../components/PreviewLayout'
 import { PreviewInspector } from '../../components/PreviewInspector'
 import { PreviewScenario } from '../../components/PreviewScenario'
 import { featureStyles as s } from '../../theme/featureStyles'
-import { colors, typography } from '../../theme/tokens'
+import { colors, radii, sizes, spacing, typography } from '../../theme/tokens'
 import { MerchantQrPayScreen } from './MerchantQrPayScreen'
 import { useQrPreview, useQrScanner } from './useQrPreview'
 import type { MerchantPaymentHandoff, QrApiPort, QrCameraScannerPort, QrView } from './types'
@@ -89,76 +103,181 @@ function LiveQrScreen({
   if (scanner.phase.step === 'PERMISSION_REQUIRED') {
     const unavailable = scanner.phase.permission === 'unavailable'
     const denied = scanner.phase.permission === 'denied'
+    const Icon = denied || unavailable ? CameraOff : Camera
     return (
-      <View style={liveStyles.card}>
-        <Text style={liveStyles.title}>Quét mã QR</Text>
-        <Text style={liveStyles.body}>
-          {unavailable
-            ? 'Camera chưa sẵn sàng trên thiết bị hoặc đang chờ cấu hình quyền camera (D07).'
-            : denied
-              ? 'Quyền camera đã bị từ chối. Vui lòng cấp quyền để tiếp tục quét mã QR.'
-              : 'FinVault cần quyền sử dụng camera để quét mã QR thanh toán hoặc đăng nhập Web.'}
-        </Text>
-        {!unavailable ? (
-          <TouchableOpacity onPress={() => void scanner.requestPermission()} style={liveStyles.primaryBtn}>
-            <Text style={liveStyles.primaryBtnText}>Cấp quyền Camera</Text>
-          </TouchableOpacity>
-        ) : null}
-        {onReturnToWallet ? (
-          <TouchableOpacity onPress={onReturnToWallet} style={liveStyles.secondaryBtn}>
-            <Text style={liveStyles.secondaryBtnText}>Quay lại ví</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
+      <Screen
+        header={
+          <ScreenHeader
+            title="Quyền truy cập camera"
+            onBack={onReturnToWallet}
+            badge={false}
+          />
+        }
+        footer={
+          <View style={liveStyles.footer}>
+            {!unavailable ? (
+              <Button
+                label={denied ? 'Cấp lại quyền Camera' : 'Cho phép truy cập máy ảnh'}
+                onPress={() => void scanner.requestPermission()}
+              />
+            ) : null}
+            {onReturnToWallet ? (
+              <Button
+                label={denied ? 'Đóng' : 'Để sau'}
+                variant="secondary"
+                onPress={onReturnToWallet}
+              />
+            ) : null}
+          </View>
+        }
+      >
+        <View style={local.permission}>
+          <View style={liveStyles.iconCircle}>
+            <Icon size={32} color={denied || unavailable ? colors.error : colors.primary} />
+          </View>
+          <Text style={s.title}>
+            {unavailable
+              ? 'Camera chưa sẵn sàng'
+              : denied
+                ? 'Quyền Camera đã bị từ chối'
+                : 'Cấp quyền truy cập Camera'}
+          </Text>
+          <Text style={local.description}>
+            {unavailable
+              ? 'Camera chưa sẵn sàng trên thiết bị hoặc đang chờ cấu hình quyền camera (D07).'
+              : denied
+                ? 'Bạn đã từ chối quyền Camera. Vui lòng mở Cài đặt ứng dụng để cấp lại quyền sử dụng máy ảnh.'
+                : 'FinVault cần quyền truy cập Camera để quét mã QR thanh toán và đăng nhập nhanh chóng.'}
+          </Text>
+        </View>
+      </Screen>
     )
   }
 
   if (scanner.phase.step === 'VERIFYING') {
     return (
-      <View style={liveStyles.card}>
-        <ActivityIndicator size="large" />
-        <Text style={liveStyles.body}>Đang xác minh mã QR với máy chủ...</Text>
-      </View>
-    )
-  }
-
-  if (scanner.phase.step === 'QR_LOGIN_CONFIRM') {
-    return (
-      <View style={liveStyles.card}>
-        <Text style={liveStyles.title}>Xác nhận đăng nhập Web</Text>
-        <Text style={liveStyles.body}>
-          Bạn vừa quét mã QR đăng nhập FinVault Web. Xác nhận đăng nhập bằng tài khoản hiện tại?
-        </Text>
-        <TouchableOpacity
-          disabled={scanner.loginBusy}
-          onPress={() => void scanner.confirmQrLogin()}
-          style={[liveStyles.primaryBtn, scanner.loginBusy && liveStyles.disabled]}
-        >
-          <Text style={liveStyles.primaryBtnText}>
-            {scanner.loginBusy ? 'Đang xác nhận...' : 'Xác nhận đăng nhập'}
+      <Screen
+        scrollable={false}
+        padded={false}
+        avoidKeyboard={false}
+        statusBarStyle="light-content"
+        style={local.cameraScreen}
+        contentContainerStyle={local.fill}
+      >
+        <View style={local.darkHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Đóng quét QR"
+            onPress={onReturnToWallet}
+            style={local.iconButton}
+          >
+            <X size={22} color={colors.primaryForeground} />
+          </Pressable>
+          <Text style={local.cameraTitle}>FinVault Lens • Quét mã</Text>
+          <View style={local.iconButton} />
+        </View>
+        <View style={local.scanBody}>
+          <ActivityIndicator size="large" color={colors.accent} />
+          <Text style={local.cameraTitle}>Đang xử lý mã QR...</Text>
+          <Text style={local.cameraCaption}>
+            Đang xác minh mã QR với máy chủ • Chống nhận đúp
           </Text>
-        </TouchableOpacity>
-        <TouchableOpacity disabled={scanner.loginBusy} onPress={scanner.cancelQrLogin} style={liveStyles.secondaryBtn}>
-          <Text style={liveStyles.secondaryBtnText}>Hủy và quét lại</Text>
-        </TouchableOpacity>
-      </View>
+        </View>
+      </Screen>
     )
   }
 
-  if (scanner.phase.step === 'QR_LOGIN_DONE') {
+  if (scanner.phase.step === 'QR_LOGIN_CONFIRM' || scanner.phase.step === 'QR_LOGIN_DONE') {
+    const done = scanner.phase.step === 'QR_LOGIN_DONE'
     return (
-      <View style={liveStyles.card}>
-        <Text style={liveStyles.title}>Đăng nhập thành công</Text>
-        <Text style={liveStyles.body}>{scanner.phase.message}</Text>
-        <TouchableOpacity onPress={scanner.resetScanner} style={liveStyles.primaryBtn}>
-          <Text style={liveStyles.primaryBtnText}>Quét mã khác</Text>
-        </TouchableOpacity>
-        {onReturnToWallet ? (
-          <TouchableOpacity onPress={onReturnToWallet} style={liveStyles.secondaryBtn}>
-            <Text style={liveStyles.secondaryBtnText}>Quay lại ví</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
+      <Screen
+        scrollable={false}
+        padded={false}
+        avoidKeyboard={false}
+        style={local.cameraScreen}
+        statusBarStyle="light-content"
+        contentContainerStyle={local.fill}
+      >
+        <View style={local.darkHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại"
+            onPress={done ? onReturnToWallet : scanner.cancelQrLogin}
+            style={local.iconButton}
+          >
+            <X size={20} color={colors.primaryForeground} />
+          </Pressable>
+          <Text style={local.cameraTitle}>Quét mã QR</Text>
+          <View style={local.iconButton} />
+        </View>
+        <View style={local.webBackground}>
+          <QrCode size={140} color={colors.textMuted} opacity={0.15} />
+        </View>
+        <View style={local.webSheet}>
+          <View style={local.handle} />
+          <View style={[s.avatar, done && liveStyles.successCircle]}>
+            {done ? (
+              <CircleCheck size={30} color={colors.success} />
+            ) : (
+              <Monitor size={28} color={colors.primary} />
+            )}
+          </View>
+          <Text style={local.webTitle}>
+            {done ? 'Đã đăng nhập trên máy tính' : 'Đăng nhập FinVault Web?'}
+          </Text>
+          <Text style={local.description}>
+            {scanner.phase.step === 'QR_LOGIN_DONE'
+              ? scanner.phase.message
+              : 'Một trình duyệt trên máy tính đang yêu cầu đăng nhập bằng tài khoản FinVault của bạn.'}
+          </Text>
+          {!done ? (
+            <View style={s.source}>
+              <ShieldCheck size={18} color={colors.primary} />
+              <Text style={[s.caption, { flex: 1 }]}>
+                Chỉ xác nhận nếu chính bạn đang mở trang đăng nhập trên máy tính.
+              </Text>
+            </View>
+          ) : null}
+
+          {done ? (
+            <>
+              {onReturnToWallet ? (
+                <Button
+                  style={local.webAction}
+                  label="Hoàn tất & Về trang chủ"
+                  onPress={onReturnToWallet}
+                />
+              ) : null}
+              <Button
+                style={local.webAction}
+                label="Quét mã khác"
+                variant={onReturnToWallet ? 'secondary' : 'primary'}
+                onPress={scanner.resetScanner}
+              />
+            </>
+          ) : (
+            <>
+              <Button
+                style={local.webAction}
+                label="Xác nhận đăng nhập"
+                loading={scanner.loginBusy}
+                loadingLabel="Đang xác thực phiên..."
+                onPress={() => void scanner.confirmQrLogin()}
+              />
+              <Button
+                style={local.webAction}
+                label="Hủy"
+                variant="secondary"
+                disabled={scanner.loginBusy}
+                onPress={scanner.cancelQrLogin}
+              />
+            </>
+          )}
+          <Text style={s.caption}>
+            FinVault là đồ án học tập mô phỏng ví điện tử, không phải dịch vụ tài chính thật.
+          </Text>
+        </View>
+      </Screen>
     )
   }
 
@@ -181,39 +300,114 @@ function LiveQrScreen({
 
   if (scanner.phase.step === 'ERROR') {
     return (
-      <View style={liveStyles.card}>
-        <Text style={liveStyles.title}>Không thể xử lý mã QR</Text>
-        <Text style={liveStyles.error}>{scanner.phase.message}</Text>
-        <TouchableOpacity onPress={scanner.resetScanner} style={liveStyles.primaryBtn}>
-          <Text style={liveStyles.primaryBtnText}>Quét lại</Text>
-        </TouchableOpacity>
-        {onReturnToWallet ? (
-          <TouchableOpacity onPress={onReturnToWallet} style={liveStyles.secondaryBtn}>
-            <Text style={liveStyles.secondaryBtnText}>Quay lại ví</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
+      <Screen
+        scrollable={false}
+        padded={false}
+        avoidKeyboard={false}
+        style={local.cameraScreen}
+        statusBarStyle="light-content"
+        contentContainerStyle={local.fill}
+      >
+        <View style={local.darkHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Đóng"
+            onPress={onReturnToWallet ?? scanner.resetScanner}
+            style={local.iconButton}
+          >
+            <X size={20} color={colors.primaryForeground} />
+          </Pressable>
+          <Text style={local.cameraTitle}>FinVault Lens • Quét mã</Text>
+          <View style={local.iconButton} />
+        </View>
+        <View style={local.webBackground}>
+          <QrCode size={140} color={colors.textMuted} opacity={0.15} />
+        </View>
+        <View style={local.webSheet}>
+          <View style={local.handle} />
+          <View style={[s.avatar, liveStyles.errorCircle]}>
+            <AlertCircle size={30} color={colors.error} />
+          </View>
+          <Text style={local.webTitle}>Quét không thành công</Text>
+          <Text style={local.description}>{scanner.phase.message}</Text>
+          <Button
+            style={local.webAction}
+            label="Quét lại"
+            onPress={scanner.resetScanner}
+          />
+          {onReturnToWallet ? (
+            <Button
+              style={local.webAction}
+              label="Đóng"
+              variant="secondary"
+              onPress={onReturnToWallet}
+            />
+          ) : null}
+        </View>
+      </Screen>
     )
   }
 
   return (
-    <View style={liveStyles.card}>
-      <Text style={liveStyles.title}>Đưa mã QR vào khung hình</Text>
-      {renderCameraView ? (
-        renderCameraView({
-          onBarcodeScanned: (rawData) => {
-            void scanner.handleRawScan(rawData)
-          }
-        })
-      ) : (
-        <Text style={liveStyles.body}>Đang chờ thành phần camera (D07) kết nối.</Text>
-      )}
-      {onReturnToWallet ? (
-        <TouchableOpacity onPress={onReturnToWallet} style={liveStyles.secondaryBtn}>
-          <Text style={liveStyles.secondaryBtnText}>Quay lại ví</Text>
-        </TouchableOpacity>
-      ) : null}
-    </View>
+    <Screen
+      scrollable={false}
+      padded={false}
+      avoidKeyboard={false}
+      statusBarStyle="light-content"
+      style={local.cameraScreen}
+      edges={['top', 'left', 'right', 'bottom']}
+      contentContainerStyle={local.fill}
+    >
+      <View style={local.darkHeader}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Đóng quét QR"
+          onPress={onReturnToWallet}
+          style={local.iconButton}
+        >
+          <X size={22} color={colors.primaryForeground} />
+        </Pressable>
+        <Text style={local.cameraTitle}>FinVault Lens • Quét mã</Text>
+        <View style={local.iconButton}>
+          <Flashlight size={20} color={colors.primaryForeground} />
+        </View>
+      </View>
+
+      <View style={local.scanBody}>
+        {renderCameraView ? (
+          <View style={liveStyles.cameraViewport}>
+            {renderCameraView({
+              onBarcodeScanned: (rawData) => {
+                void scanner.handleRawScan(rawData)
+              }
+            })}
+            <View pointerEvents="none" style={liveStyles.scanOverlay}>
+              <View style={local.scanFrame}>
+                <View style={local.scanLine} />
+              </View>
+            </View>
+          </View>
+        ) : (
+          <View style={local.scanFrame}>
+            <QrCode size={110} color={colors.textMuted} opacity={0.25} strokeWidth={1} />
+            <View style={local.scanLine} />
+          </View>
+        )}
+        <Text style={local.cameraTitle}>Đưa mã QR vào khung để quét</Text>
+        <Text style={local.cameraCaption}>
+          Hỗ trợ QR thanh toán hoá đơn hoặc đăng nhập FinVault Web
+        </Text>
+        {!renderCameraView ? (
+          <Text style={local.cameraCaption}>
+            Đang chờ thành phần camera (D07) kết nối.
+          </Text>
+        ) : null}
+      </View>
+
+      <Text style={local.darkFooter}>
+        FinVault • Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật
+      </Text>
+    </Screen>
   )
 }
 
@@ -358,51 +552,45 @@ function WebLoginFrame({ model, navigation }: { model: QrModel; navigation: Scaf
 }
 
 const liveStyles = StyleSheet.create({
-  card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    gap: 12,
-    padding: 16
+  footer: {
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: sizes.pagePadding,
+    paddingVertical: spacing.md,
+    gap: spacing.sm
   },
-  title: {
-    color: '#0f172a',
-    fontSize: 18,
-    fontWeight: '700'
-  },
-  body: {
-    color: '#334155',
-    fontSize: 14
-  },
-  error: {
-    color: '#b42318',
-    fontSize: 14
-  },
-  primaryBtn: {
+  iconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
-    backgroundColor: '#1456c0',
-    borderRadius: 8,
-    paddingVertical: 12
+    justifyContent: 'center'
   },
-  primaryBtnText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '600'
+  successCircle: {
+    backgroundColor: colors.successBackground
   },
-  secondaryBtn: {
-    alignItems: 'center',
-    backgroundColor: '#f1f5f9',
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingVertical: 10
+  errorCircle: {
+    backgroundColor: colors.errorBackground
   },
-  secondaryBtnText: {
-    color: '#1e293b',
-    fontSize: 14,
-    fontWeight: '600'
+  cameraViewport: {
+    width: '100%',
+    height: 300,
+    borderRadius: radii.card,
+    overflow: 'hidden',
+    position: 'relative',
+    justifyContent: 'center',
+    alignItems: 'center'
   },
-  disabled: {
-    opacity: 0.55
+  scanOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    justifyContent: 'center',
+    alignItems: 'center'
   }
 })
 

@@ -31,7 +31,7 @@ import { Button } from '../../components/Button'
 import { PreviewInspector } from '../../components/PreviewInspector'
 import { colors, radii, spacing, typography } from '../../theme/tokens'
 import { formatVnd } from '../../lib/money'
-import { useWalletPreview, type WalletPreviewModel } from './useWalletPreview'
+import { useWalletPreview, type WalletPreviewModel, type WalletPreviewOptions } from './useWalletPreview'
 import { WalletHistory } from './WalletHistory'
 import { WalletTransactionDetail } from './WalletTransactionDetail'
 import type { WalletView } from './types'
@@ -39,19 +39,21 @@ import type { WalletView } from './types'
 type Props = {
   view: WalletView
   recordId?: string
+  dataSource?: WalletPreviewOptions
+  accountName?: string
   onScan?: () => void
   onHistory?: () => void
   onBill?: () => void
   onNotifications?: () => void
 } & ScaffoldNavigation
 
-export function WalletScreen({ view, recordId, ...navigation }: Props) {
-  const model = useWalletPreview(view, recordId)
+export function WalletScreen({ view, recordId, dataSource = { mode: 'preview' }, ...navigation }: Props) {
+  const model = useWalletPreview(view, recordId, dataSource)
   const [inspect, setInspect] = useState(false)
   const isPreview = model.source !== 'api'
 
   if (view === 'overview') {
-    return <WalletOverview model={model} {...navigation} />
+    return <WalletOverview model={model} dataSource={dataSource} {...navigation} />
   }
 
   return (
@@ -61,13 +63,13 @@ export function WalletScreen({ view, recordId, ...navigation }: Props) {
           {...model.history}
           onItemPress={navigation.onItemPress}
           onBack={navigation.onBack}
-          onInspect={() => setInspect(true)}
+          onInspect={isPreview ? () => setInspect(true) : undefined}
         />
       ) : (
         <WalletTransactionDetail
           {...model.detail}
           onBack={navigation.onBack}
-          onInspect={() => setInspect(true)}
+          onInspect={isPreview ? () => setInspect(true) : undefined}
           backLabel={navigation.backLabel ?? 'Quay lại Lịch sử giao dịch'}
         />
       )}
@@ -84,6 +86,8 @@ export function WalletScreen({ view, recordId, ...navigation }: Props) {
 
 function WalletOverview({
   model,
+  dataSource,
+  accountName,
   actions,
   onScan,
   onHistory,
@@ -91,10 +95,11 @@ function WalletOverview({
   onItemPress,
   onNotifications,
 }: { model: WalletPreviewModel } & Omit<Props, 'view'>) {
-  const history = useWalletPreview('history')
+  const history = useWalletPreview('history', undefined, dataSource)
   const [inspect, setInspect] = useState(false)
   const action = (label: string) => actions?.find((item) => item.label === label)?.onPress
   const isPreview = model.source !== 'api'
+  const name = isPreview ? undefined : accountName?.trim()
 
   const handleOverviewRefresh = async () => {
     await Promise.allSettled([
@@ -112,12 +117,12 @@ function WalletOverview({
       header={
         <View style={s.header}>
           <View style={s.avatar}>
-            <Text style={s.avatarText}>{model.ui.initial}</Text>
+            <Text style={s.avatarText}>{name ? name.charAt(0).toLocaleUpperCase('vi-VN') : model.ui.initial}</Text>
           </View>
           <View style={s.grow}>
             <View style={s.line}>
-              <Text accessibilityRole="header" style={s.greeting}>
-                {model.ui.greeting}
+              <Text accessibilityRole="header" numberOfLines={1} style={s.greeting}>
+                {name ? `Xin chào, ${name}` : model.ui.greeting}
               </Text>
               {isPreview ? (
                 <Pressable onLongPress={() => setInspect(true)} accessibilityLabel="Bản mô phỏng">
@@ -130,6 +135,7 @@ function WalletOverview({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Thông báo"
+            disabled={!onNotifications}
             onPress={onNotifications}
             style={s.bell}
           >
@@ -248,21 +254,23 @@ function BalanceCard({ model }: { model: WalletPreviewModel }) {
 
   return (
     <View style={s.balance}>
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Defs>
-          <LinearGradient id="walletGradient" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={colors.primary} />
-            <Stop offset="1" stopColor={colors.accent} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" rx={16} fill="url(#walletGradient)" />
-        <Circle cx="95%" cy="95%" r="70" fill={colors.surface} opacity={0.05} />
-        <Circle cx="80%" cy="0" r="50" fill={colors.surface} opacity={0.05} />
-      </Svg>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Svg width="100%" height="100%" viewBox="0 0 400 200" preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id="walletGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+              <Stop offset="0" stopColor={colors.primary} />
+              <Stop offset="1" stopColor={colors.accent} />
+            </LinearGradient>
+          </Defs>
+          <Rect width={400} height={200} fill="url(#walletGradient)" />
+          <Circle cx={380} cy={190} r={70} fill={colors.surface} opacity={0.05} />
+          <Circle cx={320} cy={0} r={50} fill={colors.surface} opacity={0.05} />
+        </Svg>
+      </View>
 
-      <View style={s.section}>
-        <View style={s.line}>
-          <Text style={s.white}>{available.label}</Text>
+      <View style={s.balanceRow}>
+        <View style={[s.line, s.balanceLabel]}>
+          <Text style={[s.white, s.balanceLabel]}>{available.label}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={hidden ? 'Hiện số dư' : 'Ẩn số dư'}
@@ -286,11 +294,13 @@ function BalanceCard({ model }: { model: WalletPreviewModel }) {
         )}
       </View>
 
-      <Text style={s.balanceAmount}>{hidden ? '•••••• ₫' : available.value}</Text>
+      <Text style={s.balanceAmount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
+        {hidden ? '•••••• ₫' : available.value}
+      </Text>
 
       <View style={s.balanceBottom}>
-        <View style={s.section}>
-          <Text style={s.white}>
+        <View style={s.balanceRow}>
+          <Text style={[s.white, s.balanceLabel]}>
             {held?.label}: <Text style={s.boldWhite}>{hidden ? '•••••• ₫' : held?.value}</Text>
           </Text>
           <Text style={s.kyc}>✓ {kyc?.value}</Text>
@@ -471,7 +481,7 @@ const s = StyleSheet.create({
   },
   avatarText: { ...typography.sectionTitle, color: colors.primary },
   grow: { flex: 1, minWidth: 0, gap: 3 },
-  greeting: { ...typography.sectionTitle, fontSize: 17, color: colors.text },
+  greeting: { ...typography.sectionTitle, fontSize: 17, color: colors.text, flexShrink: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   badge: {
     ...typography.caption,
@@ -516,7 +526,16 @@ const s = StyleSheet.create({
   },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 32, gap: 16 },
-  balance: { borderRadius: radii.card, padding: 16, minHeight: 176, overflow: 'hidden', gap: 3 },
+  balance: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.card,
+    padding: 16,
+    minHeight: 176,
+    overflow: 'hidden',
+    gap: 3,
+  },
+  balanceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  balanceLabel: { flexShrink: 1 },
   section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   white: { ...typography.caption, color: colors.primaryForeground },
   boldWhite: { fontFamily: 'BeVietnamPro-SemiBold' },
@@ -536,8 +555,6 @@ const s = StyleSheet.create({
     fontSize: 34,
     lineHeight: 44,
     color: colors.primaryForeground,
-    position: 'relative',
-    zIndex: 1,
   },
   balanceBottom: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -631,6 +648,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   incomingBackground: { backgroundColor: colors.successBackground },
+  outgoingBackground: { backgroundColor: colors.errorBackground },
   incoming: { color: colors.incoming },
   transactionTitle: { ...typography.label, color: colors.text, fontFamily: 'BeVietnamPro-SemiBold' },
   end: { alignItems: 'flex-end', gap: 3 },

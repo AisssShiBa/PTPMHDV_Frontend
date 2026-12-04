@@ -10,13 +10,13 @@ import { baseURL } from '../lib/api'
 import { errorMessage } from '../lib/errors'
 import { colors, typography } from '../theme/tokens'
 import { getDevicePlatform } from '../features/devices/devices.presentation'
-import { MobileNavigator } from './MobileNavigator'
+import { AuthenticatedNavigator, MobilePreviewNavigator } from './MobileNavigator'
 import { resolveStartMode } from './navigation'
 
 export function AppRoot() {
   const [mode, setMode] = useState(() => resolveStartMode(__DEV__, process.env.EXPO_PUBLIC_START_MODE))
   if (__DEV__ && mode === 'preview') {
-    return <MobileNavigator onOpenAuth={() => setMode('auth')} />
+    return <MobilePreviewNavigator onOpenAuth={() => setMode('auth')} />
   }
   return <AuthenticatedApp onPreview={__DEV__ ? () => setMode('preview') : undefined} />
 }
@@ -101,12 +101,13 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
     const statusMessage = realtimeError || notifications.errorMessage ||
       (notifications.unreadCount === null ? '' : `Thông báo chưa đọc: ${notifications.unreadCount}`)
     return (
-      <MobileNavigator
-        onOpenAuth={() => {}}
+      <AuthenticatedNavigator
+        key={auth.session.user.id}
         userId={auth.session.user.id}
-        onSignOut={() => void auth.signOut()}
-        onOpenPreview={onPreview}
+        firstName={auth.session.user.firstName}
+        signingOut={auth.signingOut}
         statusMessage={statusMessage}
+        onSignOut={() => void auth.signOut()}
       />
     )
   }

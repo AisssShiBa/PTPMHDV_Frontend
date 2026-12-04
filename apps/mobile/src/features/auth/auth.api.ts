@@ -1,3 +1,4 @@
+import type { QrLoginConfirmation } from '@finvault/api-client'
 import { api, mobileSessionStore } from '../../lib/api'
 import type { RegistrationPayload } from './registration'
 import type { MobileSession, SignInPayload } from './types'
@@ -14,6 +15,11 @@ async function persistSession(session: MobileSession): Promise<MobileSession> {
 }
 
 let restoration: Promise<MobileSession | null> | null = null
+
+// Call only after the signed-in user chooses to approve the scanned Web QR.
+export function confirmWebQrLogin(payload: QrLoginConfirmation, signal?: AbortSignal): Promise<void> {
+  return api.auth.confirmQrLogin(payload, signal)
+}
 
 export const authApi = {
   async signIn(payload: SignInPayload): Promise<MobileSession> {

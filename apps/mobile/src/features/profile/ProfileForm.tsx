@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { ApiError } from '@finvault/api-client'
+import { AlertCircle, CheckCircle2 } from 'lucide-react-native'
+import { Button } from '../../components/Button'
+import { TextField } from '../../components/TextField'
+import { colors, radii, spacing, typography } from '../../theme/tokens'
 import {
   mapProfileIdentity,
   profileToFormValues,
@@ -69,126 +73,127 @@ export function ProfileForm({ api, profile, onSaved }: ProfileFormProps) {
 
   return (
     <View style={styles.section}>
-      <Text style={styles.heading}>Thông tin cá nhân</Text>
-      <Text style={styles.meta}>Mã tài khoản (Auth ID): {identity.authUserId}</Text>
-      <Text style={styles.meta}>Mã hồ sơ (Profile ID): {identity.profileId}</Text>
-
-      <View style={styles.field}>
-        <Text style={styles.label}>Email đăng nhập</Text>
-        <TextInput
-          editable={false}
-          style={[styles.input, styles.readOnly]}
-          value={profile.email}
-        />
+      <View style={styles.headerBlock}>
+        <Text style={styles.heading}>Thông tin cá nhân</Text>
+        <View style={styles.metaBox}>
+          <Text style={styles.meta} numberOfLines={1}>
+            Mã tài khoản (Auth ID): {identity.authUserId}
+          </Text>
+          <Text style={styles.meta} numberOfLines={1}>
+            Mã hồ sơ (Profile ID): {identity.profileId}
+          </Text>
+        </View>
       </View>
 
-      <View style={styles.field}>
-        <Text style={styles.label}>Họ và tên</Text>
-        <TextInput
-          editable={!submitting}
-          onChangeText={(text) => setValues((prev) => ({ ...prev, fullName: text }))}
-          placeholder="Chưa cập nhật"
-          style={styles.input}
-          value={values.fullName}
-        />
-        {errors.fullName ? <Text style={styles.error}>{errors.fullName}</Text> : null}
-      </View>
+      <TextField
+        label="Email đăng nhập"
+        editable={false}
+        disabled
+        value={profile.email}
+      />
 
-      <View style={styles.field}>
-        <Text style={styles.label}>Số điện thoại</Text>
-        <TextInput
-          editable={!submitting}
-          keyboardType="phone-pad"
-          onChangeText={(text) => setValues((prev) => ({ ...prev, phone: text }))}
-          placeholder="Chưa cập nhật"
-          style={styles.input}
-          value={values.phone}
-        />
-        {errors.phone ? <Text style={styles.error}>{errors.phone}</Text> : null}
-      </View>
+      <TextField
+        label="Họ và tên"
+        editable={!submitting}
+        error={errors.fullName}
+        placeholder="Chưa cập nhật"
+        value={values.fullName}
+        onChangeText={(text) => setValues((prev) => ({ ...prev, fullName: text }))}
+      />
 
-      <View style={styles.field}>
-        <Text style={styles.label}>Địa chỉ</Text>
-        <TextInput
-          editable={!submitting}
-          onChangeText={(text) => setValues((prev) => ({ ...prev, address: text }))}
-          placeholder="Chưa cập nhật"
-          style={styles.input}
-          value={values.address}
-        />
-        {errors.address ? <Text style={styles.error}>{errors.address}</Text> : null}
-      </View>
+      <TextField
+        label="Số điện thoại"
+        editable={!submitting}
+        error={errors.phone}
+        keyboardType="phone-pad"
+        placeholder="Chưa cập nhật"
+        value={values.phone}
+        onChangeText={(text) => setValues((prev) => ({ ...prev, phone: text }))}
+      />
 
-      {errors.form ? <Text style={styles.error}>{errors.form}</Text> : null}
-      {statusMessage ? <Text style={styles.success}>{statusMessage}</Text> : null}
+      <TextField
+        label="Địa chỉ"
+        editable={!submitting}
+        error={errors.address}
+        placeholder="Chưa cập nhật"
+        value={values.address}
+        onChangeText={(text) => setValues((prev) => ({ ...prev, address: text }))}
+      />
 
-      <TouchableOpacity
-        disabled={submitting}
+      {errors.form ? (
+        <View style={styles.errorBanner}>
+          <AlertCircle size={18} color={colors.error} />
+          <Text style={styles.errorText}>{errors.form}</Text>
+        </View>
+      ) : null}
+
+      {statusMessage ? (
+        <View style={styles.successBanner}>
+          <CheckCircle2 size={18} color={colors.success} />
+          <Text style={styles.successText}>{statusMessage}</Text>
+        </View>
+      ) : null}
+
+      <Button
+        label="Lưu hồ sơ"
+        loading={submitting}
+        loadingLabel="Đang lưu..."
         onPress={() => void handleSave()}
-        style={[styles.button, submitting && styles.disabled]}
-      >
-        <Text style={styles.buttonText}>{submitting ? 'Đang lưu...' : 'Lưu thông tin'}</Text>
-      </TouchableOpacity>
+      />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   section: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    gap: 12,
-    padding: 16
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: spacing.md,
+    padding: spacing.lg
+  },
+  headerBlock: {
+    gap: spacing.xs
   },
   heading: {
-    color: '#0f172a',
-    fontSize: 18,
-    fontWeight: '700'
+    ...typography.sectionTitle,
+    color: colors.text
+  },
+  metaBox: {
+    backgroundColor: colors.background,
+    borderRadius: radii.small,
+    padding: spacing.sm,
+    gap: 2
   },
   meta: {
-    color: '#64748b',
-    fontSize: 12
+    ...typography.caption,
+    color: colors.textMuted
   },
-  field: {
-    gap: 6
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.errorBackground,
+    borderRadius: radii.control,
+    padding: spacing.md
   },
-  label: {
-    color: '#334155',
-    fontSize: 14,
-    fontWeight: '600'
+  errorText: {
+    ...typography.label,
+    color: colors.error,
+    flex: 1
   },
-  input: {
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
-    borderWidth: 1,
-    color: '#0f172a',
-    fontSize: 15,
-    padding: 10
+  successBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.successBackground,
+    borderRadius: radii.control,
+    padding: spacing.md
   },
-  readOnly: {
-    backgroundColor: '#f1f5f9',
-    color: '#64748b'
-  },
-  error: {
-    color: '#b42318',
-    fontSize: 13
-  },
-  success: {
-    color: '#15803d',
-    fontSize: 13
-  },
-  button: {
-    alignItems: 'center',
-    backgroundColor: '#1456c0',
-    borderRadius: 8,
-    paddingVertical: 12
-  },
-  disabled: {
-    opacity: 0.55
-  },
-  buttonText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '600'
+  successText: {
+    ...typography.label,
+    color: colors.success,
+    flex: 1
   }
 })

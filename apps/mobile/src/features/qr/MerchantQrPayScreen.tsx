@@ -1,6 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { ApiError } from '@finvault/api-client'
+import {
+  AlertCircle,
+  CircleCheck,
+  Clock3,
+  QrCode,
+  ShieldCheck,
+  Store,
+  XCircle
+} from 'lucide-react-native'
+import { AmountField } from '../../components/AmountField'
+import { Button } from '../../components/Button'
+import { Screen } from '../../components/Screen'
+import { ScreenHeader } from '../../components/ScreenHeader'
+import { TextField } from '../../components/TextField'
+import { colors, radii, sizes, spacing, typography } from '../../theme/tokens'
 import {
   buildMerchantPaymentHandoff,
   createIdempotencyKey,
@@ -25,6 +40,20 @@ interface MerchantQrPayScreenProps {
 }
 
 type PayStep = 'AMOUNT' | 'PIN' | 'RESULT'
+
+function resolvePaymentStatusMeta(status: string): {
+  label: string
+  tone: 'success' | 'warning' | 'error'
+} {
+  const upper = status.toUpperCase()
+  if (upper === 'COMPLETED' || upper === 'SUCCEEDED' || upper === 'SUCCESS') {
+    return { label: 'Thanh toán thành công', tone: 'success' }
+  }
+  if (upper === 'FAILED' || upper === 'REJECTED' || upper === 'CANCELLED' || upper === 'EXPIRED') {
+    return { label: 'Thanh toán không thành công', tone: 'error' }
+  }
+  return { label: 'Giao dịch đang xử lý', tone: 'warning' }
+}
 
 export function MerchantQrPayScreen({
   api,
@@ -190,182 +219,406 @@ export function MerchantQrPayScreen({
   }
 
   const receiptAmount = result?.amount ?? confirmedAmount
+  const headerTitle =
+    step === 'RESULT' ? 'Kết quả thanh toán' : 'Xác nhận thanh toán'
+
+  const footer =
+    step === 'AMOUNT' ? (
+      <View style={styles.footer}>
+        <Button
+          label="Xác nhận và nhập PIN"
+          loading={busy}
+          loadingLabel="Đang tạo giao dịch..."
+          onPress={() => void handleContinue()}
+        />
+        <Button
+          label="Quét mã khác"
+          variant="secondary"
+          disabled={busy}
+          onPress={onCancel}
+        />
+        <Text style={styles.disclaimer}>FinVault • Đồ án mô phỏng ví điện tử</Text>
+      </View>
+    ) : step === 'PIN' ? (
+      <View style={styles.footer}>
+        <Button
+          label="Xác nhận thanh toán"
+          loading={busy}
+          loadingLabel="Đang xác thực..."
+          onPress={() => void handleConfirmPin()}
+        />
+        <Button
+          label="Đổi số tiền"
+          variant="secondary"
+          disabled={busy}
+          onPress={resetConfirmationDraft}
+        />
+        <Text style={styles.disclaimer}>FinVault • Đồ án mô phỏng ví điện tử</Text>
+      </View>
+    ) : (
+      <View style={styles.footer}>
+        <Button label="Quay lại ví" onPress={onReturnToWallet} />
+        {api.getPaymentById ? (
+          <Button
+            label="Kiểm tra lại trạng thái"
+            variant="secondary"
+            loading={busy}
+            loadingLabel="Đang kiểm tra..."
+            onPress={() => void handleRefreshResult()}
+          />
+        ) : null}
+        <Text style={styles.disclaimer}>FinVault • Đồ án mô phỏng ví điện tử</Text>
+      </View>
+    )
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.title}>{verified.businessName}</Text>
-      <Text style={styles.subtitle}>
-        Điểm bán: {verified.outletName} ({verified.outletCode})
-      </Text>
-      <Text style={styles.meta}>Mã Merchant: {verified.merchantId}</Text>
-      <Text style={styles.meta}>Mã Điểm bán: {verified.outletId}</Text>
+    <Screen
+      header={
+        <ScreenHeader
+          title={headerTitle}
+          onBack={step === 'PIN' ? resetConfirmationDraft : onCancel}
+          badge={false}
+        />
+      }
+      footer={footer}
+    >
+      {/* Stitch 23_qr_pay_confirm_v2: Verified Merchant Card */}
+      <View style={styles.card}>
+        <View style={styles.qrBanner}>
+          <QrCode size={18} color={colors.primary} />
+          <Text style={styles.qrBannerText}>Thanh toán quét mã QR tại bàn</Text>
+        </View>
+
+        <Text style={styles.caption}>Đơn vị thụ hưởng</Text>
+        <View style={styles.merchantRow}>
+          <View style={styles.merchantIcon}>
+            <Store size={24} color={colors.primary} />
+          </View>
+          <View style={styles.grow}>
+            <Text style={styles.merchantName}>{verified.businessName}</Text>
+            <Text style={styles.caption}>
+              Điểm bán: {verified.outletName} ({verified.outletCode})
+            </Text>
+          </View>
+          <View style={styles.verifiedBadge}>
+            <CircleCheck size={14} color={colors.primary} />
+            <Text style={styles.verifiedBadgeText}>Đã xác thực</Text>
+          </View>
+        </View>
+
+        <View style={styles.divider} />
+        <View style={styles.detailRow}>
+          <Text style={styles.detailLabel}>Mã Merchant</Text>
+          <Text style={styles.detailValue} numberOfLines={1}>
+            {verified.merchantId}
+          </Text>
+        </View>
+        <View style={styles.detailRow}>
+          <Text style={styles.detailLabel}>Mã Điểm bán</Text>
+          <Text style={styles.detailValue} numberOfLines={1}>
+            {verified.outletId}
+          </Text>
+        </View>
+      </View>
 
       {step === 'AMOUNT' ? (
-        <View style={styles.body}>
-          <Text style={styles.label}>Số tiền thanh toán (VND)</Text>
-          <TextInput
-            editable={!busy}
-            keyboardType="numeric"
-            onChangeText={handleAmountChange}
-            placeholder="Nhập số tiền VND"
-            style={styles.input}
-            value={amountInput}
-          />
-          <Text style={styles.label}>Ghi chú (tùy chọn)</Text>
-          <TextInput
-            editable={!busy}
-            maxLength={255}
-            onChangeText={setNoteInput}
-            placeholder="Nội dung thanh toán"
-            style={styles.input}
-            value={noteInput}
-          />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <TouchableOpacity
-            disabled={busy}
-            onPress={() => void handleContinue()}
-            style={[styles.primaryBtn, busy && styles.disabled]}
-          >
-            <Text style={styles.primaryBtnText}>{busy ? 'Đang tạo đơn...' : 'Tiếp tục thanh toán'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity disabled={busy} onPress={onCancel} style={styles.secondaryBtn}>
-            <Text style={styles.secondaryBtnText}>Quét mã khác</Text>
-          </TouchableOpacity>
-        </View>
+        <>
+          <View style={styles.card}>
+            <AmountField
+              centered
+              label="Số tiền thanh toán (VND)"
+              hint="Phí giao dịch: 0 ₫ (Miễn phí)"
+              value={amountInput}
+              onChange={handleAmountChange}
+            />
+            <TextField
+              label="Nội dung / Ghi chú (tùy chọn)"
+              editable={!busy}
+              maxLength={255}
+              placeholder="Nội dung thanh toán"
+              value={noteInput}
+              onChangeText={setNoteInput}
+            />
+            {error ? (
+              <View style={styles.errorBanner}>
+                <AlertCircle size={18} color={colors.error} />
+                <Text style={styles.errorBannerText}>{error}</Text>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.securityCard}>
+            <ShieldCheck size={20} color={colors.primary} />
+            <Text style={styles.securityText}>
+              Giao dịch yêu cầu xác thực bằng mã PIN 6 số ví FinVault. Vui lòng kiểm tra chính xác
+              cửa hàng trước khi xác nhận.
+            </Text>
+          </View>
+        </>
       ) : null}
 
       {step === 'PIN' && checkout ? (
-        <View style={styles.body}>
-          <Text style={styles.summary}>
-            Số tiền: {formatVnd(quote?.amount ?? confirmedAmount)} · Phí: {formatVnd(String(quote?.fee ?? '0'))}
-          </Text>
-          <Text style={styles.meta}>Mã giao dịch: {checkout.id}</Text>
-          <Text style={styles.label}>Nhập mã PIN giao dịch (6 số)</Text>
-          <TextInput
-            editable={!busy}
-            keyboardType="numeric"
-            maxLength={6}
-            onChangeText={setPinInput}
-            placeholder="••••••"
-            secureTextEntry
-            style={styles.input}
-            value={pinInput}
-          />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <TouchableOpacity
-            disabled={busy}
-            onPress={() => void handleConfirmPin()}
-            style={[styles.primaryBtn, busy && styles.disabled]}
-          >
-            <Text style={styles.primaryBtnText}>{busy ? 'Đang xác nhận...' : 'Xác nhận thanh toán'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity disabled={busy} onPress={resetConfirmationDraft} style={styles.secondaryBtn}>
-            <Text style={styles.secondaryBtnText}>Đổi số tiền</Text>
-          </TouchableOpacity>
-        </View>
+        <>
+          {/* Stitch 23_qr_pay_confirm_v2: Soft Amount Hero */}
+          <View style={styles.amountHero}>
+            <Text style={styles.caption}>Tổng tiền cần thanh toán</Text>
+            <Text style={styles.heroAmount}>
+              {formatVnd(quote?.amount ?? confirmedAmount)}
+            </Text>
+            <Text style={styles.caption}>
+              Phí giao dịch: {formatVnd(String(quote?.fee ?? '0'))}
+            </Text>
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Nguồn tiền trích nợ</Text>
+              <Text style={styles.detailValueStrong}>Ví cá nhân FinVault</Text>
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Mã giao dịch</Text>
+              <Text style={styles.detailValue} numberOfLines={1}>
+                {checkout.id}
+              </Text>
+            </View>
+            {noteInput.trim() ? (
+              <>
+                <View style={styles.divider} />
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Nội dung / Ghi chú</Text>
+                  <Text style={styles.detailValue}>{noteInput.trim()}</Text>
+                </View>
+              </>
+            ) : null}
+          </View>
+
+          <View style={styles.card}>
+            <TextField
+              label="Nhập mã PIN giao dịch (6 số)"
+              password
+              editable={!busy}
+              keyboardType="numeric"
+              maxLength={6}
+              placeholder="••••••"
+              value={pinInput}
+              onChangeText={setPinInput}
+            />
+            {error ? (
+              <View style={styles.errorBanner}>
+                <AlertCircle size={18} color={colors.error} />
+                <Text style={styles.errorBannerText}>{error}</Text>
+              </View>
+            ) : null}
+          </View>
+        </>
       ) : null}
 
       {step === 'RESULT' ? (
-        <View style={styles.body}>
-          <Text style={styles.resultTitle}>Trạng thái: {confirmedStatus || 'PENDING'}</Text>
-          {receiptAmount ? <Text style={styles.summary}>Số tiền: {formatVnd(receiptAmount)}</Text> : null}
-          {checkout ? <Text style={styles.meta}>Mã giao dịch: {checkout.id}</Text> : null}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          {api.getPaymentById ? (
-            <TouchableOpacity
-              disabled={busy}
-              onPress={() => void handleRefreshResult()}
-              style={[styles.secondaryBtn, busy && styles.disabled]}
-            >
-              <Text style={styles.secondaryBtnText}>Kiểm tra lại trạng thái</Text>
-            </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity onPress={onReturnToWallet} style={styles.primaryBtn}>
-            <Text style={styles.primaryBtnText}>Quay lại ví</Text>
-          </TouchableOpacity>
-        </View>
+        (() => {
+          const statusMeta = resolvePaymentStatusMeta(confirmedStatus || 'PENDING')
+          const toneColors =
+            statusMeta.tone === 'success'
+              ? { bg: colors.successBackground, fg: colors.success }
+              : statusMeta.tone === 'error'
+                ? { bg: colors.errorBackground, fg: colors.error }
+                : { bg: colors.warningBackground, fg: colors.warning }
+
+          return (
+            <View style={styles.heroCard}>
+              <View style={[styles.statusCircle, { backgroundColor: toneColors.bg }]}>
+                {statusMeta.tone === 'success' ? (
+                  <CircleCheck size={34} color={toneColors.fg} />
+                ) : statusMeta.tone === 'error' ? (
+                  <XCircle size={34} color={toneColors.fg} />
+                ) : (
+                  <Clock3 size={34} color={toneColors.fg} />
+                )}
+              </View>
+              <Text style={styles.heroTitle}>{statusMeta.label}</Text>
+              {receiptAmount ? (
+                <Text style={[styles.heroAmount, { color: toneColors.fg }]}>
+                  {formatVnd(receiptAmount)}
+                </Text>
+              ) : null}
+              <Text style={styles.caption}>Trạng thái: {confirmedStatus || 'PENDING'}</Text>
+              {checkout ? (
+                <Text style={styles.caption}>Mã giao dịch: {checkout.id}</Text>
+              ) : null}
+              {error ? (
+                <View style={styles.errorBanner}>
+                  <AlertCircle size={18} color={colors.error} />
+                  <Text style={styles.errorBannerText}>{error}</Text>
+                </View>
+              ) : null}
+            </View>
+          )
+        })()
       ) : null}
-    </View>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    gap: 10,
-    padding: 16
-  },
-  title: {
-    color: '#0f172a',
-    fontSize: 18,
-    fontWeight: '700'
-  },
-  subtitle: {
-    color: '#334155',
-    fontSize: 14,
-    fontWeight: '600'
-  },
-  meta: {
-    color: '#64748b',
-    fontSize: 12
-  },
-  body: {
-    gap: 10,
-    marginTop: 6
-  },
-  label: {
-    color: '#334155',
-    fontSize: 14,
-    fontWeight: '600'
-  },
-  input: {
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
     borderWidth: 1,
-    color: '#0f172a',
-    fontSize: 15,
-    padding: 10
+    borderColor: colors.border,
+    padding: spacing.lg,
+    gap: spacing.md
   },
-  summary: {
-    color: '#0f172a',
-    fontSize: 15,
-    fontWeight: '600'
-  },
-  resultTitle: {
-    color: '#1456c0',
-    fontSize: 16,
-    fontWeight: '700'
-  },
-  primaryBtn: {
+  qrBanner: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1456c0',
-    borderRadius: 8,
-    paddingVertical: 12
+    gap: spacing.sm,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.control
   },
-  primaryBtnText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '600'
+  qrBannerText: {
+    ...typography.button,
+    color: colors.primary
   },
-  secondaryBtn: {
+  merchantRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f1f5f9',
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
+    gap: spacing.md
+  },
+  merchantIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.control,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  merchantName: {
+    ...typography.sectionTitle,
+    color: colors.text
+  },
+  grow: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2
+  },
+  verifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.pill
+  },
+  verifiedBadgeText: {
+    ...typography.caption,
+    color: colors.primary,
+    fontFamily: 'BeVietnamPro-SemiBold'
+  },
+  amountHero: {
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.card,
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.xs
+  },
+  heroCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
     borderWidth: 1,
-    paddingVertical: 10
+    borderColor: colors.border,
+    padding: spacing.xl,
+    alignItems: 'center',
+    gap: spacing.sm
   },
-  secondaryBtnText: {
-    color: '#1e293b',
-    fontSize: 14,
-    fontWeight: '600'
+  statusCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
-  disabled: {
-    opacity: 0.55
+  heroTitle: {
+    ...typography.screenTitle,
+    color: colors.text,
+    textAlign: 'center'
   },
-  error: {
-    color: '#b42318',
-    fontSize: 13
+  heroAmount: {
+    ...typography.amount,
+    color: colors.primary,
+    textAlign: 'center'
+  },
+  securityCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.control,
+    padding: spacing.md
+  },
+  securityText: {
+    ...typography.caption,
+    color: colors.text,
+    flex: 1
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md
+  },
+  detailLabel: {
+    ...typography.label,
+    color: colors.textMuted,
+    flexShrink: 0
+  },
+  detailValue: {
+    ...typography.body,
+    color: colors.text,
+    textAlign: 'right',
+    flex: 1
+  },
+  detailValueStrong: {
+    ...typography.button,
+    color: colors.text,
+    textAlign: 'right',
+    flex: 1
+  },
+  caption: {
+    ...typography.caption,
+    color: colors.textMuted
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.errorBackground,
+    borderRadius: radii.control,
+    padding: spacing.md,
+    width: '100%'
+  },
+  errorBannerText: {
+    ...typography.label,
+    color: colors.error,
+    flex: 1
+  },
+  footer: {
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: sizes.pagePadding,
+    paddingVertical: spacing.md,
+    gap: spacing.sm
+  },
+  disclaimer: {
+    ...typography.caption,
+    color: colors.textMuted,
+    textAlign: 'center'
   }
 })

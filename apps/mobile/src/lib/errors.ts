@@ -10,6 +10,14 @@ const messages: Record<string, string> = {
   NETWORK_ERROR: 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.',
   TIMEOUT: 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
   VALIDATION_ERROR: 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.',
+  UNAUTHORIZED: 'Bạn cần đăng nhập lại để thực hiện thao tác này.',
+  SESSION_CHANGED: 'Tài khoản đã thay đổi. Vui lòng thử lại.',
+  QR_INVALID: 'Mã QR đăng nhập không hợp lệ. Hãy quét lại mã trên trang đăng nhập Web.',
+  INVALID_NONCE: 'Mã QR không khớp. Hãy tạo mã mới trên Web rồi quét lại.',
+  QR_EXPIRED: 'Mã QR đã hết hạn. Hãy tạo mã mới trên Web.',
+  QR_ALREADY_PROCESSED: 'Mã QR đã được xử lý. Hãy kiểm tra cửa sổ Web hoặc tạo mã mới.',
+  QR_CANCELLED: 'Đã hủy xác nhận đăng nhập.',
+  QR_RESPONSE_INVALID: 'Chưa xác định kết quả. Hãy kiểm tra cửa sổ Web trước khi thử lại.',
 }
 
 export function errorMessage(error: unknown): string {

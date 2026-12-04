@@ -26,7 +26,7 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { TextField } from '../../components/TextField'
 import { featureStyles as s } from '../../theme/featureStyles'
 import { colors, radii, spacing, typography } from '../../theme/tokens'
-import { usePaymentPreview, type PaymentPreviewModel } from './usePaymentPreview'
+import { usePaymentPreview, type PaymentPreviewModel, type UsePaymentPreviewOptions } from './usePaymentPreview'
 import type {
   P2pQuoteHandoff,
   PaymentPinHandlers,
@@ -37,6 +37,7 @@ import type {
 export type PaymentScreenProps = {
   view: PaymentView
   origin?: 'merchant'
+  dataSource?: Pick<UsePaymentPreviewOptions, 'mode' | 'ownerId'>
   onSubmitQuote?: (handoff: P2pQuoteHandoff) => void
   onRequestPin?: (request: PaymentPinRequest, handlers: PaymentPinHandlers) => void
 } & ScaffoldNavigation
@@ -44,11 +45,12 @@ export type PaymentScreenProps = {
 export function PaymentScreen({
   view,
   origin,
+  dataSource = { mode: 'preview' },
   onSubmitQuote,
   onRequestPin,
   ...navigation
 }: PaymentScreenProps) {
-  const model = usePaymentPreview(view, origin, { onSubmitQuote, onRequestPin })
+  const model = usePaymentPreview(view, origin, { ...dataSource, onSubmitQuote, onRequestPin })
 
   // Live authenticated P2P flow renders strictly by store stage without invoking mock auth/verify routes
   if (model.isLive) {
