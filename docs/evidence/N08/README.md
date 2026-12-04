@@ -5,11 +5,25 @@ both approval and rejection/resubmission flows through the Gateway. Admin and
 mobile KYC APIs, notification inbox, and ticket-authenticated Socket.IO passed.
 Wallet database tier advanced from 0 to 1 without changing balance, held
 balance, or ledger count, but `GET /wallets/me` still reported tier 0 and the
-old daily limit. See `gaps` in [n08-live.json](./n08-live.json).
+old daily limit in all three session states:
 
-The observed Wallet API mismatch comes from the current Gateway token carrying
-`kycTier: 0`; Wallet uses that claim instead of the updated Wallet row. The
-backend business rule was not changed in this scope.
+| State | KYC tier | Daily limit | Monthly limit | JWT `kycTier` |
+|---|---:|---:|---:|---:|
+| Old access token | 0 | 500000.00 | 2000000.00 | null |
+| After mobile refresh | 0 | 500000.00 | 2000000.00 | null |
+| After login again | 0 | 500000.00 | 2000000.00 | null |
+
+See `approval.walletOldToken`, `approval.walletAfterRefresh`,
+`approval.walletAfterLoginAgain`, and `gaps` in
+[n08-live.json](./n08-live.json).
+
+The observed Wallet API mismatch is a backend P1. The Wallet controller prefers
+`auth.kycTier` over the Wallet row and the Gateway currently signs a compatibility
+claim defaulting to 0. The current source reads `kycTier` as follows:
+`gateway/src/middlewares/authenticate.ts:90-92`, `gateway/src/utils/gatewayToken.ts:64-74`,
+and `services/wallet-service/src/controllers/wallet.controller.ts:40-42`. Because the
+API remains wrong after refresh and login again, this is not a stale-token-only
+design behavior. Gateway/Wallet logic was not changed in this scope.
 
 The run used synthetic accounts and generated PNG documents in an isolated
 Compose project. It did not use real identity documents, a production KYC

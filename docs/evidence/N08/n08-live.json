@@ -1,9 +1,9 @@
 {
   "scenario": "N08 live Admin API <-> mobile KYC API",
   "status": "FAIL",
-  "composeProject": "finvault-acceptance-a1ddb96354b3",
-  "gateway": "http://127.0.0.1:63789",
-  "startedAt": "2026-12-02T09:16:05.736Z",
+  "composeProject": "finvault-acceptance-d899b9ed16f6",
+  "gateway": "http://127.0.0.1:56833",
+  "startedAt": "2026-12-04T12:51:10.131Z",
   "command": "node tests/acceptance/n08-kyc-two-way.mjs",
   "environment": "Isolated local Docker Compose; synthetic users and synthetic PNG documents",
   "limitations": [
@@ -29,10 +29,32 @@
       "dailyLimit": "500000.00",
       "monthlyLimit": "2000000.00"
     },
-    "walletAfter": {
+    "walletOldToken": {
       "kycTier": 0,
       "dailyLimit": "500000.00",
-      "monthlyLimit": "2000000.00"
+      "monthlyLimit": "2000000.00",
+      "jwtClaims": {
+        "sub": "333b8e5b-bc17-4261-957e-c1a6b057a8cc",
+        "kycTier": null
+      }
+    },
+    "walletAfterRefresh": {
+      "kycTier": 0,
+      "dailyLimit": "500000.00",
+      "monthlyLimit": "2000000.00",
+      "jwtClaims": {
+        "sub": "333b8e5b-bc17-4261-957e-c1a6b057a8cc",
+        "kycTier": null
+      }
+    },
+    "walletAfterLoginAgain": {
+      "kycTier": 0,
+      "dailyLimit": "500000.00",
+      "monthlyLimit": "2000000.00",
+      "jwtClaims": {
+        "sub": "333b8e5b-bc17-4261-957e-c1a6b057a8cc",
+        "kycTier": null
+      }
     },
     "walletApiMatchesApprovedTier": false,
     "walletApiDailyLimitChanged": false,
@@ -79,9 +101,11 @@
     ]
   },
   "gaps": [
-    "Wallet API reports KYC tier 0 after the isolated Wallet DB reached tier 1",
-    "Wallet API daily limit did not change after approval"
+    "Wallet API reports KYC tier 0 with the old access token after the isolated Wallet DB reached tier 1",
+    "Wallet API reports KYC tier 0 after refresh after the isolated Wallet DB reached tier 1",
+    "Wallet API reports KYC tier 0 after login again after the isolated Wallet DB reached tier 1",
+    "Wallet API daily limit remained unchanged in at least one approval session state"
   ],
   "cleanup": "PASS",
-  "finishedAt": "2026-12-02T09:17:37.057Z"
+  "finishedAt": "2026-12-04T12:52:40.817Z"
 }
