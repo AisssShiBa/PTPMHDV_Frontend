@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { ArrowLeft, Check, CheckCircle2, Clock3, CircleX, Copy, Wallet } from 'lucide-react-native'
+import { Check, CheckCircle2, Clock3, CircleX, Copy, Wallet } from 'lucide-react-native'
 import { Button } from '../../components/Button'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { Screen } from '../../components/Screen'

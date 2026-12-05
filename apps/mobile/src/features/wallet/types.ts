@@ -156,6 +156,7 @@ export type WalletSyncReason =
   | 'merchant'
   | 'utility'
   | 'refund'
+  | 'kyc'
   | 'hold'
   | 'release'
   | 'manual'

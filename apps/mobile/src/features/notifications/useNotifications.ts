@@ -41,7 +41,7 @@ export function markAllNotificationsReadInPage(page: NotificationPageDto): Notif
   }
 }
 
-export function useNotifications(userId: string | null) {
+export function useNotifications(userId: string | null, refreshRevision?: number) {
   const [page, setPage] = useState<NotificationPageDto | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -95,7 +95,7 @@ export function useNotifications(userId: string | null) {
     if (!userId) return
     const timeout = setTimeout(() => { void load(1) }, 0)
     return () => clearTimeout(timeout)
-  }, [load, userId])
+  }, [load, userId, refreshRevision])
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {

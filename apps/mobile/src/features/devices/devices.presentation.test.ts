@@ -18,7 +18,7 @@ const device = (id: string, deviceId: string, platform: NotificationDeviceDto['p
   deviceId,
   platform,
   createdAt: '2026-12-02T12:00:00Z',
-  updatedAt: '2026-12-02T12:00:00Z',
+  hasPushToken: false,
 })
 
 describe('device presentation', () => {

@@ -54,7 +54,7 @@ export interface QrCameraScannerPort {
 
 export interface QrApiPort {
   verifyMerchantQr(token: string, signal?: AbortSignal): Promise<MerchantQrVerifyResult>
-  confirmQrLogin(payload: { qrId: string; nonce: string }, signal?: AbortSignal): Promise<{ status?: string; message?: string }>
+  confirmQrLogin(payload: { qrId: string; nonce: string }, signal?: AbortSignal): Promise<void>
   p2pQuote?(
     payload: { destinationUserId: string; destinationOwnerType?: OwnerType; amount: string },
     signal?: AbortSignal

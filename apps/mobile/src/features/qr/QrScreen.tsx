@@ -15,6 +15,7 @@ import {
   X
 } from 'lucide-react-native'
 import { api as sharedApi } from '../../lib/api'
+import { confirmWebQrLogin } from '../auth'
 import type { ScaffoldNavigation } from '../../lib/featureScaffold'
 import { Button } from '../../components/Button'
 import { Screen } from '../../components/Screen'
@@ -41,7 +42,7 @@ export type QrScreenProps = {
 
 const defaultQrApi: QrApiPort = {
   verifyMerchantQr: (token, signal) => sharedApi.merchants.verifyQr(token, signal),
-  confirmQrLogin: (payload, signal) => sharedApi.auth.confirmQr(payload, signal),
+  confirmQrLogin: confirmWebQrLogin,
   p2pQuote: (payload, signal) => sharedApi.payments.p2pQuote(payload, signal),
   p2pCheckout: (payload, idempotencyKey, signal) => sharedApi.payments.p2pCheckout(payload, idempotencyKey, signal),
   verifyPin: (payload) => sharedApi.pin.verify(payload),

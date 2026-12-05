@@ -60,14 +60,14 @@ const defaultClock = (): number => Date.now()
 /**
  * Resolves the canonical sync scope from a WalletSyncRequest according to K08 contract:
  * - Explicit request.scope always wins.
- * - 'hold' | 'release' -> 'wallet-only' (no ledger GET).
+ * - 'hold' | 'release' | 'kyc' -> 'wallet-only' (no ledger GET).
  * - 'topup' | 'cashout' | 'p2p' | 'merchant' | 'utility' | 'refund' | 'manual' -> 'wallet-and-ledger'.
  */
 export function resolveWalletSyncScope(request: WalletSyncRequest): WalletSyncScope {
   if (request.scope) {
     return request.scope
   }
-  if (request.reason === 'hold' || request.reason === 'release') {
+  if (request.reason === 'hold' || request.reason === 'release' || request.reason === 'kyc') {
     return 'wallet-only'
   }
   return 'wallet-and-ledger'

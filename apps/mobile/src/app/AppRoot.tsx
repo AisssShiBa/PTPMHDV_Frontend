@@ -5,13 +5,15 @@ import { Button } from '../components/Button'
 import { Screen } from '../components/Screen'
 import { RegisterScreen, SignInScreen, useAuthSession } from '../features/auth'
 import { useNotificationSummary, NotificationRealtime } from '../features/notifications'
+import { syncWalletAfterOrder } from '../features/wallet'
 import { getOrCreateDeviceId, registerDevice } from '../features/devices/devices.adapter'
-import { baseURL } from '../lib/api'
+import { baseURL, mobileSessionStore } from '../lib/api'
 import { errorMessage } from '../lib/errors'
 import { colors, typography } from '../theme/tokens'
 import { getDevicePlatform } from '../features/devices/devices.presentation'
 import { AuthenticatedNavigator, MobilePreviewNavigator } from './MobileNavigator'
 import { resolveStartMode } from './navigation'
+import { createKycWalletRefresh } from './kycWalletRefresh'
 
 export function AppRoot() {
   const [mode, setMode] = useState(() => resolveStartMode(__DEV__, process.env.EXPO_PUBLIC_START_MODE))
@@ -23,29 +25,42 @@ export function AppRoot() {
 
 function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
   const auth = useAuthSession()
-  const notifications = useNotificationSummary(auth.session?.user.id ?? null)
+  const ownerId = auth.session?.user.id ?? null
+  const notifications = useNotificationSummary(ownerId)
   const refreshNotifications = notifications.refresh
   const [authScreen, setAuthScreen] = useState<'signin' | 'signup'>('signin')
   const [username, setUsername] = useState('')
   const [realtimeError, setRealtimeError] = useState('')
+  const [notificationRevision, setNotificationRevision] = useState(0)
 
   useEffect(() => {
-    if (!auth.session) return
+    if (!ownerId) return
     let active = true
     let realtime: NotificationRealtime | null = null
+    const getOwnerId = mobileSessionStore.getUserId
+    const isCurrentOwner = () => active && getOwnerId() === ownerId
+    const refreshWallet = () => {
+      void syncWalletAfterOrder(ownerId, { reason: 'kyc' }, { walletDeps: { getOwnerId } })
+    }
+    const kycRefresh = createKycWalletRefresh(ownerId, () => isCurrentOwner() && AppState.currentState === 'active', refreshWallet)
     const resetErrorTimer = setTimeout(() => setRealtimeError(''), 0)
     void (async () => {
       try {
         const deviceId = await getOrCreateDeviceId()
+        if (!isCurrentOwner()) return
         await registerDevice(deviceId, getDevicePlatform(Platform.OS))
-        if (!active) return
+        if (!isCurrentOwner()) return
         realtime = new NotificationRealtime({
           baseUrl: baseURL,
           deviceId,
-          onNotification: () => {
+          onNotification: (notification) => {
+            if (!isCurrentOwner() || notification.userId !== ownerId) return
             void refreshNotifications()
+            setNotificationRevision((revision) => revision + 1)
+            kycRefresh.onNotification(notification)
           },
           onError: (caught) => {
+            if (!isCurrentOwner()) return
             if (caught instanceof ApiError) {
               if (caught.code === 'DEVICE_LIMIT_REACHED') {
                 setRealtimeError('Thiết bị đã đạt giới hạn 10 thiết bị. Vui lòng thu hồi thiết bị cũ.')
@@ -63,6 +78,7 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
         })
         if (AppState.currentState === 'active') await realtime.connect()
       } catch (caught) {
+        if (!isCurrentOwner()) return
         if (caught instanceof ApiError && caught.code === 'DEVICE_LIMIT_REACHED') {
           setRealtimeError('Thiết bị đã đạt giới hạn 10 thiết bị. Vui lòng thu hồi thiết bị cũ.')
         } else if (caught instanceof ApiError && caught.code === 'DEVICE_REVOKED') {
@@ -74,6 +90,7 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
     })()
     const appStateSubscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
+        if (isCurrentOwner()) refreshWallet()
         if (realtime) void realtime.connect()
       } else {
         realtime?.disconnect()
@@ -81,11 +98,12 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
     })
     return () => {
       active = false
+      kycRefresh.dispose()
       clearTimeout(resetErrorTimer)
       appStateSubscription.remove()
       realtime?.disconnect()
     }
-  }, [auth.session, refreshNotifications])
+  }, [ownerId, refreshNotifications])
 
   if (auth.loading) {
     return (
@@ -107,6 +125,8 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
         firstName={auth.session.user.firstName}
         signingOut={auth.signingOut}
         statusMessage={statusMessage}
+        notificationRevision={notificationRevision}
+        onNotificationsRead={() => void refreshNotifications()}
         onSignOut={() => void auth.signOut()}
       />
     )

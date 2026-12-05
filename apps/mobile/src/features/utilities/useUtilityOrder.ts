@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { PinVerifyResponse } from '@finvault/api-client'
 import { api } from '../../lib/api'
+import { tryCreateSecureUuid } from '../../lib/secureUuid'
 import { syncWalletAfterOrder } from '../wallet/wallet.sync'
 import { createPhoneTopup, getUtilityOrder, payBill } from './utilities.adapter'
 import type { UtilityOrderDto } from './utility.schema'
@@ -46,7 +47,8 @@ export class UtilityOrderController {
   createKey(intentId: string): string {
     const current = this.keys.get(intentId)
     if (current) return current
-    const key = this.deps.generateKey?.() ?? globalThis.crypto.randomUUID()
+    const key = this.deps.generateKey?.() ?? tryCreateSecureUuid()
+    if (!key) throw new Error('MISSING_CSPRNG_UUID')
     this.keys.set(intentId, key)
     return key
   }
