@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import {
   AlertCircle,
   Camera,
@@ -100,10 +100,20 @@ function LiveQrScreen({
     camera,
     onQrLoginIntent
   })
+  const blocked = scanner.phase.step === 'PERMISSION_REQUIRED' && scanner.phase.permission === 'blocked'
+  const { checkPermission } = scanner
+
+  useEffect(() => {
+    if (!blocked) return
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkPermission()
+    })
+    return () => subscription.remove()
+  }, [blocked, checkPermission])
 
   if (scanner.phase.step === 'PERMISSION_REQUIRED') {
     const unavailable = scanner.phase.permission === 'unavailable'
-    const denied = scanner.phase.permission === 'denied'
+    const denied = blocked || scanner.phase.permission === 'denied'
     const Icon = denied || unavailable ? CameraOff : Camera
     return (
       <Screen
@@ -118,8 +128,16 @@ function LiveQrScreen({
           <View style={liveStyles.footer}>
             {!unavailable ? (
               <Button
-                label={denied ? 'Cấp lại quyền Camera' : 'Cho phép truy cập máy ảnh'}
-                onPress={() => void scanner.requestPermission()}
+                label={blocked ? 'Mở Cài đặt' : denied ? 'Cấp lại quyền Camera' : 'Cho phép truy cập máy ảnh'}
+                onPress={() => {
+                  if (blocked) {
+                    void Linking.openSettings().catch(() => {
+                      Alert.alert('Không mở được Cài đặt', 'Hãy mở Cài đặt trên điện thoại và bật quyền Máy ảnh cho ứng dụng.')
+                    })
+                  } else {
+                    void scanner.requestPermission()
+                  }
+                }}
               />
             ) : null}
             {onReturnToWallet ? (
@@ -146,9 +164,11 @@ function LiveQrScreen({
           <Text style={local.description}>
             {unavailable
               ? 'Camera chưa sẵn sàng trên thiết bị hoặc đang chờ cấu hình quyền camera (D07).'
-              : denied
-                ? 'Bạn đã từ chối quyền Camera. Vui lòng mở Cài đặt ứng dụng để cấp lại quyền sử dụng máy ảnh.'
-                : 'FinVault cần quyền truy cập Camera để quét mã QR thanh toán và đăng nhập nhanh chóng.'}
+              : blocked
+                ? 'Mở Cài đặt, bật quyền Máy ảnh rồi quay lại để quét mã QR.'
+                : denied
+                  ? 'Bạn đã từ chối quyền Camera. Bạn có thể cấp lại quyền để quét mã QR.'
+                  : 'FinVault cần quyền truy cập Camera để quét mã QR thanh toán và đăng nhập nhanh chóng.'}
           </Text>
         </View>
       </Screen>
