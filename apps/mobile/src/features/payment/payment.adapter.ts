@@ -1,6 +1,7 @@
 import { ApiError, type ApiErrorDetails } from '@finvault/api-client'
 import { errorMessage as formatApiError } from '../../lib/errors'
 import { formatVnd } from '../../lib/money'
+import { tryCreateSecureUuid } from '../../lib/secureUuid'
 import {
   isValidWireVndString,
   parseP2pCheckoutDto,
@@ -45,13 +46,8 @@ const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000
  * 3. Throws PaymentContractError if neither CSPRNG source is available.
  */
 export function generateSecureIdempotencyKey(): string {
-  const expoRuntime = (globalThis as { expo?: { uuidv4?: () => string } }).expo
-  if (expoRuntime && typeof expoRuntime.uuidv4 === 'function') {
-    return expoRuntime.uuidv4()
-  }
-  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.randomUUID === 'function') {
-    return globalThis.crypto.randomUUID()
-  }
+  const uuid = tryCreateSecureUuid()
+  if (uuid) return uuid
   throw new PaymentContractError(
     'MISSING_CSPRNG_UUID',
     'Thiết bị không hỗ trợ bộ sinh mã định danh giao dịch an toàn.'

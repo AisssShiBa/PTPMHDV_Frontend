@@ -2,6 +2,7 @@ import axios from 'axios'
 import { normalizeAxiosError, unwrap, type ApiResponse } from '@finvault/api-client'
 import * as SecureStore from 'expo-secure-store'
 import { api } from '../../lib/api'
+import { tryCreateSecureUuid } from '../../lib/secureUuid'
 import { parseDevices, notificationDeviceSchema, type NotificationDeviceDto } from './devices.schema'
 
 const DEVICE_ID_KEY = 'finvault.notification.deviceId'
@@ -21,10 +22,9 @@ export class DeviceIdGenerationError extends Error {
 }
 
 export function createV4DeviceId(): string {
+  const uuid = tryCreateSecureUuid()
+  if (uuid) return uuid
   const cryptoApi = globalThis.crypto
-  if (typeof cryptoApi?.randomUUID === 'function') {
-    return cryptoApi.randomUUID()
-  }
   if (typeof cryptoApi?.getRandomValues === 'function') {
     const bytes = new Uint8Array(16)
     cryptoApi.getRandomValues(bytes)

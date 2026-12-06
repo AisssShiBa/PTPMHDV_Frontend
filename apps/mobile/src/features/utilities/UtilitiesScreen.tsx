@@ -118,7 +118,7 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [lookupBusy, setLookupBusy] = useState(false)
-  const intentId = useRef(globalThis.crypto.randomUUID())
+  const intentSequence = useRef(0)
   const busyRef = useRef(false)
   const mounted = useRef(true)
   const openedResultOrder = useRef<string | null>(null)
@@ -132,7 +132,7 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
   }, [])
 
   const resetIntent = () => {
-    intentId.current = globalThis.crypto.randomUUID()
+    intentSequence.current += 1
   }
 
   const lookup = useCallback(async () => {
@@ -171,15 +171,16 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
     setBusy(true)
     setError('')
     try {
+      const intentId = String(intentSequence.current)
       const order = view === 'phone'
         ? await utility.createOrder({
-          intentId: intentId.current,
+          intentId,
           formAmount,
           kind: 'topup',
           payload: { phone: normalizedPhone, amount: formAmount },
         })
         : await utility.createOrder({
-          intentId: intentId.current,
+          intentId,
           formAmount,
           kind: 'bill',
           payload: { provider, customerCode: bill?.customerCode ?? '', amount: formAmount },

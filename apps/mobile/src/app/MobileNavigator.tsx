@@ -1,22 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Linking, StyleSheet, Text, View } from 'react-native'
 import { Wallet, History, QrCode, UserRound } from 'lucide-react-native'
+import { Camera, CameraView } from 'expo-camera'
+import * as ImagePicker from 'expo-image-picker'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { NavigationContainer, DefaultTheme, type CompositeScreenProps } from '@react-navigation/native'
+import { NavigationContainer, DefaultTheme, useIsFocused, type CompositeScreenProps } from '@react-navigation/native'
 import { createBottomTabNavigator, type BottomTabScreenProps } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack'
 import { Button } from '../components/Button'
 import { Screen, ScreenChrome } from '../components/Screen'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { ManagePinScreen, PinScreen, TransactionPinScreen, type TransactionPinAuthorization } from '../features/auth'
-import { WalletScreen, clearWalletCache } from '../features/wallet'
+import { WalletScreen, clearWalletCache, getWalletState, syncWalletAfterOrder } from '../features/wallet'
 import { PaymentScreen, clearPaymentFlowCache, type PaymentPinHandlers, type PaymentPinRequest } from '../features/payment'
-import { FundingScreen } from '../features/funding'
-import { ProfileScreen } from '../features/profile'
-import { NotificationsScreen, useNotificationSummary } from '../features/notifications'
+import { CashOutScreen, FundingScreen, TopupScreen, type CashOutPinRequest } from '../features/funding'
+import { ProfileScreen, type KycMediaPickerPort, type KycPickerOutcome } from '../features/profile'
+import { NotificationsScreen } from '../features/notifications'
 import { UtilitiesScreen } from '../features/utilities'
 import { DevicesScreen } from '../features/devices/DevicesScreen'
-import { QrScreen } from '../features/qr'
+import { QrScreen, type QrCameraScannerPort } from '../features/qr'
+import { api, mobileSessionStore } from '../lib/api'
 import { colors, sizes, typography } from '../theme/tokens'
 import { FeaturePreview } from './FeaturePreview'
 import {
@@ -34,6 +37,8 @@ type SignedInAccount = {
   firstName?: string
   signingOut: boolean
   statusMessage?: string
+  notificationRevision?: number
+  onNotificationsRead?: () => void
   onSignOut: () => void
 }
 
@@ -236,18 +241,53 @@ export function MobilePreviewNavigator({ onOpenAuth }: { onOpenAuth: () => void 
   )
 }
 
-function PendingScanTab() {
-  return (
-    <Screen header={<ScreenHeader title={mobileTabs.Scan} badge={false} />}>
-      <Text style={styles.body}>Tính năng quét mã QR đang chờ kết nối.</Text>
-    </Screen>
-  )
-}
-
 type SignedInTabProps<T extends keyof MobileTabParams> = CompositeScreenProps<
   BottomTabScreenProps<MobileTabParams, T>,
   NativeStackScreenProps<MobileStackParams, 'MainTabs'>
 >
+
+const liveQrCamera: QrCameraScannerPort = {
+  async getPermissionStatus() { return (await Camera.getCameraPermissionsAsync()).status },
+  async requestPermission() { return (await Camera.requestCameraPermissionsAsync()).status },
+}
+
+function pickedKycImage(result: ImagePicker.ImagePickerResult): KycPickerOutcome {
+  if (result.canceled) return { status: 'canceled' }
+  const asset = result.assets[0]
+  return asset ? { status: 'selected', asset } : { status: 'error', message: 'Không tìm thấy ảnh đã chọn.' }
+}
+
+const liveKycPicker: KycMediaPickerPort = {
+  async pickFromLibrary() {
+    return pickedKycImage(await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] }))
+  },
+  async captureFromCamera() {
+    if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+      return { status: 'denied', message: 'Bạn đã từ chối quyền truy cập camera.' }
+    }
+    return pickedKycImage(await ImagePicker.launchCameraAsync({ mediaTypes: ['images'] }))
+  },
+}
+
+function SignedInScanTab({ navigation }: SignedInTabProps<'Scan'>) {
+  const focused = useIsFocused()
+  if (!focused) return null
+
+  return (
+    <QrScreen
+      camera={liveQrCamera}
+      onReturnToWallet={() => navigation.navigate('Wallet')}
+      renderCameraView={({ onBarcodeScanned }) => (
+        <CameraView
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={({ data }) => onBarcodeScanned(data)}
+        />
+      )}
+    />
+  )
+}
 
 function SignedInWalletTab({ navigation }: SignedInTabProps<'Wallet'>) {
   const account = useContext(SignedInAccountContext)
@@ -257,8 +297,16 @@ function SignedInWalletTab({ navigation }: SignedInTabProps<'Wallet'>) {
       view="overview"
       dataSource={{ mode: 'live', ownerId: account.userId }}
       accountName={account.firstName}
+      onScan={() => navigation.navigate('Scan')}
       onHistory={() => navigation.navigate('History')}
-      actions={[{ label: 'Chuyển tiền', onPress: () => navigation.navigate('Feature', { feature: 'payment', view: 'transfer' }) }]}
+      onBill={() => navigation.navigate('Feature', { feature: 'utilities', view: 'bill' })}
+      onNotifications={() => navigation.navigate('Feature', { feature: 'notifications', view: 'list' })}
+      actions={[
+        { label: 'Chuyển tiền', onPress: () => navigation.navigate('Feature', { feature: 'payment', view: 'transfer' }) },
+        { label: 'Nạp tiền', onPress: () => navigation.navigate('Feature', { feature: 'funding', view: 'topup' }) },
+        { label: 'Rút tiền', onPress: () => navigation.navigate('Feature', { feature: 'funding', view: 'cashout' }) },
+        { label: 'Tiện ích', onPress: () => navigation.navigate('Feature', { feature: 'utilities', view: 'phone' }) },
+      ]}
       onItemPress={(recordId) => navigation.navigate('Feature', { feature: 'wallet', view: 'detail', recordId })}
     />
   )
@@ -278,17 +326,15 @@ function SignedInHistoryTab({ navigation }: SignedInTabProps<'History'>) {
 
 function SignedInAccountTab({ navigation }: SignedInTabProps<'Account'>) {
   const account = useContext(SignedInAccountContext)
-  const notifications = useNotificationSummary(account?.userId ?? null)
   if (!account) return null
 
   return (
     <Screen header={<ScreenHeader title={mobileTabs.Account} badge={false} />}>
       {account.firstName ? <Text style={styles.accountName}>{account.firstName}</Text> : null}
       {account.statusMessage ? <Text accessibilityRole="alert" style={styles.body}>{account.statusMessage}</Text> : null}
-      <Text style={styles.body}>
-        Thông báo chưa đọc: {notifications.errorMessage ? 'Chưa tải được' : notifications.unreadCount ?? 'Đang tải…'}
-      </Text>
-      {notifications.errorMessage ? <Text style={styles.body}>{notifications.errorMessage}</Text> : null}
+      <Button label="Hồ sơ cá nhân" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'profile', view: 'account' })} />
+      <Button label="Xác minh KYC" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'profile', view: 'kyc' })} />
+      <Button label="Thông báo" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'notifications', view: 'list' })} />
       <Button label="Mã PIN giao dịch" variant="secondary" disabled={account.signingOut} onPress={() => navigation.navigate('ManagePin')} />
       <Button label="Thiết bị đã đăng nhập" variant="secondary" onPress={() => navigation.navigate('Devices')} />
       <Button label="Đăng xuất" variant="secondary" loading={account.signingOut} loadingLabel="Đang đăng xuất…" onPress={account.onSignOut} />
@@ -298,10 +344,10 @@ function SignedInAccountTab({ navigation }: SignedInTabProps<'Account'>) {
 
 function SignedInTabs() {
   return (
-    <TabLayout>
+    <TabLayout hideBarOnScan>
       <Tabs.Screen name="Wallet" component={SignedInWalletTab} />
       <Tabs.Screen name="History" component={SignedInHistoryTab} />
-      <Tabs.Screen name="Scan" component={PendingScanTab} />
+      <Tabs.Screen name="Scan" component={SignedInScanTab} />
       <Tabs.Screen name="Account" component={SignedInAccountTab} />
     </TabLayout>
   )
@@ -323,6 +369,60 @@ function SignedInFeature({ route, navigation }: NativeStackScreenProps<MobileSta
   if (account && target.feature === 'payment' && !target.origin) {
     return <SignedInPaymentScreen ownerId={account.userId} view={target.view} navigation={navigation} />
   }
+  if (account && target.feature === 'profile') {
+    return (
+      <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>
+        <ProfileScreen
+          view={target.view}
+          authUserId={account.userId}
+          picker={liveKycPicker}
+          onBack={navigation.goBack}
+          actions={target.view === 'account' ? [{
+            label: 'Xác minh KYC',
+            onPress: () => navigation.push('Feature', { feature: 'profile', view: 'kyc' }),
+          }] : undefined}
+        />
+      </ScreenChrome>
+    )
+  }
+  if (account && target.feature === 'notifications') {
+    return (
+      <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>
+        <NotificationsScreen
+          view={target.view}
+          ownerId={account.userId}
+          refreshRevision={account.notificationRevision}
+          onRead={account.onNotificationsRead}
+          onBack={navigation.goBack}
+        />
+      </ScreenChrome>
+    )
+  }
+  if (account && target.feature === 'funding') {
+    return <SignedInFundingScreen ownerId={account.userId} view={target.view} navigation={navigation} />
+  }
+  if (account && target.feature === 'utilities') {
+    const openForm = (view: 'phone' | 'bill') => {
+      if (target.view !== view) navigation.replace('Feature', { feature: 'utilities', view })
+    }
+    return (
+      <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>
+        <UtilitiesScreen
+          view={target.view}
+          ownerId={account.userId}
+          orderId={target.orderId}
+          onBack={navigation.goBack}
+          onOpenOrderResult={(orderId) => navigation.replace('Feature', { feature: 'utilities', view: 'result', orderId })}
+          onOpenHome={() => navigation.popToTop()}
+          onRetry={(order) => openForm(order.type === 'TELCO_TOPUP' ? 'phone' : 'bill')}
+          actions={[
+            { label: 'Nạp điện thoại', onPress: () => openForm('phone') },
+            { label: 'Hóa đơn', onPress: () => openForm('bill') },
+          ]}
+        />
+      </ScreenChrome>
+    )
+  }
   return (
     <Screen header={<ScreenHeader title="Tính năng" onBack={navigation.goBack} badge={false} />}>
       <Text style={styles.body}>Tính năng này đang chờ kết nối.</Text>
@@ -331,6 +431,75 @@ function SignedInFeature({ route, navigation }: NativeStackScreenProps<MobileSta
 }
 
 type PendingPaymentPin = { request: PaymentPinRequest; handlers: PaymentPinHandlers }
+
+const liveTopupApi = { createTopup: api.topups.create, getTopup: api.topups.getById, listTopups: api.topups.list }
+const liveCashOutApi = { createCashOut: api.cashout.create, getCashOut: api.cashout.getById, confirmCashOut: api.cashout.confirm }
+const fundingBrowser = { openUrl: Linking.openURL }
+
+function SignedInFundingScreen({ ownerId, view, navigation }: {
+  ownerId: string
+  view: Extract<FeatureRoute, { feature: 'funding' }>['view']
+  navigation: NativeStackScreenProps<MobileStackParams, 'Feature'>['navigation']
+}) {
+  const [pin, setPin] = useState<CashOutPinRequest | null>(null)
+  const resolvePin = useRef<((value: string | null) => void) | null>(null)
+  const wallet = getWalletState(ownerId).data
+  const getOwnerId = mobileSessionStore.getUserId
+
+  const finishPin = useCallback((token: string | null) => {
+    const resolve = resolvePin.current
+    resolvePin.current = null
+    setPin(null)
+    resolve?.(token)
+  }, [])
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('blur', () => finishPin(null))
+    return () => {
+      unsubscribe()
+      resolvePin.current?.(null)
+      resolvePin.current = null
+    }
+  }, [finishPin, navigation])
+
+  const requestPin = useCallback((request: CashOutPinRequest) => {
+    if (resolvePin.current || !navigation.isFocused() || getOwnerId() !== ownerId) return Promise.resolve(null)
+    return new Promise<string | null>((resolve) => {
+      resolvePin.current = resolve
+      setPin(request)
+    })
+  }, [getOwnerId, navigation, ownerId])
+
+  const refreshTopup = useCallback(() => {
+    if (getOwnerId() === ownerId) void syncWalletAfterOrder(ownerId, { reason: 'topup' }, { walletDeps: { getOwnerId } })
+  }, [getOwnerId, ownerId])
+  const refreshCashOut = useCallback(() => {
+    if (getOwnerId() === ownerId) void syncWalletAfterOrder(ownerId, { reason: 'cashout' }, { walletDeps: { getOwnerId } })
+  }, [getOwnerId, ownerId])
+
+  const returnToWallet = () => navigation.popTo('MainTabs', { screen: 'Wallet' })
+
+  return (
+    <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>
+      {view === 'topup' || view === 'topup-result' ? (
+        <TopupScreen api={liveTopupApi} browser={fundingBrowser} availableBalance={wallet?.availableBalance}
+          onBack={navigation.goBack} onReturnToWallet={returnToWallet} onApproved={refreshTopup}
+          onOpenHistory={() => navigation.popTo('MainTabs', { screen: 'History' })} />
+      ) : (
+        <CashOutScreen api={liveCashOutApi} authUserId={ownerId} availableBalance={wallet?.availableBalance}
+          dailyRemainingLimit={wallet?.limits.dailyRemaining ?? undefined} onBack={navigation.goBack}
+          onReturnToWallet={returnToWallet} onRequestPin={requestPin} onSettled={refreshCashOut} />
+      )}
+      {pin ? (
+        <TransactionPinScreen request={{ ...pin, origin: 'cashout' }} onCancel={() => finishPin(null)}
+          onSuccess={(proof) => finishPin(
+            proof.paymentId === pin.paymentId && proof.amount === pin.amount && proof.expiresAt > Date.now()
+              && getOwnerId() === ownerId ? proof.transactionToken : null,
+          )} />
+      ) : null}
+    </ScreenChrome>
+  )
+}
 
 function SignedInPaymentScreen({ ownerId, view, navigation }: {
   ownerId: string

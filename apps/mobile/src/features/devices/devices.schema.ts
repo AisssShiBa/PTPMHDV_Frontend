@@ -15,11 +15,10 @@ export const notificationDeviceSchema = z.object({
   id: z.string().uuid(),
   deviceId: z.string().regex(/^[A-Za-z0-9._:-]+$/).max(128),
   platform: z.enum(['ANDROID', 'IOS', 'WEB']),
-  pushToken: z.string().nullable().optional(),
+  hasPushToken: z.boolean(),
   revokedAt: z.string().datetime().nullable().optional(),
   lastSeenAt: z.string().datetime().nullable().optional(),
   createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
 })
 
 export type NotificationDeviceDto = z.infer<typeof notificationDeviceSchema>

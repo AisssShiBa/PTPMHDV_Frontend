@@ -207,25 +207,30 @@ export function useQrScanner({
   }, [api, onMerchantVerified, onQrLoginIntent])
 
   const confirmQrLogin = useCallback(async () => {
-    if (phase.step !== 'QR_LOGIN_CONFIRM' || loginBusy) return
+    if (phase.step !== 'QR_LOGIN_CONFIRM' || requestAbortRef.current) return
+    const controller = new AbortController()
+    requestAbortRef.current = controller
     setLoginBusy(true)
     setLoginError('')
     const { qrId, nonce } = phase
     try {
-      await api.confirmQrLogin({ qrId, nonce })
-      if (!mountedRef.current) return
+      await api.confirmQrLogin({ qrId, nonce }, controller.signal)
+      if (!mountedRef.current || controller.signal.aborted) return
       setPhase({ step: 'QR_LOGIN_DONE', message: 'Đã xác nhận đăng nhập trên Web.' })
     } catch (error) {
-      if (!mountedRef.current) return
+      if (!mountedRef.current || controller.signal.aborted) return
       const message = error instanceof ApiError
         ? error.message
         : 'Không thể xác nhận đăng nhập QR. Vui lòng thử lại.'
       setLoginError(message)
       setPhase({ step: 'ERROR', message })
     } finally {
-      if (mountedRef.current) setLoginBusy(false)
+      if (requestAbortRef.current === controller) {
+        requestAbortRef.current = null
+        if (mountedRef.current) setLoginBusy(false)
+      }
     }
-  }, [api, loginBusy, phase])
+  }, [api, phase])
 
   return {
     phase,

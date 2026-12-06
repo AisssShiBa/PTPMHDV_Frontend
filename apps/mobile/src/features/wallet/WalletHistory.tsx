@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
-import { ArrowDown, ArrowUpRight, Clock3, RefreshCw, Search, X } from 'lucide-react-native'
+import { ArrowDownLeft, ArrowUpRight, RefreshCw, Search, X } from 'lucide-react-native'
 import { Button } from '../../components/Button'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'

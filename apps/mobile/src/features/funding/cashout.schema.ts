@@ -1,4 +1,5 @@
 import { ApiError } from '@finvault/api-client'
+import { tryCreateSecureUuid } from '../../lib/secureUuid'
 import type { CashOutRecord, CashOutStatus, CreateCashOutInput } from './types'
 
 export const CASHOUT_MAX_DIGITS = 18
@@ -71,12 +72,9 @@ export function formatCashOutFailureReason(code: string | null | undefined): str
 }
 
 function generateUuid(): string {
-  const cryptoObj = globalThis.crypto
-  if (cryptoObj && typeof cryptoObj.randomUUID === 'function') {
-    return cryptoObj.randomUUID()
-  }
-  const hex = (n: number) => Math.floor(Math.random() * n).toString(16)
-  return `00000000-0000-4000-8000-${Date.now().toString(16).slice(-8).padStart(8, '0')}${hex(0xffff).padStart(4, '0')}`
+  const uuid = tryCreateSecureUuid()
+  if (uuid) return uuid
+  throw new ApiError(0, 'MISSING_CSPRNG_UUID', 'Thiết bị không hỗ trợ tạo mã giao dịch an toàn.')
 }
 
 /**

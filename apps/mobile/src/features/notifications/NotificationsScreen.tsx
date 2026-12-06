@@ -2,20 +2,26 @@ import type { ScaffoldNavigation } from '../../lib/featureScaffold'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import { ArrowDownLeft, Bell, ShieldCheck, TriangleAlert } from 'lucide-react-native'
 import { PreviewCard, PreviewLayout } from '../../components/PreviewLayout'
+import { Screen } from '../../components/Screen'
+import { ScreenHeader } from '../../components/ScreenHeader'
 import { featureStyles as s } from '../../theme/featureStyles'
 import { colors, typography } from '../../theme/tokens'
 import { useNotificationsPreview } from './useNotificationsPreview'
 import { useNotifications } from './useNotifications'
-import { mobileSessionStore } from '../../lib/api'
 import { formatNotificationRelativeTime, mapNotificationType } from './notification.presentation'
 import { useState } from 'react'
 import type { NotificationDto } from './notification.schema'
 import type { NotificationsView } from './types'
 
-export function NotificationsScreen({ view, ...navigation }: { view: NotificationsView } & ScaffoldNavigation) {
-  const preview = process.env.EXPO_PUBLIC_START_MODE === 'preview'
+export function NotificationsScreen({ view, ownerId, refreshRevision, onRead, ...navigation }: {
+  view: NotificationsView
+  ownerId?: string
+  refreshRevision?: number
+  onRead?: () => void
+} & ScaffoldNavigation) {
+  const preview = !ownerId
   const previewModel = useNotificationsPreview(view)
-  const realModel = useNotifications(preview ? null : (mobileSessionStore.getUserId() ?? null))
+  const realModel = useNotifications(ownerId ?? null, refreshRevision)
   const [unreadOnly, setUnreadOnly] = useState(false)
   if (preview) {
     const model = previewModel
@@ -29,7 +35,7 @@ export function NotificationsScreen({ view, ...navigation }: { view: Notificatio
   const items = page?.notifications ?? []
   const filtered = unreadOnly ? items.filter((item) => !item.read) : items
   const empty = !realModel.loading && !realModel.error && filtered.length === 0
-  return <PreviewLayout model={previewModel} navigation={navigation} headerRight={<Pressable accessibilityRole="button" accessibilityLabel="Đánh dấu tất cả đã đọc" disabled={!page || page.unreadCount === 0} onPress={() => void realModel.markAllRead()} style={local.readAll}><Text style={local.readAllText}>Đã đọc tất cả</Text></Pressable>}>
+  return <Screen header={<ScreenHeader title="Thông báo" onBack={navigation.onBack} badge={false} right={<Pressable accessibilityRole="button" accessibilityLabel="Đánh dấu tất cả đã đọc" disabled={!page || page.unreadCount === 0} onPress={() => void realModel.markAllRead().then(onRead)} style={local.readAll}><Text style={local.readAllText}>Đã đọc tất cả</Text></Pressable>} />}>
     {realModel.newNotificationToast ? <View style={local.toast}><Text style={local.toastText}>{realModel.newNotificationToast}</Text></View> : null}
     <View style={local.tabs}>
       <Pressable accessibilityRole="button" accessibilityState={{ selected: !unreadOnly }} onPress={() => setUnreadOnly(false)} style={[local.tab, !unreadOnly && local.active]}>
@@ -45,14 +51,14 @@ export function NotificationsScreen({ view, ...navigation }: { view: Notificatio
     {filtered.map((item: NotificationDto) => {
       const presentation = mapNotificationType(item.type)
       const Icon = item.type.includes('KYC') ? ShieldCheck : item.type.includes('RELEASED') ? TriangleAlert : presentation.icon === 'wallet' ? ArrowDownLeft : Bell
-      return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${item.message}. ${item.read ? 'Đã đọc' : 'Chưa đọc'}`} onPress={() => void realModel.markRead(item.id)} style={[local.notification, !item.read && local.unread]}>
+      return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${item.message}. ${item.read ? 'Đã đọc' : 'Chưa đọc'}`} onPress={() => void realModel.markRead(item.id).then(onRead)} style={[local.notification, !item.read && local.unread]}>
         <View style={[local.icon, { backgroundColor: presentation.background }]}><Icon size={19} color={presentation.color} strokeWidth={1.8} /></View>
         <View style={s.grow}><Text style={local.message}>{item.message}</Text><Text style={local.description}>{presentation.label} · FinVault</Text><Text style={local.date}>{formatNotificationRelativeTime(item.createdAt)}</Text></View>
         {!item.read ? <View style={local.dot} /> : null}
       </Pressable>
     })}
     {realModel.hasMore ? <Pressable accessibilityRole="button" onPress={realModel.loadMore} style={local.retry}><Text style={local.retryText}>Tải thêm</Text></Pressable> : null}
-  </PreviewLayout>
+  </Screen>
 }
 
 const local = StyleSheet.create({

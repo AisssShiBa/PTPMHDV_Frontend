@@ -9,10 +9,11 @@ describe('device contract', () => {
         deviceId: 'phone.main',
         platform: 'ANDROID',
         createdAt: '2026-12-02T12:00:00Z',
-        updatedAt: '2026-12-02T12:00:00Z',
+        hasPushToken: false,
       }],
     })
     expect(devices[0].platform).toBe('ANDROID')
+    expect(devices[0].hasPushToken).toBe(false)
   })
 
   it('rejects an invalid deviceId', () => {
@@ -22,7 +23,7 @@ describe('device contract', () => {
         deviceId: 'bad device!',
         platform: 'ANDROID',
         createdAt: '2026-12-02T12:00:00Z',
-        updatedAt: '2026-12-02T12:00:00Z',
+        hasPushToken: false,
       }],
     })).toThrow()
   })

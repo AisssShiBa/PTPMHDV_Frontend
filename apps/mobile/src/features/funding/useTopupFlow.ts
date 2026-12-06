@@ -165,6 +165,11 @@ export function useTopupFlow({
       setErrorMessage(parsed.message)
       return false
     }
+    const approvedUrl = approvedVnpayUrl ?? process.env.EXPO_PUBLIC_VNPAY_PAYMENT_URL
+    if (!approvedUrl?.trim()) {
+      setErrorMessage('Môi trường này chưa cấu hình cổng thanh toán VNPAY.')
+      return false
+    }
 
     let key: string
     try {
@@ -179,13 +184,11 @@ export function useTopupFlow({
       const created = await api.createTopup(parsed.amount, key)
       if (!mountedRef.current) return false
 
-      const approvedUrl = approvedVnpayUrl ?? process.env.EXPO_PUBLIC_VNPAY_PAYMENT_URL
-      const safeUrl = validateTopupRedirectUrl(created.paymentUrl, approvedUrl)
-
       topupIdRef.current = created.topupId
       setTopupId(created.topupId)
       setRecord(null)
       setPhase('REDIRECTING')
+      const safeUrl = validateTopupRedirectUrl(created.paymentUrl, approvedUrl)
 
       if (!browser) {
         setErrorMessage('Chưa cấu hình trình duyệt ngoài để mở cổng thanh toán (D07).')
@@ -199,7 +202,7 @@ export function useTopupFlow({
       return true
     } catch (error) {
       if (!mountedRef.current) return false
-      if (isAmbiguousTopupError(error)) {
+      if (topupIdRef.current || isAmbiguousTopupError(error)) {
         // Keep the same Idempotency-Key so retrying uses the exact same intent.
         setPhase('UNKNOWN')
       } else {
