@@ -18,7 +18,7 @@ import { ProfileScreen, type KycMediaPickerPort, type KycPickerOutcome } from '.
 import { NotificationsScreen } from '../features/notifications'
 import { UtilitiesScreen } from '../features/utilities'
 import { DevicesScreen } from '../features/devices/DevicesScreen'
-import { QrScreen, type QrCameraScannerPort } from '../features/qr'
+import { QrScreen, type CameraPermissionState, type QrCameraScannerPort } from '../features/qr'
 import { api, mobileSessionStore } from '../lib/api'
 import { colors, sizes, typography } from '../theme/tokens'
 import { FeaturePreview } from './FeaturePreview'
@@ -246,9 +246,19 @@ type SignedInTabProps<T extends keyof MobileTabParams> = CompositeScreenProps<
   NativeStackScreenProps<MobileStackParams, 'MainTabs'>
 >
 
+function cameraPermissionState(
+  permission: Awaited<ReturnType<typeof Camera.getCameraPermissionsAsync>>
+): CameraPermissionState {
+  return !permission.granted && !permission.canAskAgain ? 'blocked' : permission.status
+}
+
 const liveQrCamera: QrCameraScannerPort = {
-  async getPermissionStatus() { return (await Camera.getCameraPermissionsAsync()).status },
-  async requestPermission() { return (await Camera.requestCameraPermissionsAsync()).status },
+  async getPermissionStatus() {
+    return cameraPermissionState(await Camera.getCameraPermissionsAsync())
+  },
+  async requestPermission() {
+    return cameraPermissionState(await Camera.requestCameraPermissionsAsync())
+  },
 }
 
 function pickedKycImage(result: ImagePicker.ImagePickerResult): KycPickerOutcome {
