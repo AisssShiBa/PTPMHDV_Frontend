@@ -77,3 +77,5 @@
 | **H07–H08** | **T22** | **BLOCKED** (đã sửa mẫu `.env.example`) | **BLOCKED** | `VNP_TMN_CODE` trong `Backend/.env` đang trống; chưa có public HTTPS IPN/return tunnel và xác nhận từ người giữ quyền terminal VNPAY sandbox. Không dùng synthetic IPN thay sandbox thật. |
 | **H09** | **T23** | **PASS** (BE 20/20 + mobile schema/client) | **NOT_RUN** | Chờ stack bật `MOCK_PAYOUT_ENABLED=true` + ghép PIN modal trên Android |
 | **H10** | **T17–T23** | **PASS** (0 lỗi P0/P1 ở code/lint/build) | **NOT_RUN / BLOCKED (T22)** | Chờ hoàn tất B16/D07 trên thiết bị Android thật và gỡ blocker H07/H08 |
+
+Nếu hệ điều hành đã ngừng hiện hộp thoại xin quyền camera, màn Quét hiển thị nút **Mở Cài đặt**. Sau khi bật quyền Máy ảnh và quay lại app, màn Quét tự kiểm tra quyền và mở camera. Khi thử bằng Expo Go, quyền Máy ảnh nằm trong phần cài đặt của Expo Go.
