@@ -1,9 +1,9 @@
 {
   "scenario": "N09 real P2P outbox delivery through RabbitMQ outage and recovery",
   "status": "PASS",
-  "composeProject": "finvault-acceptance-ddc163496b03",
-  "gateway": "http://127.0.0.1:60864",
-  "startedAt": "2026-12-02T09:17:47.137Z",
+  "composeProject": "finvault-acceptance-66a58c5ab295",
+  "gateway": "http://127.0.0.1:53522",
+  "startedAt": "2026-12-07T03:02:42.448Z",
   "command": "node tests/acceptance/n09-broker-outage.mjs",
   "K": 2,
   "M": 2,
@@ -16,10 +16,10 @@
     "K": 2,
     "M": 2,
     "eventIds": [
-      "5050b094-523d-4419-ac58-8a343b99ed86",
-      "8b33b922-499d-4be2-a719-547d75497389",
-      "ec94cf88-2e1a-452d-9b8b-deae8edf9f09",
-      "1abaf8ae-ad86-4183-911c-0085b5b4bcd8"
+      "c54aa093-405a-415b-8dee-20b28c37ef67",
+      "96ae3d50-9654-42d1-a79e-e95f9cffcd92",
+      "a918fc98-fd41-4bf3-a554-81f1f293a7cb",
+      "bedb3e90-0144-44ec-a2f0-cb4347deb28d"
     ],
     "expectedDistinctEvents": 4,
     "outboxSent": 4,
@@ -42,15 +42,15 @@
     "receiverGetMeEventCount": 4,
     "receiverSocketUniqueEvents": 4,
     "receiverSocketDuplicateDeliveries": 0,
-    "recoveryMs": 31550
+    "recoveryMs": 23911
   },
   "duplicateReplay": {
     "sameEventIdPublished": 2,
-    "eventId": "5050b094-523d-4419-ac58-8a343b99ed86",
+    "eventId": "c54aa093-405a-415b-8dee-20b28c37ef67",
     "notificationRowsAfterReplay": 8,
     "inboxRowsAfterReplay": 4,
     "socketDeliveriesForReplayedEvent": 1
   },
   "cleanup": "PASS",
-  "finishedAt": "2026-12-02T09:20:01.823Z"
+  "finishedAt": "2026-12-07T03:06:17.203Z"
 }
