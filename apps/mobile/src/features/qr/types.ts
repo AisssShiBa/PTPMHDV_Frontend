@@ -64,6 +64,11 @@ export interface QrApiPort {
     idempotencyKey: string,
     signal?: AbortSignal
   ): Promise<P2pCheckoutResponse>
+  merchantCheckout?(
+    payload: { qrToken: string; amount: string; note?: string },
+    idempotencyKey: string,
+    signal?: AbortSignal
+  ): Promise<P2pCheckoutResponse>
   verifyPin?(payload: { pin: string; paymentId: string; amount: string }): Promise<PinVerifyResponse>
   confirmPayment?(paymentId: string, transactionToken: string, signal?: AbortSignal): Promise<{ status: string }>
   getPaymentById?(id: string, signal?: AbortSignal): Promise<PaymentRecordResponse>
@@ -75,5 +80,5 @@ export type QrScannerPhase =
   | { step: 'VERIFYING'; intent: Exclude<QrScanIntent, { kind: 'INVALID' }> }
   | { step: 'QR_LOGIN_CONFIRM'; qrId: string; nonce: string }
   | { step: 'QR_LOGIN_DONE'; message: string }
-  | { step: 'MERCHANT_READY'; verified: MerchantQrVerifyResult }
+  | { step: 'MERCHANT_READY'; verified: MerchantQrVerifyResult; qrToken: string }
   | { step: 'ERROR'; message: string }

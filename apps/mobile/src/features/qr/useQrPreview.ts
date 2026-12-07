@@ -195,7 +195,7 @@ export function useQrScanner({
         })
         return
       }
-      setPhase({ step: 'MERCHANT_READY', verified })
+      setPhase({ step: 'MERCHANT_READY', verified, qrToken: intent.token })
       onMerchantVerified?.(verified)
     } catch (error) {
       if (!mountedRef.current || controller.signal.aborted) return

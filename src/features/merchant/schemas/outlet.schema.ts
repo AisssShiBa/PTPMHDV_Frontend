@@ -55,3 +55,13 @@ export const keyMetadataSchema = z.object({
 export const createdKeySchema = keyMetadataSchema.extend({
   key: z.string().min(1).max(256),
 })
+export const merchantWalletSchema = z.object({
+  merchantId: z.uuid(),
+  provisioned: z.boolean(),
+  balance: z.string().regex(/^-?\d+(?:\.\d{1,2})?$/),
+  heldBalance: z.string().regex(/^-?\d+(?:\.\d{1,2})?$/),
+  availableBalance: z.string().regex(/^-?\d+(?:\.\d{1,2})?$/),
+  currency: z.string().min(1),
+  status: z.string().min(1),
+})
+export type MerchantWalletBalance = z.infer<typeof merchantWalletSchema>

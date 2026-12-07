@@ -8,6 +8,7 @@ import {
   qrSchema,
   createdKeySchema,
   keyMetadataSchema,
+  merchantWalletSchema,
 } from '../schemas/outlet.schema'
 import type { Outlet, OutletInput } from '../types/outlet.types'
 const id = (value: string) => {
@@ -82,6 +83,18 @@ export const merchantApi = {
     )
     if (!result.key.startsWith(result.keyId + '.'))
       throw new MerchantError('MERCHANT_INVALID_RESPONSE')
+    return result
+  },
+  async getWallet(merchantId: string, signal?: AbortSignal) {
+    const result = await read(
+      () =>
+        api.get(`/merchants/${id(merchantId)}/wallet`, {
+          signal,
+          headers: { 'Cache-Control': 'no-store' },
+        }),
+      merchantWalletSchema,
+    )
+    if (result.merchantId !== merchantId) throw new MerchantError('FORBIDDEN')
     return result
   },
   async revokeKey(merchantId: string, keyId: string) {
