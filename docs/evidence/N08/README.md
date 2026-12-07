@@ -1,7 +1,12 @@
 # N08 evidence — KYC two-way API acceptance
 
-**Result: FAIL (partial live acceptance).** The isolated Docker run completed
-both approval and rejection/resubmission flows through the Gateway. Admin and
+**Current result: PASS-API on Backend `origin/main` commit
+`520cd01f78977db88a56ef07a7898d1577ddbf5b` (PR #88), which includes the
+persisted Wallet KYC-tier fix.** The committed live log/JSON below are
+historical evidence from the pre-fix branch at `5fbdaa0`.
+
+**Historical result: FAIL (partial live acceptance).** The isolated Docker run
+completed both approval and rejection/resubmission flows through the Gateway. Admin and
 mobile KYC APIs, notification inbox, and ticket-authenticated Socket.IO passed.
 Wallet database tier advanced from 0 to 1 without changing balance, held
 balance, or ledger count, but `GET /wallets/me` still reported tier 0 and the
@@ -17,15 +22,16 @@ See `approval.walletOldToken`, `approval.walletAfterRefresh`,
 `approval.walletAfterLoginAgain`, and `gaps` in
 [n08-live.json](./n08-live.json).
 
-The observed Wallet API mismatch is a backend P1. The Wallet controller prefers
-`auth.kycTier` over the Wallet row and the Gateway currently signs a compatibility
-claim defaulting to 0. The current source reads `kycTier` as follows:
+The historical pre-fix run exposed a Wallet API mismatch. At that revision the
+Wallet controller preferred `auth.kycTier` over the Wallet row and the Gateway
+signed a compatibility claim defaulting to 0. The pre-fix source read `kycTier` as follows:
 `gateway/src/middlewares/authenticate.ts:90-92`, `gateway/src/utils/gatewayToken.ts:64-74`,
-and `services/wallet-service/src/controllers/wallet.controller.ts:40-42`. Because the
-API remains wrong after refresh and login again, this is not a stale-token-only
-design behavior. Gateway/Wallet logic was not changed in this scope.
+and `services/wallet-service/src/controllers/wallet.controller.ts:40-42`. In
+that historical run, the API remained wrong after refresh and login again, so
+the finding was not stale-token-only. Backend main `520cd01` subsequently
+changed Wallet tier resolution to use persisted data.
 
-The run used synthetic accounts and generated PNG documents in an isolated
+The historical run used synthetic accounts and generated PNG documents in an isolated
 Compose project. It did not use real identity documents, a production KYC
 provider, the Admin browser UI, or an Android emulator/physical device. The
 mobile notification-to-profile/tier-cache refresh path remains NOT_RUN because
