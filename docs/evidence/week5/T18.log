@@ -1,0 +1,8 @@
+2026-12-07T04:21:44.946Z Compose command: docker compose -p finvault-acceptance-b5097ddc1561 up -d --build --wait --wait-timeout 300 gateway user-publisher user-consumer
+2026-12-07T04:23:19.770Z PASS isolated Gateway, User, Admin, Wallet, Notification, Auth, PostgreSQL, RabbitMQ and MinIO health checks; User registration consumer is running
+2026-12-07T04:23:26.857Z PASS synthetic USER accounts and isolated ADMIN account signed in; both KYC Socket.IO clients connected using Gateway tickets
+2026-12-07T04:23:28.045Z PASS mobile-used KYC multipart endpoint returned PENDING and Admin GET /kyc listed the submitted profile
+2026-12-07T04:23:35.229Z PASS Admin approval reached mobile KYC, GET /notifications/me and Socket.IO
+2026-12-07T04:23:41.154Z PASS rejection reason was limited to 200 display characters without control characters; mobile resubmission returned to PENDING and Admin listed it
+2026-12-07T04:23:41.154Z PASS KYC approval, rejection and resubmission left both users’ balances, held balances and ledger counts unchanged
+2026-12-07T04:23:41.156Z Cleanup: retained isolated Compose project finvault-acceptance-b5097ddc1561 by --keep

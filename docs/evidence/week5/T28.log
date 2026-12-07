@@ -1,0 +1,11 @@
+2026-12-07T04:35:54.058Z Compose command: docker compose -p finvault-acceptance-0bcb0aced308 up -d --build --wait --wait-timeout 300 gateway user-publisher user-consumer
+2026-12-07T04:37:17.250Z PASS isolated Gateway, Payment, Wallet, Notification, Auth, PostgreSQL, RabbitMQ and supporting services are healthy
+2026-12-07T04:37:21.952Z PASS synthetic sender funded in isolated Wallet DB; receiver Socket.IO connected with a Gateway-issued one-use ticket
+2026-12-07T04:37:27.037Z Baseline K: confirmed 2 real P2P payments; eventIds came from Payment Outbox
+2026-12-07T04:37:42.431Z RabbitMQ stopped in the isolated Compose project
+2026-12-07T04:37:46.999Z Outage M: confirmed 2 real P2P payments; eventIds came from Payment Outbox
+2026-12-07T04:37:53.791Z PASS two payment events committed while RabbitMQ was stopped; both remained unsent in Payment Outbox and had zero Notification rows
+2026-12-07T04:38:48.700Z PASS RabbitMQ recovery drained all four outbox events and pushed all four receiver notifications in 54908 ms
+2026-12-07T04:38:51.499Z PASS replayed one actual payment.succeeded envelope twice with its original eventId; NotificationInbox, Notification rows and Socket.IO delivery remained deduplicated
+2026-12-07T04:38:51.499Z PASS GET /notifications/me returned all four event IDs independently for sender and receiver; total rows=8, missing=0, duplicate pairs=0
+2026-12-07T04:38:51.499Z Cleanup: retained isolated Compose project finvault-acceptance-0bcb0aced308 by --keep
