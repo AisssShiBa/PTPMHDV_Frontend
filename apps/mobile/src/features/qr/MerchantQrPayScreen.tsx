@@ -15,6 +15,7 @@ import { Button } from '../../components/Button'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { TextField } from '../../components/TextField'
+import { TransactionPinScreen, type TransactionPinAuthorization } from '../auth'
 import { colors, radii, sizes, spacing, typography } from '../../theme/tokens'
 import {
   buildMerchantPaymentHandoff,
@@ -32,8 +33,9 @@ import type {
 } from './types'
 
 interface MerchantQrPayScreenProps {
-  api: Pick<QrApiPort, 'p2pQuote' | 'p2pCheckout' | 'verifyPin' | 'confirmPayment' | 'getPaymentById'>
+  api: Pick<QrApiPort, 'p2pQuote' | 'p2pCheckout' | 'merchantCheckout' | 'verifyPin' | 'confirmPayment' | 'getPaymentById'>
   verified: MerchantQrVerifyResult
+  qrToken?: string
   onProceedToPayment?: (handoff: MerchantPaymentHandoff) => void
   onReturnToWallet: () => void
   onCancel: () => void
@@ -58,6 +60,7 @@ function resolvePaymentStatusMeta(status: string): {
 export function MerchantQrPayScreen({
   api,
   verified,
+  qrToken,
   onProceedToPayment,
   onReturnToWallet,
   onCancel
@@ -65,7 +68,7 @@ export function MerchantQrPayScreen({
   const [step, setStep] = useState<PayStep>('AMOUNT')
   const [amountInput, setAmountInput] = useState('')
   const [noteInput, setNoteInput] = useState('')
-  const [pinInput, setPinInput] = useState('')
+  const [pinModalOpen, setPinModalOpen] = useState(false)
   const [quote, setQuote] = useState<P2pQuoteResponse | null>(null)
   const [checkout, setCheckout] = useState<P2pCheckoutResponse | null>(null)
   const [result, setResult] = useState<PaymentRecordResponse | null>(null)
@@ -88,7 +91,7 @@ export function MerchantQrPayScreen({
     setQuote(null)
     setCheckout(null)
     setResult(null)
-    setPinInput('')
+    setPinModalOpen(false)
     setConfirmedStatus('')
     setConfirmedAmount('')
     setError('')
@@ -102,7 +105,7 @@ export function MerchantQrPayScreen({
     if (quote || checkout) {
       setQuote(null)
       setCheckout(null)
-      setPinInput('')
+      setPinModalOpen(false)
     }
   }
 
@@ -118,6 +121,38 @@ export function MerchantQrPayScreen({
     const handoff = buildMerchantPaymentHandoff(verified, parsed.amount, noteInput)
     if (onProceedToPayment) {
       onProceedToPayment(handoff)
+      return
+    }
+
+    if (api.merchantCheckout && qrToken) {
+      setBusy(true)
+      try {
+        const created = await api.merchantCheckout(
+          {
+            qrToken,
+            amount: handoff.amount,
+            ...(handoff.note ? { note: handoff.note } : {})
+          },
+          idempotencyKeyRef.current
+        )
+        if (!mountedRef.current) return
+        setQuote({
+          destinationUserId: handoff.destinationUserId,
+          destinationOwnerType: 'MERCHANT',
+          amount: handoff.amount,
+          fee: 0,
+          expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString()
+        })
+        setCheckout(created)
+        setConfirmedAmount(handoff.amount)
+        setStep('PIN')
+        setPinModalOpen(true)
+      } catch (err) {
+        if (!mountedRef.current) return
+        setError(err instanceof ApiError ? err.message : 'Không thể tạo giao dịch thanh toán.')
+      } finally {
+        if (mountedRef.current) setBusy(false)
+      }
       return
     }
 
@@ -146,8 +181,8 @@ export function MerchantQrPayScreen({
       setQuote(quoted)
       setCheckout(created)
       setConfirmedAmount(handoff.amount)
-      setPinInput('')
       setStep('PIN')
+      setPinModalOpen(true)
     } catch (err) {
       if (!mountedRef.current) return
       setError(err instanceof ApiError ? err.message : 'Không thể tạo giao dịch thanh toán.')
@@ -156,44 +191,36 @@ export function MerchantQrPayScreen({
     }
   }
 
-  const handleConfirmPin = async () => {
+  const handleConfirmWithToken = async (proof: TransactionPinAuthorization) => {
+    setPinModalOpen(false)
     if (busy || !checkout) return
-    setError('')
-    const trimmedPin = pinInput.trim()
-    if (!/^\d{6}$/.test(trimmedPin)) {
-      setError('Mã PIN phải gồm đúng 6 chữ số.')
+    if (
+      proof.paymentId !== checkout.id ||
+      proof.amount !== confirmedAmount ||
+      proof.expiresAt <= Date.now()
+    ) {
+      setError('Phiên xác thực PIN không khớp giao dịch hiện tại. Vui lòng thử lại.')
       return
     }
-    const parsed = parseVndAmountString(amountInput)
-    if (!parsed.ok) {
-      setError(parsed.message)
-      return
-    }
-    if (!api.verifyPin || !api.confirmPayment) {
+    if (!api.confirmPayment) {
       setError('Luồng xác thực PIN chưa được kết nối.')
       return
     }
 
+    setError('')
     setBusy(true)
     try {
-      const pinRes = await api.verifyPin({
-        pin: trimmedPin,
-        paymentId: checkout.id,
-        amount: parsed.amount
-      })
-      const confirmed = await api.confirmPayment(checkout.id, pinRes.transactionToken)
+      const confirmed = await api.confirmPayment(checkout.id, proof.transactionToken)
       const record = api.getPaymentById
         ? await api.getPaymentById(checkout.id).catch(() => null)
         : null
       if (!mountedRef.current) return
-      setPinInput('')
       setConfirmedStatus(record?.status ?? confirmed.status)
-      setConfirmedAmount(record?.amount ?? parsed.amount)
+      setConfirmedAmount(record?.amount ?? confirmedAmount)
       setResult(record)
       setStep('RESULT')
     } catch (err) {
       if (!mountedRef.current) return
-      setPinInput('')
       setError(err instanceof ApiError ? err.message : 'Không thể xác nhận thanh toán.')
     } finally {
       if (mountedRef.current) setBusy(false)
@@ -242,10 +269,13 @@ export function MerchantQrPayScreen({
     ) : step === 'PIN' ? (
       <View style={styles.footer}>
         <Button
-          label="Xác nhận thanh toán"
+          label="Nhập mã PIN thanh toán"
           loading={busy}
           loadingLabel="Đang xác thực..."
-          onPress={() => void handleConfirmPin()}
+          onPress={() => {
+            setError('')
+            setPinModalOpen(true)
+          }}
         />
         <Button
           label="Đổi số tiền"
@@ -272,8 +302,9 @@ export function MerchantQrPayScreen({
     )
 
   return (
-    <Screen
-      header={
+    <>
+      <Screen
+        header={
         <ScreenHeader
           title={headerTitle}
           onBack={step === 'PIN' ? resetConfirmationDraft : onCancel}
@@ -393,24 +424,12 @@ export function MerchantQrPayScreen({
             ) : null}
           </View>
 
-          <View style={styles.card}>
-            <TextField
-              label="Nhập mã PIN giao dịch (6 số)"
-              password
-              editable={!busy}
-              keyboardType="numeric"
-              maxLength={6}
-              placeholder="••••••"
-              value={pinInput}
-              onChangeText={setPinInput}
-            />
-            {error ? (
-              <View style={styles.errorBanner}>
-                <AlertCircle size={18} color={colors.error} />
-                <Text style={styles.errorBannerText}>{error}</Text>
-              </View>
-            ) : null}
-          </View>
+          {error ? (
+            <View style={styles.errorBanner}>
+              <AlertCircle size={18} color={colors.error} />
+              <Text style={styles.errorBannerText}>{error}</Text>
+            </View>
+          ) : null}
         </>
       ) : null}
 
@@ -455,7 +474,20 @@ export function MerchantQrPayScreen({
           )
         })()
       ) : null}
-    </Screen>
+      </Screen>
+      {pinModalOpen && step === 'PIN' && checkout ? (
+        <TransactionPinScreen
+          request={{
+            origin: 'payment',
+            paymentId: checkout.id,
+            amount: confirmedAmount,
+            recipientLabel: `${verified.businessName} · ${verified.outletName}`,
+          }}
+          onCancel={() => setPinModalOpen(false)}
+          onSuccess={(proof) => void handleConfirmWithToken(proof)}
+        />
+      ) : null}
+    </>
   )
 }
 

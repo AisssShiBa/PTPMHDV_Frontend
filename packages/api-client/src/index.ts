@@ -672,6 +672,24 @@ export function createApiClient({
         throw err
       }
     },
+    async merchantCheckout(
+      payload: { qrToken: string; amount: string; note?: string },
+      idempotencyKey: string,
+      signal?: AbortSignal
+    ): Promise<P2pCheckoutResponse> {
+      try {
+        const res = await http.post<ApiResponse<P2pCheckoutResponse>>('/payments/merchant/checkout', payload, {
+          headers: {
+            'Idempotency-Key': idempotencyKey
+          },
+          signal
+        })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
     async confirm(paymentId: string, transactionToken: string, signal?: AbortSignal): Promise<{ status: PaymentStatus }> {
       try {
         const config: ApiRequestConfig = {

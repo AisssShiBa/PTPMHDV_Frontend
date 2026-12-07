@@ -45,6 +45,7 @@ const defaultQrApi: QrApiPort = {
   confirmQrLogin: confirmWebQrLogin,
   p2pQuote: (payload, signal) => sharedApi.payments.p2pQuote(payload, signal),
   p2pCheckout: (payload, idempotencyKey, signal) => sharedApi.payments.p2pCheckout(payload, idempotencyKey, signal),
+  merchantCheckout: (payload, idempotencyKey, signal) => sharedApi.payments.merchantCheckout(payload, idempotencyKey, signal),
   verifyPin: (payload) => sharedApi.pin.verify(payload),
   confirmPayment: (paymentId, transactionToken, signal) => sharedApi.payments.confirm(paymentId, transactionToken, signal),
   getPaymentById: (id, signal) => sharedApi.payments.getById(id, signal)
@@ -315,6 +316,7 @@ function LiveQrScreen({
           else onPaymentDone?.()
         }}
         verified={scanner.phase.verified}
+        qrToken={scanner.phase.qrToken}
       />
     )
   }

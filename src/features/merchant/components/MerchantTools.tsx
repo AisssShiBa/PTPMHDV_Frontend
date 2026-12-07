@@ -1,5 +1,6 @@
 import { OutletList } from './OutletList'
 import { ApiKeyManager } from './ApiKeyManager'
+import { MerchantWalletCard } from './MerchantWalletCard'
 import type { MerchantRecord } from '../types/merchant.types'
 export function MerchantTools({
   owner,
@@ -11,11 +12,18 @@ export function MerchantTools({
   return (
     <div className="space-y-6">
       {merchant.status === 'APPROVED' && (
-        <OutletList
-          owner={owner}
-          merchantId={merchant.id}
-          businessName={merchant.businessName}
-        />
+        <>
+          <MerchantWalletCard
+            owner={owner}
+            merchantId={merchant.id}
+            businessName={merchant.businessName}
+          />
+          <OutletList
+            owner={owner}
+            merchantId={merchant.id}
+            businessName={merchant.businessName}
+          />
+        </>
       )}
       <ApiKeyManager
         merchantId={merchant.id}
