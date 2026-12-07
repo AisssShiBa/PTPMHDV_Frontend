@@ -1,0 +1,106 @@
+{
+  "scenario": "N08 live Admin API <-> mobile KYC API",
+  "status": "PASS",
+  "composeProject": "finvault-acceptance-b5097ddc1561",
+  "gateway": "http://127.0.0.1:58606",
+  "startedAt": "2026-12-07T04:21:44.946Z",
+  "command": "node tests/acceptance/n08-kyc-two-way.mjs",
+  "environment": "Isolated local Docker Compose; synthetic users and synthetic PNG documents",
+  "limitations": [
+    "API acceptance only; no Admin browser UI or mobile emulator was exercised.",
+    "No production or third-party KYC provider was used."
+  ],
+  "approval": {
+    "mobileStatus": "APPROVED",
+    "mobileTier": 1,
+    "adminStatus": "APPROVED",
+    "adminListStatus": "APPROVED",
+    "adminTier": 1,
+    "notificationTypes": [
+      "KYC_TIER_CHANGED",
+      "KYC_APPROVED"
+    ],
+    "socketTypes": [
+      "KYC_TIER_CHANGED",
+      "KYC_APPROVED"
+    ],
+    "walletBefore": {
+      "kycTier": 0,
+      "dailyLimit": "500000.00",
+      "monthlyLimit": "2000000.00"
+    },
+    "walletOldToken": {
+      "kycTier": 1,
+      "dailyLimit": "20000000.00",
+      "monthlyLimit": "100000000.00",
+      "jwtClaims": {
+        "sub": "d0c872e8-f4b3-478a-8e7e-2faf69cc5310",
+        "kycTier": null
+      }
+    },
+    "walletAfterRefresh": {
+      "kycTier": 1,
+      "dailyLimit": "20000000.00",
+      "monthlyLimit": "100000000.00",
+      "jwtClaims": {
+        "sub": "d0c872e8-f4b3-478a-8e7e-2faf69cc5310",
+        "kycTier": null
+      }
+    },
+    "walletAfterLoginAgain": {
+      "kycTier": 1,
+      "dailyLimit": "20000000.00",
+      "monthlyLimit": "100000000.00",
+      "jwtClaims": {
+        "sub": "d0c872e8-f4b3-478a-8e7e-2faf69cc5310",
+        "kycTier": null
+      }
+    },
+    "walletApiMatchesApprovedTier": true,
+    "walletApiDailyLimitChanged": true,
+    "ledgerBefore": {
+      "balance": "0.00",
+      "heldBalance": "0.00",
+      "kycTier": 0,
+      "ledgerCount": 0
+    },
+    "ledgerAfter": {
+      "balance": "0.00",
+      "heldBalance": "0.00",
+      "kycTier": 1,
+      "ledgerCount": 0
+    }
+  },
+  "rejectionAndResubmission": {
+    "mobileStatusAfterReview": "REJECTED",
+    "adminStatusAfterResubmission": "PENDING",
+    "notificationType": "KYC_REJECTED",
+    "displayedReasonCharacters": 200,
+    "displayedReasonContainsControlCharacters": false,
+    "socketType": "KYC_REJECTED",
+    "ledgerBefore": {
+      "balance": "0.00",
+      "heldBalance": "0.00",
+      "kycTier": 0,
+      "ledgerCount": 0
+    },
+    "ledgerAfter": {
+      "balance": "0.00",
+      "heldBalance": "0.00",
+      "kycTier": 0,
+      "ledgerCount": 0
+    }
+  },
+  "notificationApi": {
+    "approvedUserTypes": [
+      "KYC_APPROVED",
+      "KYC_TIER_CHANGED"
+    ],
+    "rejectedUserTypes": [
+      "KYC_REJECTED"
+    ]
+  },
+  "gaps": [],
+  "cleanup": "KEPT",
+  "finishedAt": "2026-12-07T04:23:41.156Z"
+}

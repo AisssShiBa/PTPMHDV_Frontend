@@ -6,7 +6,8 @@
 - Frontend evidence commits: `29994d8`, `9cfb75a`
 - Backend Gateway N03 commit: `d2a99a0`
 - Backend N08 script commit: `5fbdaa0`
-- Backend merge/main SHA: `ac01be4bcd199d54005fd7592e2a6587cf8f5fa5`
+- Backend main baseline for N08 PASS-API: `520cd01f78977db88a56ef07a7898d1577ddbf5b`
+- Backend branch with historical pre-fix N08 evidence: `5fbdaa0`
 - Frontend merge/main SHA: `09b03b99aa941b956561b493fd0c9b3f33a7bba9`
 - Frontend implementation commit: `2042176`
 - Fix prompt A cleanup commit: `5cdf4d3`
@@ -24,9 +25,29 @@
 | Gateway `npx tsc --noEmit` | PASS | Static typecheck |
 | Gateway `npm test` | PASS | 51 tests; run with ephemeral test-only `ACCESS_TOKEN_SECRET` |
 | Notification + Utilities backend tests on Docker DB/RabbitMQ | PASS | 103/103 + 42/42 tests |
-| N08 live Admin ↔ mobile KYC API | FAIL P1 | Wallet DB tier became 1 but `GET /wallets/me` stayed at tier 0 and old limits after old token, refresh and login again |
+| N08 live Admin ↔ mobile KYC API | PASS-API on Backend main `520cd01` | Main includes persisted Wallet KYC-tier fix; the `5fbdaa0` failure is historical pre-fix evidence |
 | N09 broker outage/recovery live | PASS | K=2, M=2; 4 events, 8 notifications, no duplicates; 31.55 s recovery |
-| Android emulator/physical-device realtime | NOT_RUN | No emulator/device session available |
+| Android emulator/physical-device realtime | NOT_RUN | Round 3 `adb devices -l` returned no attached devices |
+
+## Week 5 Round 3 API/socket retest
+
+- T24 PASS-API/SOCKET: fresh-ticket reconnect succeeded; reusing the ticket
+  returned `INVALID_GATEWAY_TOKEN`; A/B notification events stayed in their
+  respective Socket.IO user rooms.
+- T25 PASS-API: synthetic 10,000 VND topup confirmed; Payment amount matched
+  order amount, `discountAmount` was recorded separately, and same-key replay
+  returned the same order.
+- T26 PASS-API: `CUST22` returned `504 PROVIDER_TIMEOUT`; provider rejection
+  traversed `REFUND_REQUESTED` to `REFUNDED`, restoring the synthetic wallet.
+- T27 PARTIAL: Prisma Client generation removed the enum mismatch. Manual API
+  checks passed using canonical `adjust-anomaly-1`; `a8-scenario.mjs` still
+  exits non-zero because its generated `k20-a8-adj-<uuid>` reference violates
+  the endpoint requirement `adjust-anomaly-<id>`.
+- T29 PASS-API/SOCKET: revoking a device with an open socket returned 200 and
+  disconnected it; the revoked device could not obtain a new ticket.
+- Expo Go UI flows T17/T18/T24/T25/T26/T29 are NOT_RUN for Round 3:
+  `adb devices -l` showed `List of devices attached` and no device. Round 2
+  screenshots remain historical, not Round 3 evidence.
 
 ## Scope completed
 
@@ -37,7 +58,7 @@
 - N05: utility order/adapters with idempotency headers; indeterminate confirm reconciles Payment and order without a second confirm; PIN/payment core remains owned by shared auth/payment code.
 - N06: one utility status mapping and refund-only wallet refresh rule remain documented.
 - N07: stable device ID, SecureStore persistence, register/list/revoke adapters.
-- N08: live API acceptance passed approval, rejection, resubmission, inbox and Socket.IO; Wallet API still reports tier 0 after Wallet DB tier 1, so overall result is FAIL.
+- N08: PASS-API on Backend main `520cd01` after the persisted Wallet KYC-tier fix. The FAIL in `n08-live.json` is the historical pre-fix run on `5fbdaa0`; emulator UI remains NOT_RUN.
 - N09: live broker outage/recovery and same-event replay acceptance PASS.
 - N10: this matrix and review handover.
 
@@ -47,7 +68,7 @@
 - N03: socket ticket auth callback, terminal 429/401/403 handling, dedupe, listener cleanup and AppState foreground/background lifecycle are implemented. Ticket-authenticated Socket.IO was exercised in N08/N09; physical mobile runtime is NOT_RUN.
 - N05/N06: utility idempotency controller, payment amount comparison, polling, terminal-state stop and refunded-only wallet refresh signal are implemented without UI 17–19.
 - N07: SecureStore device ID uses crypto APIs only and exposes deterministic storage/generation errors. Device screen 27 is unchanged.
-- N08: API-level pass for the KYC flows and real notification delivery; wallet API tier/limit mismatch remains FAIL P1 after old token, refresh and login again. Gateway/Wallet are not changed; mobile KYC bridge remains pending owner/API correction and UI screenshot is NOT_RUN.
+- N08: PASS-API on Backend main `520cd01`; the earlier tier/limit mismatch is pre-fix history. Mobile KYC bridge/UI screenshots remain NOT_RUN.
 - N09: PASS on isolated Docker stack; no emulator or throughput benchmark.
 
 ## Raw command results
@@ -80,10 +101,13 @@ Gateway: npx tsc --noEmit PASS; npm test PASS (41 + 6 + 4 tests).
 ```
 
 ```text
-N08 Docker: KYC submit/approve/reject/resubmit, Admin list, notifications API
-and ticket-authenticated Socket.IO passed. Wallet DB tier: 0 -> 1 with unchanged
+Historical pre-fix N08 Docker run on Backend `5fbdaa0`: KYC
+submit/approve/reject/resubmit, Admin list, notifications API and
+ticket-authenticated Socket.IO passed. Wallet DB tier: 0 -> 1 with unchanged
 balance/heldBalance/ledger count; Wallet API still returned tier 0 and unchanged
-daily limit. Overall FAIL; isolated project and volumes cleaned.
+daily limit. That run was FAIL before the fix. Backend main `520cd01` includes
+the persisted Wallet-tier fix; current N08 status is PASS-API, not an emulator
+UI verdict.
 
 N09 Docker: K=2 baseline, M=2 while RabbitMQ was stopped; all 4 outbox events
 recovered in 31,550 ms; 8 notification rows, 4 distinct events, 4 inbox rows,
@@ -190,11 +214,17 @@ production build: PASS
 valid, 203 warnings, exit 0.
 
 ```text
+Historical prior check:
 adb devices -l
 NOT_RUN: adb is not installed or not on PATH
+
+Round 3 check:
+adb devices -l
+List of devices attached
 ```
 
-Không có phiên emulator/thiết bị truy cập được để chụp luồng đăng nhập thật. Đã
+ADB is available, but no emulator/device was attached. Không có phiên emulator/
+thiết bị truy cập được để chụp luồng đăng nhập Round 3. Đã
 ghi `NOT_RUN` riêng cho N04/N05/N06/N07 và N08 tại
 `docs/evidence/N04|N05|N06|N07|N08/screens/NOT_RUN.md`; không dùng ảnh preview
 làm bằng chứng. Bảng mã lỗi trên được kiểm bằng source Backend; không coi đây
