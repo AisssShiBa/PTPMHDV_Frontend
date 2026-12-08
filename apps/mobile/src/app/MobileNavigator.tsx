@@ -281,11 +281,20 @@ const liveKycPicker: KycMediaPickerPort = {
 
 function SignedInScanTab({ navigation }: SignedInTabProps<'Scan'>) {
   const focused = useIsFocused()
-  if (!focused) return null
+  const account = useContext(SignedInAccountContext)
+  if (!focused || !account) return null
 
   return (
     <QrScreen
       camera={liveQrCamera}
+      onPaymentSettled={() => {
+        const getOwnerId = mobileSessionStore.getUserId
+        if (getOwnerId() !== account.userId) return
+        void syncWalletAfterOrder(account.userId, { reason: 'merchant' }, {
+          walletDeps: { getOwnerId },
+          ledgerDeps: { getOwnerId },
+        })
+      }}
       onReturnToWallet={() => navigation.navigate('Wallet')}
       renderCameraView={({ onBarcodeScanned }) => (
         <CameraView

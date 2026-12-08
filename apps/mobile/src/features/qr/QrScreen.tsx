@@ -37,6 +37,7 @@ export type QrScreenProps = {
   onQrLoginIntent?: (payload: { qrId: string; nonce: string }) => void
   onProceedToPayment?: (handoff: MerchantPaymentHandoff) => void
   onReturnToWallet?: () => void
+  onPaymentSettled?: () => void
   onPaymentDone?: () => void
 } & ScaffoldNavigation
 
@@ -59,6 +60,7 @@ export function QrScreen({
   onQrLoginIntent,
   onProceedToPayment,
   onReturnToWallet,
+  onPaymentSettled,
   onPaymentDone,
   ...navigation
 }: QrScreenProps) {
@@ -68,6 +70,7 @@ export function QrScreen({
         api={api ?? defaultQrApi}
         camera={camera}
         onPaymentDone={onPaymentDone}
+        onPaymentSettled={onPaymentSettled}
         onProceedToPayment={onProceedToPayment}
         onQrLoginIntent={onQrLoginIntent}
         onReturnToWallet={onReturnToWallet ?? navigation.onBack}
@@ -86,6 +89,7 @@ function LiveQrScreen({
   onQrLoginIntent,
   onProceedToPayment,
   onReturnToWallet,
+  onPaymentSettled,
   onPaymentDone
 }: {
   api: QrApiPort
@@ -94,6 +98,7 @@ function LiveQrScreen({
   onQrLoginIntent?: (payload: { qrId: string; nonce: string }) => void
   onProceedToPayment?: (handoff: MerchantPaymentHandoff) => void
   onReturnToWallet?: () => void
+  onPaymentSettled?: () => void
   onPaymentDone?: () => void
 }) {
   const scanner = useQrScanner({
@@ -309,6 +314,7 @@ function LiveQrScreen({
         key={`${scanner.phase.verified.merchantId}:${scanner.phase.verified.outletId}`}
         api={api}
         onCancel={scanner.resetScanner}
+        onPaymentSettled={onPaymentSettled}
         onProceedToPayment={onProceedToPayment}
         onReturnToWallet={() => {
           scanner.resetScanner()
