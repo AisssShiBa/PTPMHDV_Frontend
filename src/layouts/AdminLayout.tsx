@@ -12,6 +12,7 @@ import {
   Activity,
   CheckCircle2
 } from 'lucide-react'
+import { useAdminKycList, useAdminTopups } from '@/features/admin'
 import { useAuthStore } from '@/features/auth/stores/useAuthStore'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,15 +28,24 @@ interface AdminNavItem {
 
 const adminNavItems: AdminNavItem[] = [
   { label: 'Tổng quan hệ thống', to: '/admin', icon: LayoutDashboard },
-  { label: 'Duyệt hồ sơ KYC', to: '/admin/kyc', icon: UserCheck, badge: '12' },
+  { label: 'Duyệt hồ sơ KYC', to: '/admin/kyc', icon: UserCheck },
   { label: 'Đối soát tài chính', to: '/admin/reconciliation', icon: Scale, badge: 'T+1' },
-  { label: 'Quản lý nạp tiền (QR)', to: '/admin/topups', icon: CreditCard, badge: '3' }
+  { label: 'Quản lý nạp tiền (QR)', to: '/admin/topups', icon: CreditCard }
 ]
 
 export function AdminLayout() {
   const { user, signOut } = useAuthStore()
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const pendingKyc = useAdminKycList({ page: 1, limit: 1, status: 'PENDING' })
+  const topups = useAdminTopups()
+  const pendingTopupCount = topups.isSuccess
+    ? topups.data.filter(({ status }) => status === 'PENDING' || status === 'PROCESSING').length
+    : undefined
+  const navCounts: Readonly<Record<string, number | undefined>> = {
+    '/admin/kyc': pendingKyc.isSuccess ? pendingKyc.data.totalElements : undefined,
+    '/admin/topups': pendingTopupCount
+  }
 
   const handleSignOut = async () => {
     await signOut()
@@ -46,6 +56,7 @@ export function AdminLayout() {
     <div className="space-y-1">
       {adminNavItems.map((item) => {
         const Icon = item.icon
+        const badge = navCounts[item.to] ?? item.badge
         return (
           <NavLink
             key={item.to}
@@ -64,12 +75,12 @@ export function AdminLayout() {
               <Icon className="h-4 w-4 shrink-0" />
               <span>{item.label}</span>
             </div>
-            {item.badge && (
+            {badge !== undefined && (
               <Badge
                 variant="outline"
                 className="text-[10px] font-mono font-bold px-1.5 py-0 border-current bg-background/20"
               >
-                {item.badge}
+                {badge}
               </Badge>
             )}
           </NavLink>

@@ -37,6 +37,7 @@ interface MerchantQrPayScreenProps {
   verified: MerchantQrVerifyResult
   qrToken?: string
   onProceedToPayment?: (handoff: MerchantPaymentHandoff) => void
+  onPaymentSettled?: () => void
   onReturnToWallet: () => void
   onCancel: () => void
 }
@@ -62,6 +63,7 @@ export function MerchantQrPayScreen({
   verified,
   qrToken,
   onProceedToPayment,
+  onPaymentSettled,
   onReturnToWallet,
   onCancel
 }: MerchantQrPayScreenProps) {
@@ -78,6 +80,7 @@ export function MerchantQrPayScreen({
   const [busy, setBusy] = useState(false)
   const idempotencyKeyRef = useRef<string>(createIdempotencyKey())
   const mountedRef = useRef(true)
+  const settledPaymentIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     mountedRef.current = true
@@ -191,6 +194,12 @@ export function MerchantQrPayScreen({
     }
   }
 
+  const notifyPaymentSettled = (paymentId: string, status: string) => {
+    if (status !== 'SUCCESS' || settledPaymentIdRef.current === paymentId) return
+    settledPaymentIdRef.current = paymentId
+    onPaymentSettled?.()
+  }
+
   const handleConfirmWithToken = async (proof: TransactionPinAuthorization) => {
     setPinModalOpen(false)
     if (busy || !checkout) return
@@ -211,9 +220,11 @@ export function MerchantQrPayScreen({
     setBusy(true)
     try {
       const confirmed = await api.confirmPayment(checkout.id, proof.transactionToken)
+      notifyPaymentSettled(checkout.id, confirmed.status)
       const record = api.getPaymentById
         ? await api.getPaymentById(checkout.id).catch(() => null)
         : null
+      if (record) notifyPaymentSettled(record.id, record.status)
       if (!mountedRef.current) return
       setConfirmedStatus(record?.status ?? confirmed.status)
       setConfirmedAmount(record?.amount ?? confirmedAmount)
@@ -233,6 +244,7 @@ export function MerchantQrPayScreen({
     setError('')
     try {
       const record = await api.getPaymentById(checkout.id)
+      notifyPaymentSettled(record.id, record.status)
       if (!mountedRef.current) return
       setConfirmedStatus(record.status)
       setConfirmedAmount(record.amount)
