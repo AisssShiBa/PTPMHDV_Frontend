@@ -167,6 +167,15 @@ async function openPaymentForm(onOpenOrderResult = vi.fn()) {
 }
 
 describe('live utility confirmation safety', () => {
+  it('shows an inline Vietnamese phone validation message only for invalid phone input', () => {
+    render(<UtilitiesScreen view="phone" ownerId="owner-1" />)
+    fireEvent.change(screen.getByLabelText('Số điện thoại nạp'), { target: { value: '123456789' } })
+    expect(screen.getByText('Số điện thoại không hợp lệ. Nhập số di động Việt Nam dạng 0… hoặc +84…')).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Số điện thoại nạp'), { target: { value: '0912345678' } })
+    expect(screen.queryByText('Số điện thoại không hợp lệ. Nhập số di động Việt Nam dạng 0… hoặc +84…')).toBeNull()
+  })
+
   it.each([
     ['3000', '3.000 ₫'],
     ['7000', '7.000 ₫'],

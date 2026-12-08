@@ -17,6 +17,10 @@ export function normalizeVietnamesePhone(phone: string): string {
   return /^(0)(3|5|7|8|9)\d{8}$/.test(normalized) ? normalized : ''
 }
 
+export function isValidVietnamesePhone(phone: string): boolean {
+  return /^(0|\+84)(3|5|7|8|9)\d{8}$/.test(phone.trim())
+}
+
 export function utilityErrorMessage(error: unknown): string {
   const code = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
     ? error.code

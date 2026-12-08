@@ -57,7 +57,7 @@ describe('utility order controller', () => {
     expect(result).toEqual({ amount: '97000', mismatched: true })
   })
 
-  it('does not refresh the wallet when polling confirms a successful purchase', async () => {
+  it('refreshes the wallet once when polling confirms a successful purchase', async () => {
     const refreshWallet = vi.fn(async () => undefined)
     const getOrder = vi.fn(async () => order('SUCCESS'))
     const controller = new UtilityOrderController('u1', { getOrder, refreshWallet })
@@ -66,7 +66,21 @@ describe('utility order controller', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(updates).toContain('SUCCESS')
-    expect(refreshWallet).not.toHaveBeenCalled()
+    expect(refreshWallet).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not refresh twice when PAID is followed by SUCCESS', async () => {
+    vi.useFakeTimers()
+    const refreshWallet = vi.fn(async () => undefined)
+    const getOrder = vi.fn()
+      .mockResolvedValueOnce(order('PAID'))
+      .mockResolvedValueOnce(order('SUCCESS'))
+    const controller = new UtilityOrderController('u1', { getOrder, refreshWallet })
+    controller.poll(order('PENDING_PAYMENT').orderId, vi.fn())
+    await vi.runAllTimersAsync()
+    await vi.runAllTimersAsync()
+    expect(refreshWallet).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
   })
 
   it('refreshes wallet only for REFUNDED', async () => {
@@ -99,6 +113,38 @@ describe('utility order controller', () => {
     expect(updates).toContain('REFUND_FAILED')
     expect(refreshWallet).not.toHaveBeenCalled()
     controller.destroy()
+  })
+
+  it.each(['REFUND_REQUESTED', 'PROVIDER_PENDING', 'FAILED'])(
+    'does not refresh the wallet for non-debit status %s',
+    async (status) => {
+      const refreshWallet = vi.fn(async () => undefined)
+      const getOrder = vi.fn(async () => order(status as UtilityOrderDto['status']))
+      const controller = new UtilityOrderController('u1', { getOrder, refreshWallet })
+
+      controller.poll(order('PENDING_PAYMENT').orderId, vi.fn())
+      await Promise.resolve()
+      await Promise.resolve()
+
+      expect(refreshWallet).not.toHaveBeenCalled()
+      controller.destroy()
+    },
+  )
+
+  it('reports a wallet sync error without changing the successful transaction result', async () => {
+    const syncError = new Error('wallet sync failed')
+    const refreshWallet = vi.fn(async () => { throw syncError })
+    const getOrder = vi.fn(async () => order('SUCCESS'))
+    const controller = new UtilityOrderController('u1', { getOrder, refreshWallet })
+    const onError = vi.fn()
+    const updates: string[] = []
+
+    controller.poll(order('PENDING_PAYMENT').orderId, (value) => updates.push(value.status), onError)
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(updates).toContain('SUCCESS')
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(syncError))
   })
 
   it('destroy cancels polling timers', () => {

@@ -31,6 +31,7 @@ import {
   formatUtilityTimestamp,
   formatUtilityDiscount,
   getUtilityResultPresentation,
+  isValidVietnamesePhone,
   normalizeVietnamesePhone,
   TOPUP_DENOMINATIONS,
   utilityErrorMessage,
@@ -341,6 +342,11 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
             />
           </View>
           <Text style={styles.hint}>Nhập số di động Việt Nam dạng 0… hoặc +84…</Text>
+          {phone.length > 0 && !isValidVietnamesePhone(phone) ? (
+            <Text style={[styles.hint, { color: colors.error }]}>
+              Số điện thoại không hợp lệ. Nhập số di động Việt Nam dạng 0… hoặc +84…
+            </Text>
+          ) : null}
           <Text style={styles.fieldLabel}>Chọn mệnh giá nạp</Text>
           <View style={styles.tiles}>
             {TOPUP_DENOMINATIONS.map((item) => (
