@@ -1,9 +1,9 @@
 {
   "scenario": "N08 live Admin API <-> mobile KYC API",
-  "status": "FAIL",
-  "composeProject": "finvault-acceptance-d899b9ed16f6",
-  "gateway": "http://127.0.0.1:56833",
-  "startedAt": "2026-12-04T12:51:10.131Z",
+  "status": "PASS",
+  "composeProject": "finvault-acceptance-1ff6d74814e2",
+  "gateway": "http://127.0.0.1:51454",
+  "startedAt": "2026-12-08T04:52:34.952Z",
   "command": "node tests/acceptance/n08-kyc-two-way.mjs",
   "environment": "Isolated local Docker Compose; synthetic users and synthetic PNG documents",
   "limitations": [
@@ -30,34 +30,34 @@
       "monthlyLimit": "2000000.00"
     },
     "walletOldToken": {
-      "kycTier": 0,
-      "dailyLimit": "500000.00",
-      "monthlyLimit": "2000000.00",
+      "kycTier": 1,
+      "dailyLimit": "20000000.00",
+      "monthlyLimit": "100000000.00",
       "jwtClaims": {
-        "sub": "333b8e5b-bc17-4261-957e-c1a6b057a8cc",
+        "sub": "cbdd01df-8573-427e-b563-273d3935f777",
         "kycTier": null
       }
     },
     "walletAfterRefresh": {
-      "kycTier": 0,
-      "dailyLimit": "500000.00",
-      "monthlyLimit": "2000000.00",
+      "kycTier": 1,
+      "dailyLimit": "20000000.00",
+      "monthlyLimit": "100000000.00",
       "jwtClaims": {
-        "sub": "333b8e5b-bc17-4261-957e-c1a6b057a8cc",
+        "sub": "cbdd01df-8573-427e-b563-273d3935f777",
         "kycTier": null
       }
     },
     "walletAfterLoginAgain": {
-      "kycTier": 0,
-      "dailyLimit": "500000.00",
-      "monthlyLimit": "2000000.00",
+      "kycTier": 1,
+      "dailyLimit": "20000000.00",
+      "monthlyLimit": "100000000.00",
       "jwtClaims": {
-        "sub": "333b8e5b-bc17-4261-957e-c1a6b057a8cc",
+        "sub": "cbdd01df-8573-427e-b563-273d3935f777",
         "kycTier": null
       }
     },
-    "walletApiMatchesApprovedTier": false,
-    "walletApiDailyLimitChanged": false,
+    "walletApiMatchesApprovedTier": true,
+    "walletApiDailyLimitChanged": true,
     "ledgerBefore": {
       "balance": "0.00",
       "heldBalance": "0.00",
@@ -100,12 +100,7 @@
       "KYC_REJECTED"
     ]
   },
-  "gaps": [
-    "Wallet API reports KYC tier 0 with the old access token after the isolated Wallet DB reached tier 1",
-    "Wallet API reports KYC tier 0 after refresh after the isolated Wallet DB reached tier 1",
-    "Wallet API reports KYC tier 0 after login again after the isolated Wallet DB reached tier 1",
-    "Wallet API daily limit remained unchanged in at least one approval session state"
-  ],
-  "cleanup": "PASS",
-  "finishedAt": "2026-12-04T12:52:40.817Z"
+  "gaps": [],
+  "cleanup": "KEPT",
+  "finishedAt": "2026-12-08T04:53:22.353Z"
 }

@@ -2,6 +2,13 @@
 
 ## Commit
 
+### Round 5
+
+- Frontend N05: `079de48` fix(mobile): refresh wallet after utility payment succeeds [N05]
+- Frontend N04: `7fed6f7` fix(mobile): show phone validation message [N04]
+- Frontend `origin/main` after merge: `e64d420`
+- Backend main evidence run: `bba3c92`; confirmed `76ab0a1` ancestor
+
 - Frontend merge/main HEAD sau merge: `727083d`
 - Frontend evidence commits: `29994d8`, `9cfb75a`
 - Backend Gateway N03 commit: `d2a99a0`
@@ -50,6 +57,14 @@
   screenshots remain historical, not Round 3 evidence.
 
 ## Scope completed
+
+### Round 5 status
+
+- N04: phone validation added under the live phone field; invalid `123456789` shows Vietnamese guidance and valid `0901234567`/`+849...` does not.
+- N05/N06: utility polling now syncs once at the first `PAID` or `SUCCESS`; `PAID`→`SUCCESS` is deduplicated by `orderId`; `REFUNDED` remains deduplicated; non-debit/refund states do not sync.
+- T18: PASS-API and PASS-EXPO_GO on Backend `bba3c92`/`origin/main`. Before approval tier 0/500k/2m; after approval/refresh/relogin tier 1/20m/100m.
+- T25: PASS-EXPO_GO for invalid phone message, 10k confirmation, success result and immediate Wallet refresh. An accidental 200k hold from an earlier exploratory tap remains on the synthetic account; clean 1.250m→1.240m retest is recommended on a fresh account.
+- No Backend source was changed in Round 5.
 
 - N01: OpenAPI devices contract, runtime schemas, contract handover and open questions.
 - N02: notification adapters and real notification state hook; preview mode remains available.
