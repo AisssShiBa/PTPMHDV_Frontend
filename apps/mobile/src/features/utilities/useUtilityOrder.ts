@@ -39,6 +39,8 @@ export function normalizeVndAmount(amount: string): string {
 export class UtilityOrderController {
   private readonly keys = new Map<string, string>()
   private readonly timers = new Set<ReturnType<typeof setTimeout>>()
+  private readonly paymentSyncedOrders = new Set<string>()
+  private readonly refundSyncedOrders = new Set<string>()
   private resumedOrder: UtilityOrderDto | null = null
   private stopped = false
 
@@ -92,6 +94,11 @@ export class UtilityOrderController {
     return syncWalletAfterOrder(ownerId, { reason: 'refund', scope: 'wallet-and-ledger' })
   }
 
+  async refreshUtility(ownerId: string): Promise<unknown> {
+    if (this.deps.refreshWallet) return this.deps.refreshWallet(ownerId)
+    return syncWalletAfterOrder(ownerId, { reason: 'utility', scope: 'wallet-and-ledger' })
+  }
+
   poll(orderId: string, onUpdate: (order: UtilityOrderDto) => void, onError?: (error: unknown) => void): () => void {
     let delay = 1000
     const getOrder = this.deps.getOrder ?? getUtilityOrder
@@ -111,14 +118,25 @@ export class UtilityOrderController {
         const order = await getOrder(orderId)
         if (cancelled || this.stopped) return
         onUpdate(order)
-        if (['SUCCESS', 'FAILED', 'REFUNDED', 'REFUND_FAILED'].includes(order.status)) {
-          if (order.status === 'REFUNDED') {
+        if (order.status === 'PAID' || order.status === 'SUCCESS') {
+          if (!this.paymentSyncedOrders.has(orderId)) {
+            this.paymentSyncedOrders.add(orderId)
             try {
-              await this.refreshRefund(this.ownerId)
+              await this.refreshUtility(this.ownerId)
             } catch (error) {
               onError?.(error)
             }
           }
+        }
+        if (order.status === 'REFUNDED' && !this.refundSyncedOrders.has(orderId)) {
+          this.refundSyncedOrders.add(orderId)
+          try {
+            await this.refreshRefund(this.ownerId)
+          } catch (error) {
+            onError?.(error)
+          }
+        }
+        if (['SUCCESS', 'FAILED', 'REFUNDED', 'REFUND_FAILED'].includes(order.status)) {
           return
         }
         delay = delay >= 5000 ? 10000 : Math.min(delay * 2, 5000)
