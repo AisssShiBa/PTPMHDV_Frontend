@@ -13,6 +13,24 @@
 
 SHA `origin/main`: Backend `520cd01f7897`, Frontend `99b3b821f722`.
 
+## Round 5 — Fix và chạy lại trên Backend main
+
+- Backend main đã chạy: `bba3c92` (có `76ab0a1` là ancestor). Worktree riêng không đổi nhánh Backend gốc.
+- Frontend implementation: commit `079de48` N05, commit `7fed6f7` N04; nhánh `nguyen` đã fast-forward `origin/main` lên `e64d420`.
+- **T18 — PASS-API + PASS-EXPO_GO trên Backend main:** trước duyệt tier 0, daily 500.000đ, monthly 2.000.000đ; ngay sau duyệt, sau refresh và đăng nhập lại đều tier 1, daily 20.000.000đ, monthly 100.000.000đ. Expo Go hiển thị Cấp 1, trạng thái Đã xác thực, hạn mức tier 1 đúng.
+- **T25 — PASS-EXPO_GO cho fix wallet refresh:** nhập `123456789` hiển thị thông báo “Số điện thoại không hợp lệ”; nhập `0901234567`, chọn 10.000đ, PIN, xác nhận thành công. Ngay sau kết quả success, tab Ví refresh trạng thái/sổ giao dịch mà không force-stop. Một thử nghiệm 200.000đ trước đó để lại hold 200.000đ trên account synthetic, nên số dư cuối không dùng làm bằng chứng clean 1.240.000đ; evidence ghi riêng giới hạn này.
+- Công việc 200.000đ accidental không ảnh hưởng code; không ghi credential/PIN vào evidence.
+
+Ảnh Round 5:
+- [Wallet Tier 1](./screens/round5-02-t18-wallet-tier1.png)
+- [KYC approved](./screens/round5-03-t18-kyc-approved.png)
+- [Wallet trước nạp](./screens/round5-04-t25-wallet-before-topup.png)
+- [Phone invalid](./screens/round5-05-t25-phone-invalid.png)
+- [Phone valid](./screens/round5-06-t25-phone-valid.png)
+- [Confirm 10.000đ](./screens/round5-07-t25-confirm-10k.png)
+- [Topup success](./screens/round5-08-t25-topup-success.png)
+- [Wallet sau topup](./screens/round5-09-t25-wallet-after-topup.png)
+
 ## Round 4 — Expo Go trên emulator
 
 - Nhãn `EXPO_GO` là chạy trong Expo Go, không phải APK native. Không sửa mã nguồn dự án.

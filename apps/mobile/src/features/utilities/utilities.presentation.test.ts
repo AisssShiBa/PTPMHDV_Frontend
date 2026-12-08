@@ -4,6 +4,7 @@ import {
   formatUtilityTimestamp,
   formatUtilityDiscount,
   getUtilityResultPresentation,
+  isValidVietnamesePhone,
   normalizeVietnamesePhone,
   TOPUP_DENOMINATIONS,
   utilityErrorMessage,
@@ -29,6 +30,13 @@ describe('utility presentation', () => {
     expect(normalizeVietnamesePhone('0912345678')).toBe('0912345678')
     expect(normalizeVietnamesePhone('0123456789')).toBe('')
     expect(normalizeVietnamesePhone('0912 345 678')).toBe('')
+  })
+
+  it('matches the backend phone regex for invalid and valid values', () => {
+    expect(isValidVietnamesePhone('123456789')).toBe(false)
+    expect(isValidVietnamesePhone('0912345678')).toBe(true)
+    expect(isValidVietnamesePhone('+84912345678')).toBe(true)
+    expect(isValidVietnamesePhone('0123456789')).toBe(false)
   })
 
   it('maps utility error codes to Vietnamese messages without exposing raw server text', () => {
