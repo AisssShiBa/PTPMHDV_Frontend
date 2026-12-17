@@ -1,0 +1,44 @@
+# Standard ignores (EAS skips .gitignore when .easignore exists)
+/.git
+/node_modules
+**/node_modules
+/dist
+/dist-ssr
+/logs
+*.log
+*.local
+.env
+.env.*
+!.env.example
+/.vscode
+/.idea
+.DS_Store
+
+# Exclude Web-only source, docs, and test artifacts from Mobile EAS upload (anchored to repo root!)
+/docs
+/TaiLieu
+/src
+/src_legacy
+/public
+/scripts
+/tests
+/repomix-output.xml
+/index.html
+/vite.config.ts
+/vitest.config.ts
+/eslint.config.ts
+/components.json
+/tsconfig.app.json
+/tsconfig.node.json
+/AGENTS.md
+/GEMINI.md
+
+# Mobile generated caches
+/apps/mobile/.expo
+/apps/mobile/.vite
+/apps/mobile/dist
+/apps/mobile/web-build
+/apps/mobile/android
+/apps/mobile/ios
+/apps/mobile/*.tsbuildinfo
+
