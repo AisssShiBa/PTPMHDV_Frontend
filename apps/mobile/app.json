@@ -22,6 +22,12 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "003618e6-71f6-4fbc-9701-967bb6777df5"
+      }
+    },
+    "owner": "dattran220605"
   }
 }

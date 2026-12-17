@@ -405,15 +405,18 @@ export function createApiClient({
   onSessionExpired,
   timeoutMs = 20_000
 }: CreateApiClientOptions) {
+  const ngrokHeaders = baseURL.includes('ngrok') ? { 'ngrok-skip-browser-warning': 'true' } : undefined
   const http: AxiosInstance = axios.create({
     baseURL,
     withCredentials: platform === 'web',
-    timeout: timeoutMs
+    timeout: timeoutMs,
+    headers: ngrokHeaders
   })
   const refreshHttp = axios.create({
     baseURL,
     withCredentials: platform === 'web',
-    timeout: timeoutMs
+    timeout: timeoutMs,
+    headers: ngrokHeaders
   })
   let refreshInFlight: { ownerId: string | undefined; promise: Promise<RefreshResult> } | null = null
   const currentOwnerId = () => tokenStore.getUserId() || undefined
