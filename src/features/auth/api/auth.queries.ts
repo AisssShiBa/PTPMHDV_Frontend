@@ -1,12 +1,13 @@
-import { mutationOptions, queryOptions, useMutation, useQuery } from '@tanstack/react-query'
+import { mutationOptions, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { errorCode } from '@/lib/apiResponse'
 import { authApi } from './auth.api'
-import type { QrInitResponse, QrStatusResponse, SignUpPayload } from './auth.api'
+import type { ChangePinPayload, QrInitResponse, QrStatusResponse, SetupPinPayload, SignUpPayload } from './auth.api'
 
 export const authKeys = {
   all: ['auth'] as const,
   signUp: ['auth', 'sign-up'] as const,
+  pinStatus: (userId: string) => ['auth', 'pin', 'status', userId] as const,
   qrCreate: ['auth', 'qr-login', 'create'] as const,
   qrStatus: (qrId: string) => ['auth', 'qr-login', 'status', qrId] as const
 }
@@ -90,4 +91,34 @@ export function qrStatusQueryOptions(session: QrInitResponse | null, enabled = t
 
 export function useQrLoginStatus(session: QrInitResponse | null, enabled = true) {
   return useQuery(qrStatusQueryOptions(session, enabled))
+}
+
+export function usePinStatus(userId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: authKeys.pinStatus(userId ?? ''),
+    queryFn: () => authApi.getPinStatus(),
+    enabled: Boolean(userId) && enabled,
+    staleTime: 10_000,
+    retry: false
+  })
+}
+
+export function useSetupPin(userId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation<{ success: boolean }, Error, SetupPinPayload>({
+    mutationFn: (payload) => authApi.setupPin(payload),
+    retry: false,
+    onSuccess: () =>
+      userId ? queryClient.invalidateQueries({ queryKey: authKeys.pinStatus(userId) }) : undefined
+  })
+}
+
+export function useChangePin(userId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation<{ success: boolean }, Error, ChangePinPayload>({
+    mutationFn: (payload) => authApi.changePin(payload),
+    retry: false,
+    onSuccess: () =>
+      userId ? queryClient.invalidateQueries({ queryKey: authKeys.pinStatus(userId) }) : undefined
+  })
 }

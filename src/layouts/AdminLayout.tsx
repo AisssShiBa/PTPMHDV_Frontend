@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom'
 import {
   LayoutDashboard,
   UserCheck,
+  Store,
   Scale,
   CreditCard,
   Shield,
@@ -12,7 +13,7 @@ import {
   Activity,
   CheckCircle2
 } from 'lucide-react'
-import { useAdminKycList, useAdminTopups } from '@/features/admin'
+import { useAdminKycList, useAdminMerchantList, useAdminTopups } from '@/features/admin'
 import { useAuthStore } from '@/features/auth/stores/useAuthStore'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -29,6 +30,7 @@ interface AdminNavItem {
 const adminNavItems: AdminNavItem[] = [
   { label: 'Tổng quan hệ thống', to: '/admin', icon: LayoutDashboard },
   { label: 'Duyệt hồ sơ KYC', to: '/admin/kyc', icon: UserCheck },
+  { label: 'Duyệt đối tác Merchant', to: '/admin/merchants', icon: Store },
   { label: 'Đối soát tài chính', to: '/admin/reconciliation', icon: Scale, badge: 'T+1' },
   { label: 'Quản lý nạp tiền (QR)', to: '/admin/topups', icon: CreditCard }
 ]
@@ -38,12 +40,14 @@ export function AdminLayout() {
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
   const pendingKyc = useAdminKycList({ page: 1, limit: 1, status: 'PENDING' })
+  const pendingMerchants = useAdminMerchantList({ page: 1, limit: 1, status: 'PENDING' })
   const topups = useAdminTopups()
   const pendingTopupCount = topups.isSuccess
     ? topups.data.filter(({ status }) => status === 'PENDING' || status === 'PROCESSING').length
     : undefined
   const navCounts: Readonly<Record<string, number | undefined>> = {
     '/admin/kyc': pendingKyc.isSuccess ? pendingKyc.data.totalElements : undefined,
+    '/admin/merchants': pendingMerchants.isSuccess ? pendingMerchants.data.totalElements : undefined,
     '/admin/topups': pendingTopupCount
   }
 

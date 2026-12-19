@@ -13,7 +13,7 @@
         "EXPO_PUBLIC_START_MODE": "auth",
         "EXPO_PUBLIC_API_BASE_URL": "https://slug-trilogy-chaps.ngrok-free.dev/api",
         "EXPO_PUBLIC_USE_MOCK": "false",
-        "EXPO_PUBLIC_VNPAY_PAYMENT_URL": "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
+        "EXPO_PUBLIC_VNPAY_PAYMENT_URL": "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html"
       }
     },
     "production": {
@@ -24,7 +24,7 @@
         "EXPO_PUBLIC_START_MODE": "auth",
         "EXPO_PUBLIC_API_BASE_URL": "https://slug-trilogy-chaps.ngrok-free.dev/api",
         "EXPO_PUBLIC_USE_MOCK": "false",
-        "EXPO_PUBLIC_VNPAY_PAYMENT_URL": "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
+        "EXPO_PUBLIC_VNPAY_PAYMENT_URL": "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html"
       }
     }
   }

@@ -4,7 +4,7 @@ import { AuthLayout } from '@/layouts/AuthLayout'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { RequireAuth, RequireRole, RedirectIfAuthed } from './guards'
 import { RoutePage } from './RoutePage'
-import { TopupResult, HomePage, SignInPage, SignUpPage, QrLoginPage, DashboardPage, TransferPage, TopupPage, WithdrawPage, TransactionsPage, ProfilePage, UtilitiesPage, NotificationsPage, MerchantPortalPage, MerchantRegisterPage, AdminDashboardPage, AdminKycPage, AdminReconciliationPage, AdminTopupPage, ForbiddenPage, NotFoundPage } from './routePages'
+import { TopupResult, HomePage, SignInPage, SignUpPage, QrLoginPage, DashboardPage, TransferPage, TopupPage, WithdrawPage, TransactionsPage, ProfilePage, UtilitiesPage, NotificationsPage, MerchantPortalPage, MerchantRegisterPage, AdminDashboardPage, AdminKycPage, AdminMerchantsPage, AdminReconciliationPage, AdminTopupPage, ForbiddenPage, NotFoundPage } from './routePages'
 
 export const router = createBrowserRouter([
   // 1. Công khai (Landing Page)
@@ -79,6 +79,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <RoutePage page={AdminDashboardPage} /> },
       { path: 'kyc', element: <RoutePage page={AdminKycPage} /> },
+      { path: 'merchants', element: <RoutePage page={AdminMerchantsPage} /> },
       { path: 'reconciliation', element: <RoutePage page={AdminReconciliationPage} /> },
       { path: 'topups', element: <RoutePage page={AdminTopupPage} /> }
     ]

@@ -20,6 +20,7 @@ export const MerchantRegisterPage = lazy(() => import('@/pages/MerchantRegisterP
 
 export const AdminDashboardPage = lazy(() => import('@/pages/AdminDashboardPage'))
 export const AdminKycPage = lazy(() => import('@/pages/AdminKycPage'))
+export const AdminMerchantsPage = lazy(() => import('@/pages/AdminMerchantsPage'))
 export const AdminReconciliationPage = lazy(() => import('@/pages/AdminReconciliationPage'))
 export const AdminTopupPage = lazy(() => import('@/pages/AdminTopupPage'))
 
