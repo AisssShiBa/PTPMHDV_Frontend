@@ -1,5 +1,5 @@
 import { BadgeCheck, RefreshCw, ShieldCheck } from 'lucide-react'
-import { useAuthStore } from '@/features/auth'
+import { PinSecurityCard, useAuthStore } from '@/features/auth'
 import { QueryBoundary } from '@/components/common/QueryBoundary'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -51,13 +51,16 @@ function AccountProfile({ authUserId }: { authUserId: string }) {
     <QueryBoundary query={profile} skeleton={<ProfileSkeleton />} isEmpty={(data) => !data}
       emptyFallback={<p role="status">Hồ sơ chưa sẵn sàng. Vui lòng làm mới trạng thái sau.</p>}>
       {(data) => <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="h-fit lg:col-span-1">
-          <CardHeader>
-            <CardTitle>Thông tin cá nhân</CardTitle>
-            <CardDescription>Email đăng nhập và thông tin liên hệ của bạn.</CardDescription>
-          </CardHeader>
-          <CardContent><ProfileForm key={data.authUserId} profile={data} onSaved={(saved) => { void profile.replace(saved) }} /></CardContent>
-        </Card>
+        <div className="space-y-6 lg:col-span-1">
+          <Card className="h-fit">
+            <CardHeader>
+              <CardTitle>Thông tin cá nhân</CardTitle>
+              <CardDescription>Email đăng nhập và thông tin liên hệ của bạn.</CardDescription>
+            </CardHeader>
+            <CardContent><ProfileForm key={data.authUserId} profile={data} onSaved={(saved) => { void profile.replace(saved) }} /></CardContent>
+          </Card>
+          <PinSecurityCard />
+        </div>
         <Card className="h-fit lg:col-span-2">
           <CardHeader>
             <CardTitle>Xác minh danh tính</CardTitle>

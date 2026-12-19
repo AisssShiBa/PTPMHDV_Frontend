@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import axios from 'axios'
+import { toast } from 'sonner'
 import {
   Dialog,
   DialogContent,
@@ -8,10 +9,13 @@ import {
   DialogDescription
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { ShieldCheck, Lock, AlertTriangle, Eye, EyeOff, Delete } from 'lucide-react'
 import { formatVndExact } from '@/lib/format'
 import { errorCode, errorDetails, errorMessage } from '@/lib/apiResponse'
 import { authApi } from '../api/auth.api'
+import { setupPinSchema } from '../schemas/auth.schema'
 import { useAuthStore } from '../stores/useAuthStore'
 
 type PinLock = number | 'unknown' | null
@@ -67,6 +71,9 @@ function PinModalSession({
 }: PinModalProps & { initialLock: PinLock; onLock: (deadline: PinLock) => void }) {
   const [pin, setPin] = useState<string[]>(Array(6).fill(''))
   const [showPin, setShowPin] = useState(false)
+  const [mode, setMode] = useState<'verify' | 'setup'>('verify')
+  const [setupPin, setSetupPin] = useState('')
+  const [setupConfirmPin, setSetupConfirmPin] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [lockedUntil, setLockedUntil] = useState<PinLock>(initialLock)
@@ -231,6 +238,9 @@ function PinModalSession({
         }
       } else if (code === 'INVALID_PIN' && remainingAttempts !== undefined) {
         setErrorMsg(`Mã PIN không chính xác. Bạn còn ${remainingAttempts} lần thử.`)
+      } else if (code === 'PIN_NOT_SETUP') {
+        setMode('setup')
+        setErrorMsg('Tài khoản chưa có mã PIN giao dịch. Vui lòng thiết lập mã PIN 6 số để tiếp tục.')
       } else {
         setErrorMsg(errorMessage(err))
       }
@@ -238,6 +248,37 @@ function PinModalSession({
       if (!isCurrentSession()) return
       setPin(Array(6).fill(''))
       inputRefs.current[0]?.focus()
+    } finally {
+      verifying.current = false
+      if (active.current) setIsLoading(false)
+    }
+  }
+
+  const handleSetupPin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!active.current || verifying.current || isLoading) return
+    const parsed = setupPinSchema.safeParse({ pin: setupPin, confirmPin: setupConfirmPin })
+    if (!parsed.success) {
+      setErrorMsg(parsed.error.issues[0]?.message || 'Mã PIN thiết lập chưa hợp lệ.')
+      return
+    }
+    const owner = useAuthStore.getState().user?.id
+    verifying.current = true
+    setIsLoading(true)
+    setErrorMsg(null)
+    try {
+      await authApi.setupPin(parsed.data)
+      if (!active.current || useAuthStore.getState().user?.id !== owner) return
+      toast.success('Đã thiết lập mã PIN giao dịch thành công')
+      setSetupPin('')
+      setSetupConfirmPin('')
+      setMode('verify')
+      setPin(Array(6).fill(''))
+      window.setTimeout(() => inputRefs.current[0]?.focus(), 0)
+    } catch (err) {
+      if (active.current && useAuthStore.getState().user?.id === owner) {
+        setErrorMsg(errorMessage(err))
+      }
     } finally {
       verifying.current = false
       if (active.current) setIsLoading(false)
@@ -267,10 +308,12 @@ function PinModalSession({
             <Lock className="h-6 w-6" />
           </div>
           <DialogTitle className="text-lg font-bold text-foreground">
-            {title}
+            {mode === 'setup' ? 'Thiết lập mã PIN giao dịch' : title}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            {description}
+            {mode === 'setup'
+              ? 'Tạo mã PIN 6 chữ số lần đầu để xác thực các giao dịch của bạn.'
+              : description}
           </DialogDescription>
         </DialogHeader>
 
@@ -303,6 +346,56 @@ function PinModalSession({
               </Button>
             )}
           </div>
+        ) : mode === 'setup' ? (
+          <form onSubmit={(e) => void handleSetupPin(e)} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="modal-setup-pin">Mã PIN mới (6 chữ số)</Label>
+              <Input
+                id="modal-setup-pin"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={setupPin}
+                disabled={isLoading}
+                onChange={(e) => setSetupPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Nhập 6 chữ số"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="modal-setup-confirm-pin">Xác nhận mã PIN</Label>
+              <Input
+                id="modal-setup-confirm-pin"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={setupConfirmPin}
+                disabled={isLoading}
+                onChange={(e) => setSetupConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Nhập lại 6 chữ số"
+              />
+            </div>
+            {errorMsg && (
+              <div role="alert" className="p-2.5 rounded-lg bg-destructive/10 border border-destructive/20 text-xs text-destructive text-center font-medium">
+                {errorMsg}
+              </div>
+            )}
+            <div className="flex gap-2 pt-1">
+              <Button type="submit" className="flex-1" disabled={isLoading}>
+                {isLoading ? 'Đang thiết lập…' : 'Lưu mã PIN & tiếp tục'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isLoading}
+                onClick={() => {
+                  setMode('verify')
+                  setErrorMsg(null)
+                }}
+              >
+                Quay lại
+              </Button>
+            </div>
+          </form>
         ) : (
           <div className="space-y-4">
             {/* 6 Ô NHẬP MÃ PIN */}
@@ -400,7 +493,21 @@ function PinModalSession({
         )}
 
         {/* Close PIN verification without cancelling the server order */}
-        <div className="pt-2 flex justify-center">
+        <div className="pt-2 flex items-center justify-center gap-3">
+          {!isLocked && mode === 'verify' && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              onClick={() => {
+                setMode('setup')
+                setErrorMsg(null)
+              }}
+              className="text-xs text-primary cursor-pointer"
+            >
+              Chưa có mã PIN? Thiết lập ngay
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"

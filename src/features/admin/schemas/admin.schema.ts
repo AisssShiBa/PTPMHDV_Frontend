@@ -43,3 +43,24 @@ export const topupRejectSchema = z.object({
 })
 
 export type TopupRejectInput = z.infer<typeof topupRejectSchema>
+
+/**
+ * Duyệt / từ chối đối tác Merchant.
+ * Backend chỉ bắt buộc `detail` khi REJECTED (1..500 ký tự).
+ */
+export const merchantReviewSchema = z
+  .object({
+    status: z.enum(['APPROVED', 'REJECTED']),
+    detail: z.string().trim().max(500, 'Lý do tối đa 500 ký tự').optional()
+  })
+  .superRefine((value, ctx) => {
+    if (value.status === 'REJECTED' && !value.detail) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['detail'],
+        message: 'Vui lòng nhập lý do từ chối (1 đến 500 ký tự).'
+      })
+    }
+  })
+
+export type MerchantReviewInput = z.infer<typeof merchantReviewSchema>

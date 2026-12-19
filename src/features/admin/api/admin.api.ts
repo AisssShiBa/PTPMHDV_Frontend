@@ -6,10 +6,14 @@ import type {
   AdminKycItem,
   AdminKycListParams,
   AdminKycPage,
+  AdminMerchantItem,
+  AdminMerchantListParams,
+  AdminMerchantPage,
   AdminTopup
 } from '../types/admin.types'
 
 const kycPath = (userId: string) => `/admin/kyc/${encodeURIComponent(userId)}`
+const merchantPath = (merchantId: string) => `/admin/merchants/${encodeURIComponent(merchantId)}`
 const topupPath = (id: string) => `/payments/admin/topups/${encodeURIComponent(id)}`
 
 function ensureSuccess(body: ApiResponse<unknown>) {
@@ -104,5 +108,35 @@ export const adminApi = {
       { signal }
     )
     ensureSuccess(res.data)
+  },
+
+  /** GET /api/admin/merchants?page&limit&status&search */
+  async getMerchantList(params?: AdminMerchantListParams, signal?: AbortSignal): Promise<AdminMerchantPage> {
+    const res = await api.get<ApiResponse<AdminMerchantPage>>('/admin/merchants', {
+      params: {
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 10,
+        status: params?.status || undefined,
+        search: params?.search?.trim() || undefined
+      },
+      signal
+    })
+    return unwrap(res.data)
+  },
+
+  /** POST /api/admin/merchants/:merchantId/review */
+  async reviewMerchant(
+    merchantId: string,
+    status: 'APPROVED' | 'REJECTED',
+    detail?: string,
+    signal?: AbortSignal
+  ): Promise<AdminMerchantItem> {
+    const trimmed = detail?.trim()
+    const res = await api.post<ApiResponse<AdminMerchantItem>>(
+      `${merchantPath(merchantId)}/review`,
+      trimmed ? { status, detail: trimmed } : { status },
+      { signal }
+    )
+    return unwrap(res.data)
   }
 }

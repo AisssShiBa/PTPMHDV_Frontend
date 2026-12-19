@@ -1,6 +1,7 @@
 // Feature: admin — the only public entry point for this feature.
 export { AdminDashboard } from './components/AdminDashboard'
 export { AdminKycManager } from './components/AdminKycManager'
+export { AdminMerchantManager } from './components/AdminMerchantManager'
 export { AdminTopupManager } from './components/AdminTopupManager'
 export { AdminKycDocumentsViewer } from './components/AdminKycDocumentsViewer'
 export { AdminReconciliation } from './reconciliation/components/AdminReconciliation'
@@ -30,6 +31,8 @@ export {
   useKycDocuments,
   useReviewKyc,
   useChangeKycTier,
+  useAdminMerchantList,
+  useReviewMerchant,
   useAdminTopups,
   useApproveTopup,
   useRejectTopup
@@ -41,7 +44,11 @@ export type {
   AdminKycItem,
   AdminKycListParams,
   AdminKycPage,
+  AdminMerchantItem,
+  AdminMerchantListParams,
+  AdminMerchantPage,
+  AdminMerchantStatus,
   AdminTopup,
   AdminTopupStatus
 } from './types/admin.types'
-export { kycReviewSchema, kycTierSchema, topupRejectSchema } from './schemas/admin.schema'
+export { kycReviewSchema, kycTierSchema, merchantReviewSchema, topupRejectSchema } from './schemas/admin.schema'

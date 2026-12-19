@@ -6,6 +6,9 @@ import type {
   AdminKycItem,
   AdminKycListParams,
   AdminKycPage,
+  AdminMerchantItem,
+  AdminMerchantListParams,
+  AdminMerchantPage,
   AdminTopup
 } from '../types/admin.types'
 
@@ -15,6 +18,8 @@ export const adminKeys = {
   kyc: () => [...adminKeys.all, 'kyc'] as const,
   kycList: (params?: AdminKycListParams) => [...adminKeys.kyc(), 'list', params ?? {}] as const,
   kycDocuments: (userId: string) => [...adminKeys.kyc(), 'documents', userId] as const,
+  merchants: () => [...adminKeys.all, 'merchants'] as const,
+  merchantList: (params?: AdminMerchantListParams) => [...adminKeys.merchants(), 'list', params ?? {}] as const,
   topups: () => [...adminKeys.all, 'topups'] as const,
   topupList: (status?: string) => [...adminKeys.topups(), 'list', status || 'ALL'] as const
 }
@@ -115,6 +120,33 @@ export function useRejectTopup() {
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: adminKeys.topups() }),
+        queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() })
+      ])
+  })
+}
+
+/** GET /api/admin/merchants */
+export function useAdminMerchantList(params?: AdminMerchantListParams, options?: { enabled?: boolean }) {
+  return useQuery<AdminMerchantPage, Error>({
+    queryKey: adminKeys.merchantList(params),
+    queryFn: ({ signal }) => adminApi.getMerchantList(params, signal),
+    staleTime: 10_000,
+    enabled: options?.enabled !== false
+  })
+}
+
+/** POST /api/admin/merchants/:merchantId/review */
+export function useReviewMerchant() {
+  const queryClient = useQueryClient()
+  return useMutation<
+    AdminMerchantItem,
+    Error,
+    { merchantId: string; status: 'APPROVED' | 'REJECTED'; detail?: string }
+  >({
+    mutationFn: ({ merchantId, status, detail }) => adminApi.reviewMerchant(merchantId, status, detail),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: adminKeys.merchants() }),
         queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() })
       ])
   })

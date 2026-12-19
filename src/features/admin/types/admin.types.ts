@@ -73,6 +73,35 @@ export interface AdminKycDocuments {
   expiresAt: string
 }
 
+export type AdminMerchantStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+
+/** Một đối tác trong GET /api/admin/merchants (dữ liệu từ merchant-service). */
+export interface AdminMerchantItem {
+  id: string
+  ownerId: string
+  businessName: string
+  taxId: string | null
+  bankAccount: string | null
+  status: AdminMerchantStatus
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminMerchantPage {
+  content: AdminMerchantItem[]
+  page: number
+  limit: number
+  totalElements: number
+  totalPages: number
+}
+
+export interface AdminMerchantListParams {
+  page?: number
+  limit?: number
+  status?: AdminMerchantStatus
+  search?: string
+}
+
 export type AdminTopupStatus =
   | 'PENDING'
   | 'PROCESSING'

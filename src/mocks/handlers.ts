@@ -66,6 +66,13 @@ export const handlers = [
   }),
 
   // 3. Auth Verify PIN (/api/auth/pin/verify & /api/auth/verify-pin)
+  http.get('*/api/auth/pin/status', () =>
+    HttpResponse.json({
+      success: true,
+      data: { hasPin: true, isLocked: false, remainingLockSeconds: 0 }
+    })
+  ),
+
   http.post('*/api/auth/pin/verify', async ({ request }) => {
     const body = (await request.json().catch(() => ({}))) as { pin?: string; paymentId?: string; amount?: string }
 
