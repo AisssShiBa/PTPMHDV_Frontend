@@ -113,6 +113,23 @@ function typePin() {
 }
 
 describe('utilities checkout -> PIN -> confirm', () => {
+  it('mặc định điền số điện thoại tài khoản ở phần nạp điện thoại và cho phép người dùng sửa', async () => {
+    useAuthStore.setState({
+      user: { ...MOCK_USER, id: MOCK_USER.id, phone: '0912345678' },
+      accessToken: 'synthetic-access-token',
+      initialized: true
+    })
+    server.use(http.get(WALLET, () => wallet('500000')))
+
+    await view()
+
+    const phoneInput = screen.getByLabelText('Số điện thoại người nhận') as HTMLInputElement
+    expect(phoneInput.value).toBe('0912345678')
+
+    fireEvent.change(phoneInput, { target: { value: '0987654321' } })
+    expect(phoneInput.value).toBe('0987654321')
+  })
+
   it('binds PIN to the server order and leaks the token only in the confirm header', async () => {
     const checkoutKeys: string[] = []
     let verifyBody: Record<string, unknown> | undefined
