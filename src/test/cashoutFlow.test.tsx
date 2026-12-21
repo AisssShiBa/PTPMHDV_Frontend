@@ -90,6 +90,9 @@ const view = (path = '/app/withdraw') =>
     </QueryClientProvider>,
   )
 async function create() {
+  fireEvent.change(screen.getByLabelText('Số tiền rút (VND)'), {
+    target: { value: '100000' },
+  })
   fireEvent.click(screen.getByRole('button', { name: 'Tạo lệnh rút mô phỏng' }))
   await screen.findByRole('button', { name: 'Xác nhận bằng PIN' })
 }
@@ -103,18 +106,20 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
     const api = vi.spyOn(fundingApi, 'createCashOut')
     view()
     fireEvent.change(screen.getByLabelText('Số tiền rút (VND)'), {
-      target: { value: '0' },
+      target: { value: '9999' },
     })
     fireEvent.click(
       screen.getByRole('button', { name: 'Tạo lệnh rút mô phỏng' }),
     )
-    await screen.findByText('Số tiền rút phải lớn hơn 0.')
+    await screen.findByText('Số tiền rút tối thiểu là 10.000 VND.')
     expect(api).not.toHaveBeenCalled()
   })
   it('creates only once for two submits and never treats REQUESTED as paid', async () => {
     const confirm = vi.spyOn(fundingApi, 'confirmCashOut')
     view()
-    const form = screen.getByLabelText('Số tiền rút (VND)').closest('form')!
+    const input = screen.getByLabelText('Số tiền rút (VND)')
+    fireEvent.change(input, { target: { value: '100000' } })
+    const form = input.closest('form')!
     fireEvent.submit(form)
     fireEvent.submit(form)
     await screen.findByText('Lệnh đã tạo, chưa xác nhận rút tiền')
@@ -240,6 +245,9 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
       }),
     )
     view()
+    fireEvent.change(screen.getByLabelText('Số tiền rút (VND)'), {
+      target: { value: '100000' },
+    })
     fireEvent.click(
       screen.getByRole('button', { name: 'Tạo lệnh rút mô phỏng' }),
     )

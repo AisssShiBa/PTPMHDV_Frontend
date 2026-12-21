@@ -11,8 +11,9 @@ import type { TransferStep } from '../components/TransferSteps'
 
 interface TransferFlowInput {
   ownerId: string
+  senderName?: string
   availableBalance: string
-  recipient: { authUserId: string; maskedName: string } | null
+  recipient: { authUserId: string; fullName?: string | null; maskedName: string } | null
   recipientQuery: string
   onRecipientChange: (value: string) => void
 }
@@ -21,10 +22,17 @@ interface ReceiptSnapshot extends TransferReceiptData {
   ownerId: string
 }
 
-function useFlowState() {
+function buildDefaultTransferMessage(senderName?: string) {
+  const normalized = senderName?.trim()
+  return normalized
+    ? `${normalized} DA CHUYEN KHOAN TU VI FINVAULT`
+    : 'DA CHUYEN KHOAN TU VI FINVAULT'
+}
+
+function useFlowState(defaultMessage: string) {
   const [formStep, setFormStep] = useState<1 | 2>(1)
-  const [amount, setAmount] = useState('50000')
-  const [message, setMessage] = useState('Chuyển tiền FinVault')
+  const [amount, setAmount] = useState('')
+  const [message, setMessage] = useState(defaultMessage)
   const [pinModalOpen, setPinModalOpen] = useState(false)
   const [pinDismissed, setPinDismissed] = useState(false)
   const [receipt, setReceipt] = useState<ReceiptSnapshot | null>(null)
@@ -99,7 +107,7 @@ function formActions(input: TransferFlowInput, state: FlowState, core: TransferC
   }
   const handleRecipientChange = (value: string) => {
     if (!canEdit()) return
-    input.onRecipientChange(value)
+    input.onRecipientChange(value.replace(/\D/g, ''))
     quoteFlow.resetQuote()
   }
   const handleMessageChange = (value: string) => { if (canEdit()) state.setMessage(value) }
@@ -120,8 +128,8 @@ function formActions(input: TransferFlowInput, state: FlowState, core: TransferC
     if (!canEdit()) return
     state.setFormStep(1)
     quoteFlow.resetQuote()
-    state.setAmount('50000')
-    state.setMessage('Chuyển tiền FinVault')
+    state.setAmount('')
+    state.setMessage(buildDefaultTransferMessage(input.senderName))
     state.setReceipt(null)
     state.setPinDismissed(false)
     state.setPinModalOpen(false)
@@ -138,8 +146,8 @@ function paymentActions(input: TransferFlowInput, state: FlowState, core: Transf
     if (!result) return
     const snapshot: ReceiptSnapshot = {
       ownerId: input.ownerId, id: result.id, timestamp: new Date().toISOString(),
-      recipientName: input.recipient?.maskedName || 'Người nhận', recipientPhone: input.recipientQuery,
-      amount: result.amount, fee: core.quoteFlow.quote?.fee ?? '0', message: state.message.trim() || 'Chuyển tiền FinVault'
+      recipientName: input.recipient?.fullName || input.recipient?.maskedName || 'Người nhận', recipientPhone: input.recipientQuery,
+      amount: result.amount, fee: core.quoteFlow.quote?.fee ?? '0', message: state.message.trim() || buildDefaultTransferMessage(input.senderName)
     }
     state.setReceipt(previous => previous?.ownerId === input.ownerId && previous.id === result.id ? previous : snapshot)
     if (result.status !== 'PENDING' || Date.parse(result.holdExpiresAt) <= Date.now()) return
@@ -156,7 +164,8 @@ function paymentActions(input: TransferFlowInput, state: FlowState, core: Transf
 }
 
 export function useTransferFlow(input: TransferFlowInput) {
-  const state = useFlowState()
+  const defaultMessage = buildDefaultTransferMessage(input.senderName)
+  const state = useFlowState(defaultMessage)
   const core = useTransferCore(input, state)
   return {
     amount: state.amount, message: state.message,

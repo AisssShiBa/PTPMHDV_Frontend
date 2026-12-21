@@ -1,12 +1,13 @@
 import { z } from 'zod'
 
-export const recipientQuerySchema = z.string().trim().min(1, 'Vui lòng nhập email hoặc số điện thoại người nhận.')
+export const recipientQuerySchema = z.string().trim().min(1, 'Vui lòng nhập số tài khoản (SĐT) hoặc email người nhận.')
   .max(254, 'Thông tin tra cứu tối đa 254 ký tự.')
   .refine((value) => z.email().safeParse(value).success || /^\+?\d[\d ().-]{3,28}\d$/.test(value),
-    'Vui lòng nhập email đầy đủ hoặc số điện thoại hợp lệ.')
+    'Vui lòng nhập số điện thoại (STK) hoặc email hợp lệ.')
 
 export const recipientSchema = z.object({
   authUserId: z.uuid(),
+  fullName: z.string().trim().min(1).max(200).optional().nullable(),
   maskedName: z.string().trim().min(1).max(200)
 })
 export type Recipient = z.infer<typeof recipientSchema>

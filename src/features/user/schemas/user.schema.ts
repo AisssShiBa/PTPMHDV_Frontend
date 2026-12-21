@@ -1,18 +1,18 @@
 import { z } from 'zod'
+import { toUnsignedUpperName } from '@/lib/format'
 import type { UpdateUserDto, UserProfile } from '../types/user.types'
 
-const fields = ['fullName', 'phone', 'address'] as const
-type ProfileValues = Pick<UserProfile, 'fullName' | 'phone' | 'address'>
+const fields = ['fullName', 'phone'] as const
+type ProfileValues = Pick<UserProfile, 'fullName' | 'phone'>
 
 export function profileDefaults(profile: ProfileValues) {
-  return { fullName: profile.fullName ?? '', phone: profile.phone ?? '', address: profile.address ?? '' }
+  return { fullName: toUnsignedUpperName(profile.fullName), phone: profile.phone ?? '' }
 }
 
 export function createProfileSchema(profile: ProfileValues) {
   return z.object({
     fullName: z.string().trim().max(200, 'Họ tên tối đa 200 ký tự.'),
-    phone: z.string().trim().max(30, 'Số điện thoại tối đa 30 ký tự.'),
-    address: z.string().trim().max(500, 'Địa chỉ tối đa 500 ký tự.')
+    phone: z.string().trim().max(30, 'Số điện thoại tối đa 30 ký tự.')
   }).superRefine((values, context) => {
     for (const field of fields) {
       if (profile[field] && !values[field]) {
@@ -27,8 +27,9 @@ export type ProfileFormValues = z.infer<ReturnType<typeof createProfileSchema>>
 export function buildProfileUpdate(profile: ProfileValues, values: ProfileFormValues): UpdateUserDto {
   const payload: UpdateUserDto = {}
   for (const field of fields) {
-    const value = values[field].trim()
-    if (value && value !== (profile[field] ?? '')) payload[field] = value
+    const value = field === 'fullName' ? toUnsignedUpperName(values[field]) : values[field].trim()
+    const current = field === 'fullName' ? toUnsignedUpperName(profile[field]) : (profile[field] ?? '')
+    if (value && value !== current) payload[field] = value
   }
   return payload
 }

@@ -17,6 +17,7 @@ export function useRecipientLookup(authUserId: string) {
   const [retryAt, setRetryAt] = useState(() => cooldowns.get(authUserId) ?? 0)
   const [now, setNow] = useState(Date.now)
   const request = useRef<AbortController | null>(null)
+  const lastLookedUp = useRef('')
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000))
 
   useEffect(() => () => request.current?.abort(), [authUserId])
@@ -34,10 +35,13 @@ export function useRecipientLookup(authUserId: string) {
 
   const changeQuery = (value: string) => {
     request.current?.abort(); request.current = null
+    lastLookedUp.current = ''
     setQuery(value); setRecipient(null); setError(''); setLoading(false)
   }
   const lookup = async () => {
     if (request.current || (cooldowns.get(authUserId) ?? 0) > Date.now()) return
+    const trimmed = query.trim()
+    lastLookedUp.current = trimmed
     const parsed = recipientQuerySchema.safeParse(query)
     setRecipient(null); setError('')
     if (!parsed.success) { setError(parsed.error.issues[0].message); return }
@@ -65,5 +69,10 @@ export function useRecipientLookup(authUserId: string) {
       if (request.current === controller) { request.current = null; setLoading(false) }
     }
   }
-  return { query, changeQuery, recipient, error, loading, remaining, lookup }
+  const autoLookup = () => {
+    const trimmed = query.trim()
+    if (!trimmed || recipient || loading || remaining > 0 || lastLookedUp.current === trimmed) return
+    void lookup()
+  }
+  return { query, changeQuery, recipient, error, loading, remaining, lookup, autoLookup }
 }

@@ -12,13 +12,14 @@ import {
   TransferSteps
 } from '@/features/payment'
 import { useRecipientLookup } from '@/features/user'
-import { formatVnd } from '@/lib/format'
+import { formatVnd, toUnsignedUpperName } from '@/lib/format'
 import { toast } from 'sonner'
 
 export function TransferPage() {
   const navigate = useNavigate()
   const { user } = useAuthStore()
   const authUserId = user?.id || ''
+  const senderName = toUnsignedUpperName([user?.lastName, user?.firstName].filter(Boolean).join(' '))
 
   // Số dư ví thực tế từ GET /api/wallets/me
   const { data: wallet } = useWalletMe()
@@ -32,8 +33,10 @@ export function TransferPage() {
     error: recipientError,
     loading: isLookingUp,
     remaining: cooldownRemaining,
-    lookup: triggerLookup
+    lookup: triggerLookup,
+    autoLookup: triggerAutoLookup
   } = useRecipientLookup(authUserId)
+  const recipientDisplayName = recipient?.fullName || recipient?.maskedName || null
 
   const [copiedTxn, setCopiedTxn] = useState(false)
   const {
@@ -45,6 +48,7 @@ export function TransferPage() {
     handleStartCheckout, handlePinSuccess, handlePinCancel, setPinModalOpen
   } = useTransferFlow({
     ownerId: authUserId,
+    senderName,
     availableBalance,
     recipient,
     recipientQuery,
@@ -97,12 +101,13 @@ export function TransferPage() {
         <TransferForm
           recipient={{
             query: recipientQuery,
-            name: recipient?.maskedName ?? null,
+            name: recipientDisplayName,
             error: recipientError,
             loading: isLookingUp,
             cooldown: cooldownRemaining,
             onChange: handleRecipientChange,
-            onLookup: triggerLookup
+            onLookup: triggerLookup,
+            onAutoLookup: triggerAutoLookup
           }}
           transfer={{
             amount,
@@ -125,7 +130,7 @@ export function TransferPage() {
           quote={quote}
           countdown={quoteCountdown}
           details={{
-            recipientName: recipient?.maskedName ?? 'Người nhận',
+            recipientName: recipientDisplayName ?? 'Người nhận',
             recipientQuery,
             availableBalance,
             message
@@ -178,7 +183,7 @@ export function TransferPage() {
           open={pinOpen}
           onOpenChange={setPinModalOpen}
           title="Xác thực mã PIN giao dịch"
-          description={`Xác nhận chuyển ${formatVnd(checkoutPayment.amount)} tới ${recipient?.maskedName || 'người nhận'}.`}
+          description={`Xác nhận chuyển ${formatVnd(checkoutPayment.amount)} tới ${recipientDisplayName || 'người nhận'}.`}
           paymentId={checkoutPayment.id}
           amount={checkoutPayment.amount}
           onSuccess={handlePinSuccess}

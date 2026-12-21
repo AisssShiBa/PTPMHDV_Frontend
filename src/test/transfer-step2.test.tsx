@@ -57,9 +57,10 @@ describe('TransferPage Bước 2 - Checkout, PIN, Confirm [K19-2]', () => {
   }
 
   async function reachCheckout() {
-    fireEvent.change(screen.getByPlaceholderText(/Ví dụ: 0912345678/), { target: { value: '0981234567' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.change(screen.getByPlaceholderText(/Nhập số tài khoản/), { target: { value: '0981234567' } })
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
     await screen.findAllByText('Người nhận thử nghiệm')
+    fireEvent.change(screen.getByPlaceholderText('0 đ'), { target: { value: '50000' } })
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục kiểm tra/ }))
     await screen.findByText('Xác nhận báo giá chuyển tiền')
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận chuyển tiền/ }))
@@ -320,15 +321,16 @@ describe('TransferPage Bước 2 - Checkout, PIN, Confirm [K19-2]', () => {
     renderWithProviders(<TransferPage />)
 
     // Bước 1: Tra cứu người nhận
-    const recipientInput = screen.getByPlaceholderText(/Ví dụ: 0912345678/)
+    const recipientInput = screen.getByPlaceholderText(/Nhập số tài khoản/)
     fireEvent.change(recipientInput, { target: { value: '0988888888' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
 
     await waitFor(() => {
       expect(screen.getAllByText('Bình Nguyễn').length).toBeGreaterThan(0)
     })
 
     // Lấy báo giá để chuyển sang Bước 2
+    fireEvent.change(screen.getByPlaceholderText('0 đ'), { target: { value: '50000' } })
     const quoteBtn = screen.getByRole('button', { name: /Tiếp tục kiểm tra/ })
     fireEvent.click(quoteBtn)
 
@@ -349,7 +351,7 @@ describe('TransferPage Bước 2 - Checkout, PIN, Confirm [K19-2]', () => {
       expect(capturedCheckoutBody).toEqual({
         destinationUserId: receiverUserId,
         amount: '50000',
-        note: 'Chuyển tiền FinVault'
+        note: 'NGUYEN AN DA CHUYEN KHOAN TU VI FINVAULT'
       })
     })
 
@@ -482,9 +484,10 @@ describe('TransferPage Bước 2 - Checkout, PIN, Confirm [K19-2]', () => {
     renderWithProviders(<TransferPage />)
 
     // Lookup & Quote
-    fireEvent.change(screen.getByPlaceholderText(/Ví dụ: 0912345678/), { target: { value: '0977777777' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.change(screen.getByPlaceholderText(/Nhập số tài khoản/), { target: { value: '0977777777' } })
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
     await waitFor(() => expect(screen.getAllByText('Chi Nguyễn').length).toBeGreaterThan(0))
+    fireEvent.change(screen.getByPlaceholderText('0 đ'), { target: { value: '50000' } })
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục kiểm tra/ }))
     await waitFor(() => expect(screen.getByText('Xác nhận báo giá chuyển tiền')).toBeDefined())
 
@@ -624,9 +627,10 @@ describe('TransferPage Bước 2 - Checkout, PIN, Confirm [K19-2]', () => {
     renderWithProviders(<TransferPage />)
 
     // Lookup & Quote
-    fireEvent.change(screen.getByPlaceholderText(/Ví dụ: 0912345678/), { target: { value: '0966666666' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.change(screen.getByPlaceholderText(/Nhập số tài khoản/), { target: { value: '0966666666' } })
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
     await waitFor(() => expect(screen.getAllByText('Dũng Lê').length).toBeGreaterThan(0))
+    fireEvent.change(screen.getByPlaceholderText('0 đ'), { target: { value: '50000' } })
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục kiểm tra/ }))
     await waitFor(() => expect(screen.getByText('Xác nhận báo giá chuyển tiền')).toBeDefined())
 

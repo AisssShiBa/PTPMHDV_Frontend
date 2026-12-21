@@ -76,7 +76,7 @@ export function WalletDashboard() {
   const handleCopyWalletId = () => {
     navigator.clipboard.writeText(walletDisplayId)
     setCopied(true)
-    toast.success('Đã sao chép mã ví FinVault')
+    toast.success('Đã sao chép số tài khoản FinVault')
     setTimeout(() => setCopied(false), 2000)
   }
 
@@ -133,9 +133,9 @@ export function WalletDashboard() {
                   type="button"
                   onClick={handleCopyWalletId}
                   className="inline-flex items-center gap-1.5 text-xs text-white/80 hover:text-white bg-white/10 hover:bg-white/15 px-3 py-1.5 rounded-lg border border-white/10 transition-colors cursor-pointer"
-                  title="Bấm để sao chép mã ví"
+                  title="Bấm để sao chép số tài khoản"
                 >
-                  <span className="max-w-[140px] truncate">{walletDisplayId}</span>
+                  <span className="max-w-[180px] truncate font-mono">STK: {walletDisplayId}</span>
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
                 </button>
               </div>

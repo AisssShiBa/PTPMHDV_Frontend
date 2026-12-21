@@ -128,9 +128,9 @@ describe('Topup create UI (MSW contract only)', () => {
       .mockImplementation(() => {})
     const local = vi.spyOn(Storage.prototype, 'setItem')
     view(<TopupForm />)
-    const form = screen
-      .getByLabelText('Nhập số tiền nạp (VND)')
-      .closest('form')!
+    const amountInput = screen.getByLabelText('Nhập số tiền nạp (VND)')
+    fireEvent.change(amountInput, { target: { value: '100000' } })
+    const form = amountInput.closest('form')!
     fireEvent.submit(form)
     fireEvent.submit(form)
     await waitFor(() => expect(posts).toBe(1))
@@ -159,6 +159,9 @@ describe('Topup create UI (MSW contract only)', () => {
     })
     const navigate = vi.spyOn(topupNavigation, 'redirect')
     view(<TopupForm />)
+    fireEvent.change(screen.getByLabelText('Nhập số tiền nạp (VND)'), {
+      target: { value: '100000' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục tới VNPAY' }))
     expect(
       await screen.findByRole('link', { name: 'Kiểm tra lệnh vừa tạo' }),
@@ -173,6 +176,9 @@ describe('Topup create UI (MSW contract only)', () => {
       .spyOn(fundingApi, 'createTopup')
       .mockRejectedValue(new FundingError('FUNDING_TIMEOUT', true))
     view(<TopupForm />)
+    fireEvent.change(screen.getByLabelText('Nhập số tiền nạp (VND)'), {
+      target: { value: '100000' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục tới VNPAY' }))
     await screen.findByText(
       'Chưa rõ yêu cầu đã được tạo hay chưa. Kiểm tra lịch sử trước khi thực hiện giao dịch khác.',
@@ -185,6 +191,9 @@ describe('Topup create UI (MSW contract only)', () => {
   it('clears an old account unknown intent when the account changes', async () => {
     vi.spyOn(fundingApi, 'createTopup').mockRejectedValue(new FundingError('FUNDING_TIMEOUT', true))
     view(<TopupForm />)
+    fireEvent.change(screen.getByLabelText('Nhập số tiền nạp (VND)'), {
+      target: { value: '100000' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục tới VNPAY' }))
     await screen.findByText('Chưa rõ yêu cầu đã được tạo hay chưa. Kiểm tra lịch sử trước khi thực hiện giao dịch khác.')
     act(() => { useAuthStore.setState({ user: { ...MOCK_USER, id } }) })
@@ -207,6 +216,9 @@ describe('Topup create UI (MSW contract only)', () => {
       ),
     )
     view(<TopupForm />)
+    fireEvent.change(screen.getByLabelText('Nhập số tiền nạp (VND)'), {
+      target: { value: '100000' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục tới VNPAY' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Mã yêu cầu: trace-401',

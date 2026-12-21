@@ -161,13 +161,18 @@ function renderPhone(controller: FormController) {
           disabled={controller.busy}
           autoComplete="tel"
           aria-invalid={Boolean(error)}
-          aria-describedby={error ? 'signup-phone-error' : undefined}
+          aria-describedby={error ? 'signup-phone-error' : 'signup-phone-help'}
           {...controller.form.register('phone')}
         />
       </div>
-      {error && (
+      {error ? (
         <p id="signup-phone-error" role="alert" className="text-xs text-destructive font-medium mt-1">
           {error.message}
+        </p>
+      ) : (
+        <p id="signup-phone-help" className="text-[11px] text-muted-foreground flex items-center gap-1 mt-1">
+          <Info aria-hidden="true" className="h-3 w-3 text-primary shrink-0" />
+          <span>Số điện thoại đăng ký sẽ được dùng làm số tài khoản (STK) mặc định.</span>
         </p>
       )}
     </div>
