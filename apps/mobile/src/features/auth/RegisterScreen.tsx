@@ -67,7 +67,7 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
     } catch (error) {
       if (activeRef.current) {
         if (error instanceof ApiError && error.code === 'DUPLICATE_RESOURCE') {
-          setErrorMessage('Email hoặc tên đăng nhập đã được sử dụng. Vui lòng kiểm tra lại hoặc đăng nhập.')
+          setErrorMessage('Số điện thoại, Gmail hoặc tên đăng nhập đã được sử dụng. Vui lòng kiểm tra lại hoặc đăng nhập.')
         } else if (error instanceof ApiError && (error.isTimeout || error.isNetwork)) {
           setErrorMessage('Chưa xác nhận được kết quả đăng ký. Kiểm tra kết nối và thử đăng nhập nếu yêu cầu trước đó có thể đã được xử lý.')
         } else {
@@ -151,6 +151,35 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
               testID="register-first-name"
             />
             <TextField
+              label="Số điện thoại"
+              value={values.phone}
+              onChangeText={(value) => update('phone', value)}
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              textContentType="telephoneNumber"
+              maxLength={10}
+              hint="Đúng 10 chữ số, bắt đầu bằng số 0."
+              placeholder="Ví dụ: 0912345678"
+              disabled={pending}
+              error={errors.phone}
+              testID="register-phone"
+            />
+            <TextField
+              label="Gmail"
+              value={values.email}
+              onChangeText={(value) => update('email', value)}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
+              hint="Chỉ chấp nhận địa chỉ @gmail.com."
+              placeholder="vidu@gmail.com"
+              disabled={pending}
+              error={errors.email}
+              testID="register-email"
+            />
+            <TextField
               label="Tên đăng nhập"
               value={values.username}
               onChangeText={(value) => update('username', value)}
@@ -164,20 +193,6 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
               disabled={pending}
               error={errors.username}
               testID="register-username"
-            />
-            <TextField
-              label="Email"
-              value={values.email}
-              onChangeText={(value) => update('email', value)}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              autoComplete="email"
-              textContentType="emailAddress"
-              placeholder="vidu@email.com"
-              disabled={pending}
-              error={errors.email}
-              testID="register-email"
             />
             <TextField
               label="Mật khẩu"

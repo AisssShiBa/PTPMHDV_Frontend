@@ -104,7 +104,7 @@ type RefreshResult =
 
 const localizedMessages: Record<string, string> = {
   DUPLICATE_RESOURCE: 'Thông tin đã tồn tại. Vui lòng kiểm tra lại.',
-  INVALID_CREDENTIALS: 'Tên đăng nhập hoặc mật khẩu không đúng.',
+  INVALID_CREDENTIALS: 'Số điện thoại, tên đăng nhập hoặc mật khẩu không đúng.',
   INVALID_GATEWAY_TOKEN: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   NOT_FOUND: 'Không tìm thấy dữ liệu. Vui lòng thử tải lại.',
   VALIDATION_ERROR: 'Thông tin chưa hợp lệ. Vui lòng kiểm tra các trường và thử lại.',

@@ -1,4 +1,8 @@
+export const PHONE_REGEX = /^0\d{9}$/
+export const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i
+
 export type RegistrationPayload = {
+  phone: string
   email: string
   username: string
   firstName: string
@@ -10,6 +14,7 @@ export type RegistrationValues = RegistrationPayload & { confirmPassword: string
 export type RegistrationErrors = Partial<Record<keyof RegistrationValues, string>>
 
 export const emptyRegistrationValues: RegistrationValues = {
+  phone: '',
   email: '',
   username: '',
   firstName: '',
@@ -20,7 +25,8 @@ export const emptyRegistrationValues: RegistrationValues = {
 
 export function registrationPayload(values: RegistrationValues): RegistrationPayload {
   return {
-    email: values.email.trim(),
+    phone: values.phone.trim(),
+    email: values.email.trim().toLowerCase(),
     username: values.username.trim(),
     firstName: values.firstName.trim(),
     lastName: values.lastName.trim(),
@@ -33,8 +39,11 @@ export function validateRegistration(values: RegistrationValues): RegistrationEr
   const errors: RegistrationErrors = {}
 
   // This is an early format check; the backend remains the final validator.
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) {
-    errors.email = 'Nhập địa chỉ email hợp lệ.'
+  if (!PHONE_REGEX.test(payload.phone)) {
+    errors.phone = 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.'
+  }
+  if (!GMAIL_REGEX.test(payload.email)) {
+    errors.email = 'Vui lòng nhập địa chỉ Gmail hợp lệ (@gmail.com).'
   }
   if (payload.username.length < 3 || payload.username.length > 50) {
     errors.username = 'Tên đăng nhập phải có từ 3 đến 50 ký tự.'
