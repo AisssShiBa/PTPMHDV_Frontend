@@ -72,11 +72,10 @@ describe('TransferPage Bước 1 - K19-1', () => {
 
     renderWithProviders(<TransferPage />)
 
-    const recipientInput = screen.getByPlaceholderText(/Ví dụ: 0912345678/)
+    const recipientInput = screen.getByPlaceholderText(/Nhập số tài khoản/)
     fireEvent.change(recipientInput, { target: { value: '0912345678' } })
 
-    const lookupBtn = screen.getByRole('button', { name: /Kiểm tra/ })
-    fireEvent.click(lookupBtn)
+    fireEvent.blur(recipientInput)
 
     await waitFor(() => {
       expect(screen.getAllByText('Trần V** B***').length).toBeGreaterThan(0)
@@ -118,11 +117,10 @@ describe('TransferPage Bước 1 - K19-1', () => {
 
     renderWithProviders(<TransferPage />)
 
-    const recipientInput = screen.getByPlaceholderText(/Ví dụ: 0912345678/)
+    const recipientInput = screen.getByPlaceholderText(/Nhập số tài khoản/)
     fireEvent.change(recipientInput, { target: { value: '0999999999' } })
 
-    const lookupBtn = screen.getByRole('button', { name: /Kiểm tra/ })
-    fireEvent.click(lookupBtn)
+    fireEvent.blur(recipientInput)
 
     await waitFor(() => {
       expect(
@@ -165,11 +163,10 @@ describe('TransferPage Bước 1 - K19-1', () => {
 
     renderWithProviders(<TransferPage />)
 
-    const recipientInput = screen.getByPlaceholderText(/Ví dụ: 0912345678/)
+    const recipientInput = screen.getByPlaceholderText(/Nhập số tài khoản/)
     fireEvent.change(recipientInput, { target: { value: '0912345678' } })
 
-    const lookupBtn = screen.getByRole('button', { name: /Kiểm tra/ })
-    fireEvent.click(lookupBtn)
+    fireEvent.blur(recipientInput)
 
     await waitFor(() => {
       expect(screen.getByText(/Bạn đang thao tác quá nhanh/)).toBeDefined()
@@ -195,7 +192,7 @@ describe('TransferPage Bước 1 - K19-1', () => {
 
     renderWithProviders(<TransferPage />)
 
-    const amountInput = screen.getByPlaceholderText('0') as HTMLInputElement
+    const amountInput = screen.getByPlaceholderText('0 đ') as HTMLInputElement
     fireEvent.change(amountInput, { target: { value: '500abc' } })
     expect(amountInput.value).toBe('500')
 
@@ -254,16 +251,16 @@ describe('TransferPage Bước 1 - K19-1', () => {
     renderWithProviders(<TransferPage />)
 
     // Nhập và tìm người nhận
-    const recipientInput = screen.getByPlaceholderText(/Ví dụ: 0912345678/)
+    const recipientInput = screen.getByPlaceholderText(/Nhập số tài khoản/)
     fireEvent.change(recipientInput, { target: { value: '0987654321' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
 
     await waitFor(() => {
       expect(screen.getAllByText('Lê H*** K***').length).toBeGreaterThan(0)
     })
 
     // Nhập số tiền 60.000
-    const amountInput = screen.getByPlaceholderText('0')
+    const amountInput = screen.getByPlaceholderText('0 đ')
     fireEvent.change(amountInput, { target: { value: '60000' } })
 
     // Bấm Tiếp tục
@@ -332,12 +329,12 @@ describe('TransferPage Bước 1 - K19-1', () => {
 
     renderWithProviders(<TransferPage />)
 
-    fireEvent.change(screen.getByPlaceholderText(/Ví dụ: 0912345678/), { target: { value: '0912345678' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.change(screen.getByPlaceholderText(/Nhập số tài khoản/), { target: { value: '0912345678' } })
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
 
     await waitFor(() => expect(screen.getAllByText('Trần B').length).toBeGreaterThan(0))
 
-    fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '600000' } })
+    fireEvent.change(screen.getByPlaceholderText('0 đ'), { target: { value: '600000' } })
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục kiểm tra/ }))
 
     await waitFor(() => {
@@ -404,6 +401,65 @@ describe('TransferPage Bước 1 - K19-1', () => {
     await waitFor(() => {
       expect(screen.getByText(/Vượt quá hạn mức giao dịch trong tháng/)).toBeDefined()
       expect(screen.getByText(/Trong tháng này bạn chỉ còn lại 200\.000 ₫/)).toBeDefined()
+    })
+  })
+
+  it('nhập SĐT rồi bấm qua ô nhập số tiền sẽ tự động tra cứu và hiển thị họ và tên đầy đủ, ô số tiền hiện "Nhập số tiền" và lời nhắn dùng textarea', async () => {
+    const userId = 'user-auto-lookup-uuid'
+    useAuthStore.setState({
+      user: {
+        id: userId,
+        username: 'annguyen',
+        phone: '0901234567',
+        email: 'an@demo.vn',
+        firstName: 'An',
+        lastName: 'Nguyễn',
+        role: 'USER',
+        kycTier: 1,
+        balance: '1250000'
+      },
+      accessToken: 'token',
+      initialized: true
+    })
+
+    server.use(
+      http.get('*/api/wallets/me', () =>
+        HttpResponse.json({
+          success: true,
+          data: { id: 'wallet-auto', userId, balance: '1250000', availableBalance: '1250000', heldBalance: '0', kycTier: 1 }
+        })
+      ),
+      http.get('*/api/users/lookup', ({ request }) => {
+        const q = new URL(request.url).searchParams.get('q')
+        expect(q).toBe('0987654321')
+        return HttpResponse.json({
+          success: true,
+          data: {
+            authUserId: '88888888-8888-4888-8888-888888888888',
+            fullName: 'Nguyễn Văn Bình',
+            maskedName: 'Nguyễn V. B.'
+          }
+        })
+      })
+    )
+
+    renderWithProviders(<TransferPage />)
+
+    const recipientInput = screen.getByPlaceholderText(/Nhập số tài khoản/)
+    const amountInput = screen.getByPlaceholderText('0 đ')
+    const messageInput = screen.getByLabelText('Lời nhắn tới người nhận')
+
+    expect(messageInput.tagName).toBe('TEXTAREA')
+    expect(screen.queryByRole('button', { name: /^Kiểm tra$/ })).toBeNull()
+
+    fireEvent.change(recipientInput, { target: { value: '0987abc654-321!@#' } })
+    expect((recipientInput as HTMLInputElement).value).toBe('0987654321')
+    fireEvent.blur(recipientInput)
+    fireEvent.focus(amountInput)
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Nguyễn Văn Bình').length).toBeGreaterThan(0)
+      expect(screen.getByText('STK: 0987654321')).toBeDefined()
     })
   })
 })

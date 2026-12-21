@@ -114,11 +114,12 @@ describe('TransferPage Timeout & Safe Retry - K19-3', () => {
     renderWithProviders(<TransferPage />)
 
     // Lookup
-    fireEvent.change(screen.getByPlaceholderText(/Ví dụ: 0912345678/), { target: { value: '0988888888' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.change(screen.getByPlaceholderText(/Nhập số tài khoản/), { target: { value: '0988888888' } })
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
     await waitFor(() => expect(screen.getAllByText('Bình Nguyễn').length).toBeGreaterThan(0))
 
     // Sang Bước 2
+    fireEvent.change(screen.getByPlaceholderText('0 đ'), { target: { value: '50000' } })
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục kiểm tra/ }))
     await waitFor(() => expect(screen.getByText('Xác nhận báo giá chuyển tiền')).toBeDefined())
 
@@ -239,9 +240,10 @@ describe('TransferPage Timeout & Safe Retry - K19-3', () => {
     renderWithProviders(<TransferPage />)
 
     // Lookup & Quote
-    fireEvent.change(screen.getByPlaceholderText(/Ví dụ: 0912345678/), { target: { value: '0988888888' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.change(screen.getByPlaceholderText(/Nhập số tài khoản/), { target: { value: '0988888888' } })
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
     await waitFor(() => expect(screen.getAllByText('Bình Nguyễn').length).toBeGreaterThan(0))
+    fireEvent.change(screen.getByPlaceholderText('0 đ'), { target: { value: '50000' } })
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục kiểm tra/ }))
     await waitFor(() => expect(screen.getByText('Xác nhận báo giá chuyển tiền')).toBeDefined())
 
@@ -349,9 +351,10 @@ describe('TransferPage Timeout & Safe Retry - K19-3', () => {
     renderWithProviders(<TransferPage />)
 
     // Lookup & Quote
-    fireEvent.change(screen.getByPlaceholderText(/Ví dụ: 0912345678/), { target: { value: '0988888888' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.change(screen.getByPlaceholderText(/Nhập số tài khoản/), { target: { value: '0988888888' } })
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
     await waitFor(() => expect(screen.getAllByText('Bình Nguyễn').length).toBeGreaterThan(0))
+    fireEvent.change(screen.getByPlaceholderText('0 đ'), { target: { value: '50000' } })
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục kiểm tra/ }))
     await waitFor(() => expect(screen.getByText('Xác nhận báo giá chuyển tiền')).toBeDefined())
 
@@ -463,9 +466,10 @@ describe('TransferPage Timeout & Safe Retry - K19-3', () => {
     renderWithProviders(<TransferPage />)
 
     // Lookup & Quote
-    fireEvent.change(screen.getByPlaceholderText(/Ví dụ: 0912345678/), { target: { value: '0988888888' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.change(screen.getByPlaceholderText(/Nhập số tài khoản/), { target: { value: '0988888888' } })
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
     await waitFor(() => expect(screen.getAllByText('Bình Nguyễn').length).toBeGreaterThan(0))
+    fireEvent.change(screen.getByPlaceholderText('0 đ'), { target: { value: '50000' } })
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục kiểm tra/ }))
     await waitFor(() => expect(screen.getByText('Xác nhận báo giá chuyển tiền')).toBeDefined())
 

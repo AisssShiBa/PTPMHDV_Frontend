@@ -40,8 +40,7 @@ export function ProfileForm({ profile, onSaved }: { profile: UserProfile; onSave
     </div>
     {([
       ['fullName', 'Họ và tên', 'name'],
-      ['phone', 'Số điện thoại', 'tel'],
-      ['address', 'Địa chỉ', 'street-address']
+      ['phone', 'Số điện thoại', 'tel']
     ] as const).map(([name, label, autoComplete]) => <div key={name} className="space-y-2">
       <Label htmlFor={'profile-' + name}>{label}</Label>
       <Input id={'profile-' + name} type={name === 'phone' ? 'tel' : 'text'} autoComplete={autoComplete}

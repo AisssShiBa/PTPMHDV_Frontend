@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/common/EmptyState'
 import { QueryBoundary } from '@/components/common/QueryBoundary'
-import { PinModal } from '@/features/auth'
+import { PinModal, useAuthStore } from '@/features/auth'
 import { useWalletMe, walletKeys } from '@/features/wallet'
 import { formatVnd, isGreaterThanOrEqual, isValidMoneyInput } from '@/lib/format'
 import { BILL_PROVIDERS, billProviderLabel } from '../constants'
@@ -120,11 +120,20 @@ export function UtilitiesWorkspace() {
 
 function UtilitiesWorkspaceContent({ balance }: { balance: string }) {
   const queryClient = useQueryClient()
+  const accountPhone = useAuthStore((state) => state.user?.phone ?? '')
+  const normalizedAccountPhone = accountPhone.replace(/[^\d+]/g, '')
   const [activeTab, setActiveTab] = useState<CheckoutKind>('TOPUP')
 
-  const [topupPhone, setTopupPhone] = useState('')
+  const [topupPhone, setTopupPhone] = useState(() => normalizedAccountPhone)
+  const phoneEditedRef = useRef(false)
   const [topupAmount, setTopupAmount] = useState<string>('100000')
   const [topupError, setTopupError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!phoneEditedRef.current && normalizedAccountPhone) {
+      setTopupPhone(normalizedAccountPhone)
+    }
+  }, [normalizedAccountPhone])
 
   const [billProvider, setBillProvider] = useState<string>(BILL_PROVIDERS[0].code)
   const [billCustomerCode, setBillCustomerCode] = useState('')
@@ -523,6 +532,7 @@ function UtilitiesWorkspaceContent({ balance }: { balance: string }) {
               phone={topupPhone}
               amount={topupAmount}
               onPhoneChange={(value) => {
+                phoneEditedRef.current = true
                 setAbandonedOrder(null)
                 setTopupPhone(value)
               }}

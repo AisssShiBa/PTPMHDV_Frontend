@@ -3,8 +3,8 @@ import { moneySchema, responseMoneySchema } from './topup.schema'
 import { isValidMoneyInput, parseVndToBigInt } from '@/lib/format'
 export const cashoutInputSchema = z.object({
   amount: moneySchema.refine(
-    (value) => isValidMoneyInput(value) && parseVndToBigInt(value) > 0n,
-    'Số tiền rút phải lớn hơn 0.',
+    (value) => isValidMoneyInput(value) && parseVndToBigInt(value) >= 10000n,
+    'Số tiền rút tối thiểu là 10.000 VND.',
   ),
   destination: z.string().trim().max(255).optional(),
 })

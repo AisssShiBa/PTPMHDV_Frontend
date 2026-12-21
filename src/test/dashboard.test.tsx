@@ -150,4 +150,40 @@ describe('DashboardPage - K18-2', () => {
       }
     })
   })
+
+  it('hiển thị STK mặc định là số điện thoại đăng ký của người dùng', async () => {
+    useAuthStore.setState({
+      user: { ...MOCK_USER, phone: '0912345678' },
+      accessToken: 'synthetic',
+      initialized: true
+    })
+
+    server.use(
+      http.get('*/api/wallets/me', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            id: 'wallet-phone-1',
+            userId: MOCK_USER.id,
+            balance: '500000',
+            availableBalance: '500000',
+            heldBalance: '0',
+            kycTier: 1
+          }
+        })
+      ),
+      http.get('*/api/wallets/me/ledger', () =>
+        HttpResponse.json({
+          success: true,
+          data: { items: [], nextCursor: null }
+        })
+      )
+    )
+
+    renderWithClient(<DashboardPage />)
+
+    await waitFor(() => {
+      expect(screen.getByText('STK: 0912345678')).toBeDefined()
+    })
+  })
 })

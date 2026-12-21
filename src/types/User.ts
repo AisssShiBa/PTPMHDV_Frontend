@@ -1,6 +1,7 @@
 export interface User {
   id: string
   username: string
+  phone?: string | null
   firstName: string
   lastName: string
   email: string

@@ -260,15 +260,16 @@ describe('Nghiệm thu K18: Kịch bản A1, A2, A9 qua giao diện Web', () => 
     renderWithProviders(<TransferPage />)
 
     // Tra cứu người nhận
-    const recipientInput = screen.getByPlaceholderText(/Ví dụ: 0912345678/)
+    const recipientInput = screen.getByPlaceholderText(/Nhập số tài khoản/)
     fireEvent.change(recipientInput, { target: { value: '0988888888' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
 
     await waitFor(() => {
       expect(screen.getAllByText('Bình Nguyễn').length).toBeGreaterThan(0)
     })
 
     // Lấy báo giá
+    fireEvent.change(screen.getByPlaceholderText('0 đ'), { target: { value: '50000' } })
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục kiểm tra/ }))
 
     await waitFor(() => {
@@ -341,16 +342,16 @@ describe('Nghiệm thu K18: Kịch bản A1, A2, A9 qua giao diện Web', () => 
     renderWithProviders(<TransferPage />)
 
     // Tra cứu người nhận
-    const recipientInput = screen.getByPlaceholderText(/Ví dụ: 0912345678/)
+    const recipientInput = screen.getByPlaceholderText(/Nhập số tài khoản/)
     fireEvent.change(recipientInput, { target: { value: '0988888888' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
 
     await waitFor(() => {
       expect(screen.getAllByText('Bình Nguyễn').length).toBeGreaterThan(0)
     })
 
     // Nhập 600.000đ
-    const amountInput = screen.getByPlaceholderText('0')
+    const amountInput = screen.getByPlaceholderText('0 đ')
     fireEvent.change(amountInput, { target: { value: '600000' } })
 
     // Bấm kiểm tra báo giá
@@ -487,16 +488,16 @@ describe('Nghiệm thu K18: Kịch bản A1, A2, A9 qua giao diện Web', () => 
     // Tổng sẽ là 400.000 + 200.000 = 600.000 > 500.000 hạn mức ngày -> Phải bị từ chối 422 PER_DAY
     renderWithProviders(<TransferPage />)
 
-    const recipientInput = screen.getByPlaceholderText(/Ví dụ: 0912345678/)
+    const recipientInput = screen.getByPlaceholderText(/Nhập số tài khoản/)
     fireEvent.change(recipientInput, { target: { value: '0988888888' } })
-    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }))
+    fireEvent.blur(screen.getByPlaceholderText(/Nhập số tài khoản/))
 
     await waitFor(() => {
       expect(screen.getAllByText('Bình Nguyễn').length).toBeGreaterThan(0)
     })
 
     // Nhập 200.000đ lần 3
-    const amountInput = screen.getByPlaceholderText('0')
+    const amountInput = screen.getByPlaceholderText('0 đ')
     fireEvent.change(amountInput, { target: { value: '200000' } })
 
     const quoteBtn = screen.getByRole('button', { name: /Tiếp tục kiểm tra/ })

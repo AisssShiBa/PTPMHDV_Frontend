@@ -22,7 +22,7 @@ export interface DashboardStats {
 
 export interface ComputeDashboardParams {
   wallet?: WalletMe
-  user?: { id?: string; balance?: string; kycTier?: number } | null
+  user?: { id?: string; phone?: string | null; balance?: string; kycTier?: number } | null
   ledgerData?: LedgerPage
 }
 
@@ -34,7 +34,7 @@ export function computeDashboardStats({
   const rawBalance = wallet?.availableBalance ?? wallet?.balance ?? user?.balance ?? '0'
   const heldBalance = wallet?.heldBalance ?? '0'
   const hasHeldBalance = compareMoney(heldBalance, '0') > 0
-  const walletDisplayId = String(wallet?.walletId || wallet?.id || user?.id || 'FV-PRIMARY')
+  const walletDisplayId = String(user?.phone?.trim() || wallet?.walletId || wallet?.id || user?.id || 'FV-PRIMARY')
   const tier = wallet?.kycTier ?? user?.kycTier ?? 0
 
   // 1. Hạn mức ngày
