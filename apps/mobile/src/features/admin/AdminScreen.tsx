@@ -106,6 +106,23 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
     }
   }
 
+  const handleChangeKycTier = async (userId: string, nextTier: 1 | 2) => {
+    setBusyId(userId)
+    setError(null)
+    try {
+      await mobileAdminApi.changeKycTier(
+        userId,
+        nextTier,
+        nextTier === 2 ? 'Nâng cấp lên KYC Tier 2 bởi Admin' : 'Hạ về KYC Tier 1 bởi Admin',
+      )
+      await load()
+    } catch (e) {
+      setError(extractAdminError(e, 'Đổi cấp KYC thất bại'))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const handleReviewMerchant = async (merchantId: string, status: 'APPROVED' | 'REJECTED') => {
     setBusyId(merchantId)
     setError(null)
@@ -298,6 +315,15 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
                   <View style={styles.actionRow}>
                     <Button label="Duyệt" disabled={busyId === targetId} onPress={() => void handleReviewKyc(targetId, 'APPROVED')} />
                     <Button label="Từ chối" variant="secondary" disabled={busyId === targetId} onPress={() => void handleReviewKyc(targetId, 'REJECTED')} />
+                  </View>
+                ) : null}
+                {itemStatus === 'APPROVED' && targetId ? (
+                  <View style={styles.actionRow}>
+                    {itemTier === 2 ? (
+                      <Button label="Hạ về Tier 1" variant="secondary" disabled={busyId === targetId} onPress={() => void handleChangeKycTier(targetId, 1)} />
+                    ) : (
+                      <Button label="Nâng lên Tier 2" disabled={busyId === targetId} onPress={() => void handleChangeKycTier(targetId, 2)} />
+                    )}
                   </View>
                 ) : null}
               </View>

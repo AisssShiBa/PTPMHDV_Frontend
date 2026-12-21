@@ -9,14 +9,16 @@ import {
   TextInput,
   View,
 } from 'react-native'
-import { BadgePercent, Clock3, Droplets, ReceiptText, Search, Smartphone, Wifi, Zap } from 'lucide-react-native'
+import { BadgePercent, Clock3, Droplets, ReceiptText, Search, Smartphone, Wifi, X, Zap } from 'lucide-react-native'
 import type { ScaffoldNavigation } from '../../lib/featureScaffold'
 import { Button } from '../../components/Button'
+import { PinPad } from '../auth/PinPad'
 import { PreviewCard, PreviewLayout, PreviewRows } from '../../components/PreviewLayout'
 import { PreviewResult } from '../../components/PreviewResult'
 import { PreviewScenario } from '../../components/PreviewScenario'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
+import { TextField } from '../../components/TextField'
 import { api } from '../../lib/api'
 import { formatVnd } from '../../lib/money'
 import { featureStyles as s } from '../../theme/featureStyles'
@@ -240,9 +242,10 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
     }
   }, [openOrderResult, pendingPayment])
 
-  const submitPin = useCallback(async () => {
+  const submitPin = useCallback(async (submittedPin?: string) => {
+    const activePin = submittedPin ?? pin
     if (busyRef.current || !pendingPayment || !amountConfirmed || confirmationState !== 'ready') return
-    if (!/^\d{6}$/.test(pin)) {
+    if (!/^\d{6}$/.test(activePin)) {
       setError('Mã PIN phải gồm đúng 6 chữ số.')
       return
     }
@@ -254,7 +257,7 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
       const outcome = await confirmUtilityPayment({
         orderId: pendingPayment.order.orderId,
         paymentId: pendingPayment.order.paymentId,
-        pin,
+        pin: activePin,
         amount: pendingPayment.paymentAmount,
       })
       if (outcome.status === 'unknown') {
@@ -326,48 +329,60 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
       </View>
 
       {view === 'phone' ? (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Thông tin nạp điện thoại</Text>
-          <Text style={styles.fieldLabel}>Số điện thoại</Text>
-          <View style={styles.input}>
-            <Smartphone size={18} color={colors.textMuted} />
-            <TextInput
+        <>
+          <View style={s.source}>
+            <Smartphone size={20} color={colors.primary} />
+            <View style={s.grow}>
+              <Text style={s.caption}>Nguồn trích ví · Ví FinVault</Text>
+              <Text style={s.strong}>Ví cá nhân đang hoạt động</Text>
+            </View>
+            <Text style={s.badge}>Ví cá nhân</Text>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Số điện thoại nạp</Text>
+            <TextField
+              label="Số di động Việt Nam"
               accessibilityLabel="Số điện thoại nạp"
-              editable={!pendingPayment && !busy}
+              disabled={Boolean(pendingPayment || busy)}
               keyboardType="phone-pad"
               onChangeText={(value) => { setPhone(value); setError(''); resetIntent() }}
-              placeholder="Nhập số điện thoại"
-              style={styles.textInput}
+              placeholder="Nhập số dạng 0… hoặc +84…"
               value={phone}
+              error={
+                phone.length > 0 && !isValidVietnamesePhone(phone)
+                  ? 'Số điện thoại không hợp lệ. Nhập số di động Việt Nam dạng 0… hoặc +84…'
+                  : undefined
+              }
             />
           </View>
-          <Text style={styles.hint}>Nhập số di động Việt Nam dạng 0… hoặc +84…</Text>
-          {phone.length > 0 && !isValidVietnamesePhone(phone) ? (
-            <Text style={[styles.hint, { color: colors.error }]}>
-              Số điện thoại không hợp lệ. Nhập số di động Việt Nam dạng 0… hoặc +84…
-            </Text>
-          ) : null}
-          <Text style={styles.fieldLabel}>Chọn mệnh giá nạp</Text>
-          <View style={styles.tiles}>
-            {TOPUP_DENOMINATIONS.map((item) => (
-              <Pressable
-                key={item}
-                accessibilityRole="button"
-                accessibilityState={{ selected: amount === item, disabled: Boolean(pendingPayment || busy) }}
-                disabled={Boolean(pendingPayment || busy)}
-                onPress={() => { setAmount(item); setError(''); resetIntent() }}
-                style={[styles.denomination, amount === item && styles.selected]}
-              >
-                <Text style={amount === item ? styles.activeDenominationText : styles.denominationText}>{formatVnd(item)}</Text>
-              </Pressable>
-            ))}
+
+          <View style={styles.card}>
+            <View style={s.row}>
+              <Text style={styles.sectionTitle}>Chọn mệnh giá nạp</Text>
+              <Text style={s.badge}>Nạp trực tiếp</Text>
+            </View>
+            <View style={styles.tiles}>
+              {TOPUP_DENOMINATIONS.map((item) => (
+                <Pressable
+                  key={item}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: amount === item, disabled: Boolean(pendingPayment || busy) }}
+                  disabled={Boolean(pendingPayment || busy)}
+                  onPress={() => { setAmount(item); setError(''); resetIntent() }}
+                  style={[styles.denomination, amount === item && styles.selected]}
+                >
+                  <Text style={amount === item ? styles.activeDenominationText : styles.denominationText}>{formatVnd(item)}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.note}>
+              <BadgePercent size={18} color={colors.primary} />
+              <Text style={styles.hint}>Chiết khấu và số tiền thanh toán chỉ hiển thị sau khi máy chủ tạo đơn.</Text>
+            </View>
+            {pendingPayment ? <OrderPaymentSummary pending={pendingPayment} /> : null}
           </View>
-          <View style={styles.note}>
-            <BadgePercent size={18} color={colors.primary} />
-            <Text style={styles.hint}>Chiết khấu và số tiền thanh toán chỉ hiển thị sau khi máy chủ tạo đơn.</Text>
-          </View>
-          {pendingPayment ? <OrderPaymentSummary pending={pendingPayment} /> : null}
-        </View>
+        </>
       ) : (
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Thanh toán hóa đơn sinh hoạt</Text>
@@ -437,26 +452,47 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
       ) : null}
       <Text style={styles.disclaimer}>FinVault là đồ án học tập mô phỏng ví điện tử, không phải dịch vụ tài chính thật.</Text>
 
-      <Modal visible={pinOpen && Boolean(pendingPayment)} transparent animationType="slide" onRequestClose={() => { setPinOpen(false); setPin('') }}>
+      <Modal visible={pinOpen && Boolean(pendingPayment)} transparent animationType="slide" onRequestClose={() => { if (!busy) { setPinOpen(false); setPin('') } }}>
         <View style={styles.modalBackdrop}>
           <View style={styles.pinSheet}>
-            <Text style={styles.sectionTitle}>Xác thực giao dịch</Text>
-            <Text style={styles.hint}>Nhập mã PIN 6 số cho khoản thanh toán {pendingPayment ? formatVnd(pendingPayment.paymentAmount) : ''}.</Text>
-            <TextInput
-              accessibilityLabel="Mã PIN giao dịch"
-              autoComplete="off"
-              editable={!busy}
-              keyboardType="number-pad"
-              maxLength={6}
-              onChangeText={(value) => { setPin(value.replace(/\D/g, '').slice(0, 6)); setError('') }}
-              placeholder="••••••"
-              secureTextEntry
-              style={styles.pinInput}
-              value={pin}
-            />
+            <View style={styles.pinHandle} />
+            <View style={s.row}>
+              <View style={s.grow}>
+                <Text accessibilityRole="header" style={s.section}>Xác thực mã PIN</Text>
+                <Text style={s.caption}>Bảo mật giao dịch FinVault</Text>
+              </View>
+              {!busy ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Hủy" onPress={() => { setPinOpen(false); setPin('') }} style={styles.pinClose}>
+                  <X size={18} color={colors.text} />
+                </Pressable>
+              ) : null}
+            </View>
+            {pendingPayment ? (
+              <View style={styles.pinSummaryCard}>
+                <View style={s.row}>
+                  <Text style={s.caption}>Loại giao dịch</Text>
+                  <Text style={s.badge}>{view === 'phone' ? 'Nạp điện thoại' : 'Thanh toán hóa đơn'}</Text>
+                </View>
+                <View style={s.row}>
+                  <Text style={s.caption}>{view === 'phone' ? 'Số điện thoại' : 'Mã khách hàng'}</Text>
+                  <Text style={s.strong}>{view === 'phone' ? (normalizedPhone ?? phone) : customerCode.trim()}</Text>
+                </View>
+                <View style={styles.pinDivider} />
+                <View style={s.row}>
+                  <Text style={s.strong}>Số tiền</Text>
+                  <Text style={styles.pinAmount}>{formatVnd(pendingPayment.paymentAmount)}</Text>
+                </View>
+              </View>
+            ) : null}
             {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-            <Button label="Xác nhận thanh toán" loading={busy} loadingLabel="Đang xác nhận…" disabled={busy || !/^\d{6}$/.test(pin)} onPress={() => void submitPin()} />
-            <Button label="Hủy" variant="secondary" disabled={busy} onPress={() => { setPinOpen(false); setPin('') }} />
+            <PinPad
+              layout="sheet"
+              mode="live"
+              busy={busy}
+              disabled={busy}
+              label="Xác nhận PIN"
+              onContinue={(submittedPin) => void submitPin(submittedPin)}
+            />
           </View>
         </View>
       </Modal>
@@ -670,8 +706,12 @@ const styles = StyleSheet.create({
   body: { ...typography.body, color: colors.text },
   disclaimer: { ...typography.caption, color: colors.textMuted, textAlign: 'center', paddingVertical: spacing.sm },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
-  pinSheet: { backgroundColor: colors.surface, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, padding: spacing.lg, gap: spacing.md },
-  pinInput: { ...typography.screenTitle, color: colors.text, minHeight: 54, borderWidth: 1, borderColor: colors.inputBorder, borderRadius: radii.control, paddingHorizontal: spacing.md, textAlign: 'center', letterSpacing: 8 },
+  pinSheet: { backgroundColor: colors.surface, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
+  pinHandle: { width: 40, height: 4, borderRadius: radii.pill, backgroundColor: colors.border, alignSelf: 'center', marginBottom: spacing.xs },
+  pinClose: { width: 40, height: 40, borderRadius: radii.pill, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, justifyContent: 'center', alignItems: 'center' },
+  pinSummaryCard: { borderRadius: radii.card, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: spacing.sm },
+  pinDivider: { height: 1, backgroundColor: colors.border },
+  pinAmount: { ...typography.screenTitle, color: colors.primary },
   resultBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.control, padding: spacing.md },
   resultTitle: { ...typography.sectionTitle },
   tone_neutral: { backgroundColor: colors.primarySoft },
