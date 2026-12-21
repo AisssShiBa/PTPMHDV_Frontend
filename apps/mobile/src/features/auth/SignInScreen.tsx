@@ -71,7 +71,7 @@ export function SignInScreen({
             maxLength={50}
             onChangeText={onUsernameChange}
             onSubmitEditing={() => passwordInputRef.current?.focus()}
-            placeholder="Nhập SĐT hoặc tên đăng nhập"
+            placeholder="Ví dụ: 0912345678 hoặc annguyen"
             returnKeyType="next"
             submitBehavior="submit"
             disabled={submitting}

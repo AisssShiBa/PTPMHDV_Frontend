@@ -52,7 +52,7 @@ export function useAuthSession() {
     setErrorMessage('')
     setRetryRestore(false)
     try {
-      const signedIn = await authApi.signIn({ username, password })
+      const signedIn = await authApi.signIn({ username: username.trim(), password })
       if (activeRef.current) setSession(signedIn)
       return true
     } catch (error) {

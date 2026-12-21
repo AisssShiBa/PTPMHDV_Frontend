@@ -7,6 +7,7 @@ import { TextField } from '../../components/TextField'
 import { colors, radii, sizes, spacing, typography } from '../../theme/tokens'
 import {
   emptyRegistrationValues,
+  passwordStrength,
   registrationPayload,
   validateRegistration,
   type RegistrationPayload,
@@ -67,7 +68,10 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
     } catch (error) {
       if (activeRef.current) {
         if (error instanceof ApiError && error.code === 'DUPLICATE_RESOURCE') {
-          setErrorMessage('Số điện thoại, Gmail hoặc tên đăng nhập đã được sử dụng. Vui lòng kiểm tra lại hoặc đăng nhập.')
+          setErrorMessage(
+            error.message?.trim() ||
+              'Số điện thoại, Gmail hoặc tên đăng nhập đã được sử dụng. Vui lòng kiểm tra lại hoặc đăng nhập.'
+          )
         } else if (error instanceof ApiError && (error.isTimeout || error.isNetwork)) {
           setErrorMessage('Chưa xác nhận được kết quả đăng ký. Kiểm tra kết nối và thử đăng nhập nếu yêu cầu trước đó có thể đã được xử lý.')
         } else {
@@ -158,14 +162,14 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
               autoComplete="tel"
               textContentType="telephoneNumber"
               maxLength={10}
-              hint="Đúng 10 chữ số, bắt đầu bằng số 0."
+              hint="Số điện thoại đăng ký sẽ được dùng làm số tài khoản (STK) mặc định."
               placeholder="Ví dụ: 0912345678"
               disabled={pending}
               error={errors.phone}
               testID="register-phone"
             />
             <TextField
-              label="Gmail"
+              label="Địa chỉ Gmail"
               value={values.email}
               onChangeText={(value) => update('email', value)}
               autoCapitalize="none"
@@ -173,8 +177,8 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
               keyboardType="email-address"
               autoComplete="email"
               textContentType="emailAddress"
-              hint="Chỉ chấp nhận địa chỉ @gmail.com."
-              placeholder="vidu@gmail.com"
+              hint="Chỉ chấp nhận địa chỉ @gmail.com để nhận thông báo và hóa đơn."
+              placeholder="Ví dụ: an.nguyen@gmail.com"
               disabled={pending}
               error={errors.email}
               testID="register-email"
@@ -189,7 +193,7 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
               textContentType="username"
               maxLength={50}
               hint="Từ 3 đến 50 ký tự."
-              placeholder="Nhập tên đăng nhập"
+              placeholder="Ví dụ: annguyen"
               disabled={pending}
               error={errors.username}
               testID="register-username"
@@ -201,13 +205,41 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
               autoComplete="new-password"
               textContentType="newPassword"
               maxLength={128}
-              hint="Từ 6 đến 128 ký tự. Không chia sẻ mật khẩu của bạn."
-              placeholder="Nhập mật khẩu"
+              hint="Tối thiểu 6 ký tự bảo mật."
+              placeholder="Nhập ít nhất 6 ký tự bảo mật"
               password
               disabled={pending}
               error={errors.password}
               testID="register-password"
             />
+            {values.password ? (() => {
+              const strength = passwordStrength(values.password)
+              const activeColor =
+                strength.score === 1
+                  ? colors.error
+                  : strength.score === 2
+                    ? colors.warning
+                    : colors.primary
+              return (
+                <View style={styles.strengthWrap}>
+                  <View style={styles.strengthBars}>
+                    {[1, 2, 3, 4].map((step) => (
+                      <View
+                        key={step}
+                        style={[
+                          styles.strengthBar,
+                          { backgroundColor: step <= strength.score ? activeColor : colors.border },
+                        ]}
+                      />
+                    ))}
+                  </View>
+                  <View style={styles.strengthMeta}>
+                    <Text style={styles.strengthLabel}>Độ mạnh: {strength.label}</Text>
+                    <Text style={styles.strengthHint}>Tối thiểu 6 ký tự</Text>
+                  </View>
+                </View>
+              )
+            })() : null}
             <TextField
               label="Nhập lại mật khẩu"
               value={values.confirmPassword}
@@ -215,7 +247,7 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
               autoComplete="new-password"
               textContentType="newPassword"
               maxLength={128}
-              placeholder="Nhập lại mật khẩu"
+              placeholder="Nhập lại mật khẩu vừa đặt"
               password
               disabled={pending}
               error={errors.confirmPassword}
@@ -271,6 +303,12 @@ const styles = StyleSheet.create({
   errorBanner: { backgroundColor: colors.errorBackground, borderRadius: radii.control, padding: spacing.md },
   errorText: { ...typography.label, color: colors.error },
   success: { backgroundColor: colors.successBackground, borderRadius: radii.card, gap: spacing.lg, padding: spacing.lg },
+  strengthWrap: { gap: spacing.xs, marginTop: -spacing.sm },
+  strengthBars: { flexDirection: 'row', gap: spacing.xs },
+  strengthBar: { borderRadius: radii.pill, flex: 1, height: 6 },
+  strengthMeta: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  strengthLabel: { ...typography.caption, color: colors.text, fontWeight: '600' },
+  strengthHint: { ...typography.caption, color: colors.textMuted },
   loginRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'center' },
   footer: { borderTopColor: colors.border, borderTopWidth: 1, marginTop: 'auto', maxWidth: 440, paddingTop: spacing.md, width: '100%' },
   footerText: { ...typography.caption, color: colors.textMuted, textAlign: 'center' },
