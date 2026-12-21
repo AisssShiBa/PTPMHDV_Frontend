@@ -9,7 +9,6 @@ import type { NotificationsView } from '../features/notifications'
 import type { UtilitiesView } from '../features/utilities'
 import type { QrView } from '../features/qr'
 import type { MerchantView } from '../features/merchant'
-import type { AdminView } from '../features/admin'
 
 export type FeatureRoute =
   | { feature: 'auth'; view: PinView; origin?: PinOrigin }
@@ -21,7 +20,6 @@ export type FeatureRoute =
   | { feature: 'utilities'; view: UtilitiesView; origin?: 'telco' | 'bill'; orderId?: string }
   | { feature: 'qr'; view: QrView }
   | { feature: 'merchant'; view: MerchantView }
-  | { feature: 'admin'; view: AdminView }
 
 export type MobileTabParams = {
   Wallet: undefined

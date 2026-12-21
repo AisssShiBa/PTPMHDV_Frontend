@@ -1,29 +1,59 @@
+import { isAxiosError } from 'axios'
 import { api } from '../../lib/api'
 
+export type AdminAuditActivity = {
+  id: string
+  adminId: string
+  action: string
+  targetId: string | null
+  detail: string | null
+  createdAt: string
+}
+
 export type AdminDashboardStats = {
-  totalUsers?: number
-  pendingKyc?: number
-  pendingTopups?: number
-  pendingMerchants?: number
-  totalTransactions?: number
-  totalVolume?: number | string
-  [key: string]: unknown
+  users: {
+    total: number
+    kycBreakdown: {
+      none: number
+      pending: number
+      approved: number
+      rejected: number
+    }
+  }
+  merchants: {
+    total: number
+    statusBreakdown: {
+      pending: number
+      approved: number
+      rejected: number
+    }
+  }
+  audits: {
+    totalLogs: number
+    todayActionsCount: number
+    recentActivities: AdminAuditActivity[]
+  }
 }
 
 export type AdminKycItem = {
-  userId: string
-  fullName?: string
+  id?: string
+  authUserId?: string
+  userId?: string
+  fullName?: string | null
   email?: string
-  phone?: string
-  status: string
+  phone?: string | null
+  kycStatus?: string
+  status?: string
+  kycTier?: number
   tier?: number
-  submittedAt?: string
+  createdAt?: string
 }
 
 export type AdminMerchantItem = {
   id: string
   businessName: string
-  businessType?: string
+  taxId?: string | null
+  bankAccount?: string | null
   status: string
   ownerId?: string
   createdAt?: string
@@ -42,7 +72,19 @@ type ApiEnvelope<T> = {
   success: boolean
   data: T
   message?: string
-  error?: { message?: string }
+  error?: { code?: string; message?: string }
+}
+
+export function extractAdminError(err: unknown, fallback: string): string {
+  if (isAxiosError(err)) {
+    const status = err.response?.status
+    const body = err.response?.data as { message?: string; error?: { code?: string; message?: string } } | undefined
+    const code = body?.error?.code
+    const msg = body?.error?.message || body?.message || err.message
+    const prefix = [status ? `HTTP ${status}` : null, code].filter(Boolean).join(' • ')
+    return prefix ? `${prefix}: ${msg}` : msg
+  }
+  return err instanceof Error ? err.message : fallback
 }
 
 function unwrap<T>(body: ApiEnvelope<T>): T {
@@ -63,7 +105,7 @@ export const mobileAdminApi = {
       params: { page: 1, limit: 20, status: status || undefined },
     })
     const data = unwrap(res.data)
-    return { items: data.items ?? data.content ?? [] }
+    return { items: data.content ?? data.items ?? [] }
   },
 
   async reviewKyc(userId: string, status: 'APPROVED' | 'REJECTED', detail?: string): Promise<void> {
@@ -80,7 +122,7 @@ export const mobileAdminApi = {
       { params: { page: 1, limit: 20, status: status || undefined } },
     )
     const data = unwrap(res.data)
-    return { items: data.items ?? data.content ?? [] }
+    return { items: data.content ?? data.items ?? [] }
   },
 
   async reviewMerchant(merchantId: string, status: 'APPROVED' | 'REJECTED', detail?: string): Promise<void> {

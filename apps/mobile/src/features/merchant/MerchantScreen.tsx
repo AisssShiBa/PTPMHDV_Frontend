@@ -6,6 +6,7 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { TextField } from '../../components/TextField'
 import { colors, radii, spacing, typography } from '../../theme/tokens'
 import {
+  extractMerchantError,
   mobileMerchantApi,
   type CreatedApiKey,
   type MerchantRecord,
@@ -30,12 +31,10 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
   const [qrText, setQrText] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  // Register form state
+  // Register form state (matches backend merchant-service: businessName, taxId, bankAccount)
   const [businessName, setBusinessName] = useState('')
-  const [businessType, setBusinessType] = useState('RETAIL')
-  const [taxCode, setTaxCode] = useState('')
-  const [address, setAddress] = useState('')
-  const [callbackUrl, setCallbackUrl] = useState('')
+  const [taxId, setTaxId] = useState('')
+  const [bankAccount, setBankAccount] = useState('')
 
   // Outlet form state
   const [outletName, setOutletName] = useState('')
@@ -48,7 +47,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
     try {
       const me = await mobileMerchantApi.getMyMerchant()
       setMerchant(me)
-      if (me && me.status === 'ACTIVE') {
+      if (me && me.status === 'APPROVED') {
         const [w, o] = await Promise.all([
           mobileMerchantApi.getWallet(me.id).catch(() => null),
           mobileMerchantApi.listOutlets(me.id).catch(() => ({ content: [] })),
@@ -60,7 +59,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
         setOutlets([])
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thể tải thông tin Merchant')
+      setError(extractMerchantError(e, 'Không thể tải thông tin Merchant'))
     } finally {
       setLoading(false)
     }
@@ -72,7 +71,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
 
   const handleRegister = async () => {
     if (!businessName.trim()) {
-      setError('Vui lòng nhập tên doanh nghiệp')
+      setError('Vui lòng nhập tên thương hiệu')
       return
     }
     setBusy(true)
@@ -80,14 +79,12 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
     try {
       const created = await mobileMerchantApi.registerMerchant({
         businessName: businessName.trim(),
-        businessType: businessType.trim() || 'RETAIL',
-        taxCode: taxCode.trim() || undefined,
-        address: address.trim() || undefined,
-        callbackUrl: callbackUrl.trim() || undefined,
+        ...(taxId.trim() ? { taxId: taxId.trim() } : {}),
+        ...(bankAccount.trim() ? { bankAccount: bankAccount.trim() } : {}),
       })
       setMerchant(created)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Đăng ký Merchant thất bại')
+      setError(extractMerchantError(e, 'Đăng ký Merchant thất bại'))
     } finally {
       setBusy(false)
     }
@@ -111,7 +108,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
       setOutletAddress('')
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Tạo điểm bán thất bại')
+      setError(extractMerchantError(e, 'Tạo điểm bán thất bại'))
     } finally {
       setBusy(false)
     }
@@ -125,7 +122,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
       const key = await mobileMerchantApi.createApiKey(merchant.id)
       setCreatedKey(key)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Tạo API Key thất bại')
+      setError(extractMerchantError(e, 'Tạo API Key thất bại'))
     } finally {
       setBusy(false)
     }
@@ -139,7 +136,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
       const qr = await mobileMerchantApi.getOutletQr(merchant.id, outletId)
       setQrText(qr.qrPayload || qr.qrString || JSON.stringify(qr))
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không lấy được mã QR')
+      setError(extractMerchantError(e, 'Không lấy được mã QR'))
     } finally {
       setBusy(false)
     }
@@ -165,11 +162,9 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
       {!loading && !merchant ? (
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Thông tin đăng ký Merchant</Text>
-          <TextField label="Tên doanh nghiệp *" value={businessName} onChangeText={setBusinessName} placeholder="VD: Cửa hàng FinVault" />
-          <TextField label="Loại hình kinh doanh" value={businessType} onChangeText={setBusinessType} placeholder="RETAIL" />
-          <TextField label="Mã số thuế" value={taxCode} onChangeText={setTaxCode} placeholder="Tùy chọn" />
-          <TextField label="Địa chỉ" value={address} onChangeText={setAddress} placeholder="Tùy chọn" />
-          <TextField label="Callback URL" value={callbackUrl} onChangeText={setCallbackUrl} placeholder="https://..." />
+          <TextField label="Tên thương hiệu *" value={businessName} onChangeText={setBusinessName} placeholder="VD: Cửa hàng FinVault" />
+          <TextField label="Mã số thuế" value={taxId} onChangeText={setTaxId} placeholder="Tùy chọn (VD: 0123456789)" />
+          <TextField label="Số tài khoản ngân hàng" value={bankAccount} onChangeText={setBankAccount} placeholder="Tùy chọn" />
           <Button label="Gửi đăng ký Merchant" loading={busy} loadingLabel="Đang gửi..." onPress={() => void handleRegister()} />
         </View>
       ) : null}
@@ -179,12 +174,11 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>{merchant.businessName}</Text>
             <Text style={styles.body}>Trạng thái: <Text style={styles.bold}>{merchant.status}</Text></Text>
-            {merchant.businessType ? <Text style={styles.muted}>Loại hình: {merchant.businessType}</Text> : null}
-            {merchant.taxCode ? <Text style={styles.muted}>MST: {merchant.taxCode}</Text> : null}
-            {merchant.address ? <Text style={styles.muted}>Địa chỉ: {merchant.address}</Text> : null}
+            {merchant.taxId ? <Text style={styles.muted}>MST: {merchant.taxId}</Text> : null}
+            {merchant.bankAccount ? <Text style={styles.muted}>TK ngân hàng: {merchant.bankAccount}</Text> : null}
           </View>
 
-          {merchant.status === 'ACTIVE' ? (
+          {merchant.status === 'APPROVED' ? (
             <>
               <View style={styles.card}>
                 <Text style={styles.sectionTitle}>Ví Merchant</Text>
@@ -195,8 +189,8 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
 
               <View style={styles.card}>
                 <Text style={styles.sectionTitle}>Điểm bán (Outlets: {outlets.length})</Text>
-                {outlets.map((o) => (
-                  <View key={o.id} style={styles.rowItem}>
+                {outlets.map((o, idx) => (
+                  <View key={o.id || `outlet-${idx}`} style={styles.rowItem}>
                     <View style={styles.rowInfo}>
                       <Text style={styles.bold}>{o.name}</Text>
                       <Text style={styles.muted}>Mã: {o.code}</Text>

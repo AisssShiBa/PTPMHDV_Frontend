@@ -1,23 +1,21 @@
+import { isAxiosError } from 'axios'
 import { api } from '../../lib/api'
 
 export type MerchantRecord = {
   id: string
   ownerId: string
   businessName: string
-  businessType?: string
-  taxCode?: string
-  address?: string
-  callbackUrl?: string
-  status: string
+  taxId?: string | null
+  bankAccount?: string | null
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | string
   createdAt?: string
+  updatedAt?: string
 }
 
 export type MerchantRegisterInput = {
   businessName: string
-  businessType: string
-  taxCode?: string
-  address?: string
-  callbackUrl?: string
+  taxId?: string
+  bankAccount?: string
 }
 
 export type MerchantWallet = {
@@ -53,7 +51,19 @@ type ApiEnvelope<T> = {
   success: boolean
   data: T
   message?: string
-  error?: { message?: string }
+  error?: { code?: string; message?: string }
+}
+
+export function extractMerchantError(err: unknown, fallback: string): string {
+  if (isAxiosError(err)) {
+    const status = err.response?.status
+    const body = err.response?.data as { message?: string; error?: { code?: string; message?: string } } | undefined
+    const code = body?.error?.code
+    const msg = body?.error?.message || body?.message || err.message
+    const prefix = [status ? `HTTP ${status}` : null, code].filter(Boolean).join(' • ')
+    return prefix ? `${prefix}: ${msg}` : msg
+  }
+  return err instanceof Error ? err.message : fallback
 }
 
 function unwrap<T>(body: ApiEnvelope<T>): T {

@@ -20,7 +20,6 @@ import { UtilitiesScreen } from '../features/utilities'
 import { DevicesScreen } from '../features/devices/DevicesScreen'
 import { QrScreen, type CameraPermissionState, type QrCameraScannerPort } from '../features/qr'
 import { MerchantScreen } from '../features/merchant'
-import { AdminScreen } from '../features/admin'
 import { api, mobileSessionStore } from '../lib/api'
 import { colors, sizes, typography } from '../theme/tokens'
 import { FeaturePreview } from './FeaturePreview'
@@ -37,7 +36,6 @@ const PreviewActions = createContext<{ onOpenAuth: () => void; onSignOut?: () =>
 type SignedInAccount = {
   userId: string
   firstName?: string
-  role?: string
   signingOut: boolean
   statusMessage?: string
   notificationRevision?: number
@@ -357,9 +355,6 @@ function SignedInAccountTab({ navigation }: SignedInTabProps<'Account'>) {
       <Button label="Hồ sơ cá nhân" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'profile', view: 'account' })} />
       <Button label="Xác minh KYC" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'profile', view: 'kyc' })} />
       <Button label="Cổng Merchant / Đăng ký" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'merchant', view: 'portal' })} />
-      {account.role === 'ADMIN' ? (
-        <Button label="Quản trị Admin" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'admin', view: 'dashboard' })} />
-      ) : null}
       <Button label="Thông báo" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'notifications', view: 'list' })} />
       <Button label="Mã PIN giao dịch" variant="secondary" disabled={account.signingOut} onPress={() => navigation.navigate('ManagePin')} />
       <Button label="Thiết bị đã đăng nhập" variant="secondary" onPress={() => navigation.navigate('Devices')} />
@@ -425,10 +420,7 @@ function SignedInFeature({ route, navigation }: NativeStackScreenProps<MobileSta
     )
   }
   if (account && target.feature === 'merchant') {
-    return <MerchantScreen view={target.view} onBack={navigation.goBack} />
-  }
-  if (account && target.feature === 'admin') {
-    return <AdminScreen view={target.view} onBack={navigation.goBack} />
+    return <MerchantScreen view={target.view} onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('MainTabs'))} />
   }
   if (account && target.feature === 'funding') {
     return <SignedInFundingScreen ownerId={account.userId} view={target.view} navigation={navigation} />
