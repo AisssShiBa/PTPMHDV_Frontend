@@ -123,6 +123,7 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
         key={auth.session.user.id}
         userId={auth.session.user.id}
         firstName={auth.session.user.firstName}
+        role={(auth.session.user as { role?: string }).role}
         signingOut={auth.signingOut}
         statusMessage={statusMessage}
         notificationRevision={notificationRevision}
