@@ -27,8 +27,8 @@ export function validateCashOutInput(input: {
     return { ok: false, message: 'Số tiền rút phải là số nguyên VND hợp lệ (tối đa 18 chữ số).' }
   }
   const amountValue = BigInt(trimmedAmount)
-  if (amountValue <= 0n) {
-    return { ok: false, message: 'Số tiền rút phải lớn hơn 0 VND.' }
+  if (amountValue < 10000n) {
+    return { ok: false, message: 'Số tiền rút tối thiểu là 10.000 VND.' }
   }
 
   const trimmedDest = input.destination?.trim() ?? ''

@@ -111,15 +111,6 @@ export function ProfileForm({ api, profile, onSaved }: ProfileFormProps) {
         onChangeText={(text) => setValues((prev) => ({ ...prev, phone: text }))}
       />
 
-      <TextField
-        label="Địa chỉ"
-        editable={!submitting}
-        error={errors.address}
-        placeholder="Chưa cập nhật"
-        value={values.address}
-        onChangeText={(text) => setValues((prev) => ({ ...prev, address: text }))}
-      />
-
       {errors.form ? (
         <View style={styles.errorBanner}>
           <AlertCircle size={18} color={colors.error} />

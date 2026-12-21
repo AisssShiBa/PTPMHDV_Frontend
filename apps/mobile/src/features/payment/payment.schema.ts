@@ -282,9 +282,14 @@ export function parseRecipientLookupDto(raw: unknown): {
     )
   }
 
+  const fullName =
+    typeof record.fullName === 'string' && record.fullName.trim().length > 0 && record.fullName.trim().length <= 200
+      ? record.fullName.trim()
+      : null
+
   return {
     authUserId: record.authUserId.trim(),
-    maskedName,
+    maskedName: fullName ?? maskedName,
   }
 }
 

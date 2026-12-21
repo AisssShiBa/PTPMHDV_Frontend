@@ -38,6 +38,7 @@ export type PaymentScreenProps = {
   view: PaymentView
   origin?: 'merchant'
   dataSource?: Pick<UsePaymentPreviewOptions, 'mode' | 'ownerId'>
+  senderName?: string
   onSubmitQuote?: (handoff: P2pQuoteHandoff) => void
   onRequestPin?: (request: PaymentPinRequest, handlers: PaymentPinHandlers) => void
 } & ScaffoldNavigation
@@ -46,11 +47,12 @@ export function PaymentScreen({
   view,
   origin,
   dataSource = { mode: 'preview' },
+  senderName,
   onSubmitQuote,
   onRequestPin,
   ...navigation
 }: PaymentScreenProps) {
-  const model = usePaymentPreview(view, origin, { ...dataSource, onSubmitQuote, onRequestPin })
+  const model = usePaymentPreview(view, origin, { ...dataSource, senderName, onSubmitQuote, onRequestPin })
 
   // Live authenticated P2P flow renders strictly by store stage without invoking mock auth/verify routes
   if (model.isLive) {
@@ -318,34 +320,36 @@ function LiveTransferEntry({
 
       <PreviewCard title="Người nhận">
         <TextField
-          label="Email hoặc số điện thoại FinVault"
-          placeholder="Nhập chính xác email hoặc số điện thoại"
+          label="Số tài khoản (Số điện thoại) người nhận"
+          placeholder="Nhập số tài khoản (số điện thoại)"
           value={vm.recipientQuery}
-          disabled={vm.lockedByPendingTransfer}
-          onChangeText={(val) => model.onRecipientQueryChange?.(val)}
+          disabled={vm.lockedByPendingTransfer || vm.lookupCooldownSeconds > 0}
+          onChangeText={(val) => model.onRecipientQueryChange?.(val.replace(/\D/g, ''))}
+          onBlur={() => {
+            void model.onAutoLookup?.()
+          }}
           onSubmitEditing={() => {
-            if (vm.canLookup) void model.onLookupPress?.()
+            void model.onAutoLookup?.()
           }}
           error={vm.recipientQueryError || undefined}
+          keyboardType="number-pad"
           autoCapitalize="none"
           autoCorrect={false}
-          returnKeyType="search"
+          returnKeyType="next"
         />
 
-        <Button
-          label={
-            vm.lookupCooldownSeconds > 0
-              ? `Thử lại sau ${vm.lookupCooldownSeconds}s`
-              : 'Kiểm tra người nhận'
-          }
-          variant="secondary"
-          loading={vm.lookupStatus === 'searching'}
-          loadingLabel="Đang kiểm tra…"
-          disabled={!vm.canLookup}
-          onPress={() => {
-            void model.onLookupPress?.()
-          }}
-        />
+        {vm.lookupStatus === 'searching' ? (
+          <View style={s.row}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={s.caption}>Đang tự động kiểm tra thông tin chủ tài khoản…</Text>
+          </View>
+        ) : null}
+
+        {vm.lookupCooldownSeconds > 0 ? (
+          <Text accessibilityRole="alert" style={localStyles.warningText}>
+            Bạn đang thao tác quá nhanh. Vui lòng chờ {vm.lookupCooldownSeconds}s trước khi thử lại.
+          </Text>
+        ) : null}
 
         {vm.recipient ? (
           <View style={s.source}>
@@ -353,8 +357,9 @@ function LiveTransferEntry({
               <UserRound size={18} color={colors.primary} />
             </View>
             <View style={s.grow}>
+              <Text style={s.caption}>Chủ tài khoản</Text>
               <Text style={s.strong}>{vm.recipient.maskedName}</Text>
-              <Text style={s.caption}>Ví cá nhân FinVault · Đã xác minh</Text>
+              <Text style={s.caption}>STK: {vm.recipientQuery}</Text>
             </View>
             <ShieldCheck size={20} color={colors.primary} />
           </View>
@@ -374,8 +379,12 @@ function LiveTransferEntry({
         </View>
 
         <AmountField
+          centered
           label="Số tiền (VND)"
           value={vm.amount}
+          onFocus={() => {
+            void model.onAutoLookup?.()
+          }}
           onChange={(val) => model.onAmountChange?.(val)}
         />
 
@@ -392,9 +401,11 @@ function LiveTransferEntry({
         />
 
         <TextField
-          label="Lời nhắn (tùy chọn)"
+          label="Lời nhắn tới người nhận"
           placeholder="Nhập nội dung chuyển tiền (tối đa 255 ký tự)"
           value={vm.note}
+          multiline
+          numberOfLines={3}
           disabled={vm.lockedByPendingTransfer}
           onChangeText={(val) => model.onNoteChange?.(val)}
           error={vm.noteError || undefined}

@@ -1,18 +1,17 @@
+import { toUnsignedUpperName } from '../../lib/money'
 import type { ProfileFormValues, ProfileIdentityMap, UpdateUserProfileDto, UserProfile } from './types'
 
-export const ALLOWED_PROFILE_FIELDS = ['fullName', 'phone', 'address'] as const
+export const ALLOWED_PROFILE_FIELDS = ['fullName', 'phone'] as const
 export type AllowedProfileField = (typeof ALLOWED_PROFILE_FIELDS)[number]
 
 const FIELD_MAX_LENGTH: Record<AllowedProfileField, number> = {
   fullName: 200,
-  phone: 30,
-  address: 500
+  phone: 30
 }
 
 const FIELD_LABELS: Record<AllowedProfileField, string> = {
   fullName: 'Họ và tên',
-  phone: 'Số điện thoại',
-  address: 'Địa chỉ'
+  phone: 'Số điện thoại'
 }
 
 export type ProfileFieldErrors = Partial<Record<AllowedProfileField | 'form', string>>
@@ -28,7 +27,7 @@ export function profileToFormValues(
   profile: Pick<UserProfile, 'fullName' | 'phone' | 'address'>
 ): ProfileFormValues {
   return {
-    fullName: profile.fullName ?? '',
+    fullName: toUnsignedUpperName(profile.fullName),
     phone: profile.phone ?? '',
     address: profile.address ?? ''
   }
@@ -51,9 +50,9 @@ export function validateProfileValues(
   }
 
   const normalizedValues: ProfileFormValues = {
-    fullName: typeof record.fullName === 'string' ? record.fullName : '',
+    fullName: typeof record.fullName === 'string' ? toUnsignedUpperName(record.fullName) : '',
     phone: typeof record.phone === 'string' ? record.phone : '',
-    address: typeof record.address === 'string' ? record.address : ''
+    address: ''
   }
 
   for (const field of ALLOWED_PROFILE_FIELDS) {
@@ -82,13 +81,13 @@ export function buildProfileUpdate(
 ): UpdateUserProfileDto {
   const payload: UpdateUserProfileDto = {}
   for (const field of ALLOWED_PROFILE_FIELDS) {
-    const trimmed = values[field].trim()
-    const current = profile[field]
+    const trimmed = field === 'fullName' ? toUnsignedUpperName(values[field]) : values[field].trim()
+    const current = field === 'fullName' ? toUnsignedUpperName(profile[field]) : (profile[field] ?? '')
     if (trimmed.length === 0) {
       // Preserve null instead of emitting empty string.
       continue
     }
-    if (current === null || trimmed !== current) {
+    if (trimmed !== current) {
       payload[field] = trimmed
     }
   }

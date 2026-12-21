@@ -36,6 +36,8 @@ const PreviewActions = createContext<{ onOpenAuth: () => void; onSignOut?: () =>
 type SignedInAccount = {
   userId: string
   firstName?: string
+  lastName?: string
+  phone?: string
   signingOut: boolean
   statusMessage?: string
   notificationRevision?: number
@@ -317,6 +319,7 @@ function SignedInWalletTab({ navigation }: SignedInTabProps<'Wallet'>) {
       view="overview"
       dataSource={{ mode: 'live', ownerId: account.userId }}
       accountName={account.firstName}
+      accountPhone={account.phone}
       onScan={() => navigation.navigate('Scan')}
       onHistory={() => navigation.navigate('History')}
       onBill={() => navigation.navigate('Feature', { feature: 'utilities', view: 'bill' })}
@@ -434,6 +437,7 @@ function SignedInFeature({ route, navigation }: NativeStackScreenProps<MobileSta
         <UtilitiesScreen
           view={target.view}
           ownerId={account.userId}
+          accountPhone={account.phone}
           orderId={target.orderId}
           onBack={navigation.goBack}
           onOpenOrderResult={(orderId) => navigation.replace('Feature', { feature: 'utilities', view: 'result', orderId })}
@@ -574,11 +578,15 @@ function SignedInPaymentScreen({ ownerId, view, navigation }: {
     }
   }
 
+  const account = useContext(SignedInAccountContext)
+  const senderFullName = [account?.lastName, account?.firstName].filter(Boolean).join(' ').trim()
+
   return (
     <>
       <PaymentScreen
         view={view}
         dataSource={{ mode: 'live', ownerId }}
+        senderName={senderFullName || undefined}
         onBack={navigation.goBack}
         onNext={() => navigation.push('Feature', { feature: 'payment', view: 'quote' })}
         onRequestPin={requestPin}
