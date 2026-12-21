@@ -12,6 +12,7 @@ import { errorMessage } from '../lib/errors'
 import { colors, typography } from '../theme/tokens'
 import { getDevicePlatform } from '../features/devices/devices.presentation'
 import { AuthenticatedNavigator, MobilePreviewNavigator } from './MobileNavigator'
+import { AdminNavigator } from './AdminNavigator'
 import { resolveStartMode } from './navigation'
 import { createKycWalletRefresh } from './kycWalletRefresh'
 
@@ -116,6 +117,18 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
   }
 
   if (auth.session) {
+    const role = (auth.session.user as { role?: string }).role
+    if (role === 'ADMIN') {
+      return (
+        <AdminNavigator
+          key={auth.session.user.id}
+          userId={auth.session.user.id}
+          firstName={auth.session.user.firstName}
+          signingOut={auth.signingOut}
+          onSignOut={() => void auth.signOut()}
+        />
+      )
+    }
     const statusMessage = realtimeError || notifications.errorMessage ||
       (notifications.unreadCount === null ? '' : `Thông báo chưa đọc: ${notifications.unreadCount}`)
     return (
@@ -123,7 +136,6 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
         key={auth.session.user.id}
         userId={auth.session.user.id}
         firstName={auth.session.user.firstName}
-        role={(auth.session.user as { role?: string }).role}
         signingOut={auth.signingOut}
         statusMessage={statusMessage}
         notificationRevision={notificationRevision}

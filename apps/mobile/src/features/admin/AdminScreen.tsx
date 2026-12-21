@@ -5,6 +5,7 @@ import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { colors, radii, spacing, typography } from '../../theme/tokens'
 import {
+  extractAdminError,
   mobileAdminApi,
   type AdminDashboardStats,
   type AdminKycItem,
@@ -16,18 +17,38 @@ export type AdminView = 'dashboard' | 'kyc' | 'merchants' | 'topups'
 
 type Props = {
   view?: AdminView
+  hideTabSwitcher?: boolean
   onBack?: () => void
 }
 
-const tabs: { key: AdminView; label: string }[] = [
-  { key: 'dashboard', label: 'Tổng quan' },
-  { key: 'kyc', label: 'KYC' },
-  { key: 'merchants', label: 'Merchant' },
-  { key: 'topups', label: 'Nạp tiền' },
+const tabs: { key: AdminView; label: string; title: string }[] = [
+  { key: 'dashboard', label: 'Tổng quan', title: 'Tổng quan Quản trị' },
+  { key: 'kyc', label: 'KYC', title: 'Duyệt hồ sơ KYC' },
+  { key: 'merchants', label: 'Merchant', title: 'Duyệt Merchant' },
+  { key: 'topups', label: 'Nạp tiền', title: 'Duyệt Nạp tiền' },
 ]
 
-export function AdminScreen({ view = 'dashboard', onBack }: Props) {
+const statusFilters = [
+  { key: '', label: 'Tất cả' },
+  { key: 'PENDING', label: 'Chờ duyệt' },
+  { key: 'APPROVED', label: 'Đã duyệt' },
+  { key: 'REJECTED', label: 'Từ chối' },
+]
+
+const ACTION_LABELS: Record<string, string> = {
+  APPROVE_KYC: 'Duyệt hồ sơ KYC',
+  REJECT_KYC: 'Từ chối hồ sơ KYC',
+  UPDATE_KYC_TIER: 'Đổi cấp KYC',
+  VIEW_KYC_DOCUMENTS: 'Xem ảnh CCCD',
+  APPROVE_MERCHANT: 'Duyệt Merchant',
+  REJECT_MERCHANT: 'Từ chối Merchant',
+  RUN_RECONCILIATION: 'Chạy đối soát',
+  ADJUST_ANOMALY: 'Điều chỉnh anomaly',
+}
+
+export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBack }: Props) {
   const [activeTab, setActiveTab] = useState<AdminView>(view)
+  const [statusFilter, setStatusFilter] = useState<string>('')
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -37,27 +58,32 @@ export function AdminScreen({ view = 'dashboard', onBack }: Props) {
   const [merchantList, setMerchantList] = useState<AdminMerchantItem[]>([])
   const [topupList, setTopupList] = useState<AdminTopupItem[]>([])
 
+  useEffect(() => {
+    setActiveTab(view)
+  }, [view])
+
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
+      const statusParam = statusFilter || undefined
       if (activeTab === 'dashboard') {
         setStats(await mobileAdminApi.getDashboardStats())
       } else if (activeTab === 'kyc') {
-        const res = await mobileAdminApi.getKycList()
+        const res = await mobileAdminApi.getKycList(statusParam)
         setKycList(res.items)
       } else if (activeTab === 'merchants') {
-        const res = await mobileAdminApi.getMerchantList()
+        const res = await mobileAdminApi.getMerchantList(statusParam)
         setMerchantList(res.items)
       } else if (activeTab === 'topups') {
-        setTopupList(await mobileAdminApi.getTopups())
+        setTopupList(await mobileAdminApi.getTopups(statusParam))
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thể tải dữ liệu Admin')
+      setError(extractAdminError(e, 'Không thể tải dữ liệu Admin'))
     } finally {
       setLoading(false)
     }
-  }, [activeTab])
+  }, [activeTab, statusFilter])
 
   useEffect(() => {
     void load()
@@ -74,7 +100,7 @@ export function AdminScreen({ view = 'dashboard', onBack }: Props) {
       )
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Thao tác KYC thất bại')
+      setError(extractAdminError(e, 'Thao tác KYC thất bại'))
     } finally {
       setBusyId(null)
     }
@@ -91,7 +117,7 @@ export function AdminScreen({ view = 'dashboard', onBack }: Props) {
       )
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Thao tác Merchant thất bại')
+      setError(extractAdminError(e, 'Thao tác Merchant thất bại'))
     } finally {
       setBusyId(null)
     }
@@ -108,29 +134,51 @@ export function AdminScreen({ view = 'dashboard', onBack }: Props) {
       }
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Thao tác Topup thất bại')
+      setError(extractAdminError(e, 'Thao tác Topup thất bại'))
     } finally {
       setBusyId(null)
     }
   }
 
+  const headerTitle = tabs.find((t) => t.key === activeTab)?.title ?? 'Quản trị Admin'
+
   return (
-    <Screen header={<ScreenHeader title="Quản trị Admin" onBack={onBack} badge={false} />}>
-      <View style={styles.tabRow}>
-        {tabs.map((t) => {
-          const selected = activeTab === t.key
-          return (
-            <Pressable
-              key={t.key}
-              accessibilityRole="button"
-              style={[styles.tabBtn, selected && styles.tabBtnActive]}
-              onPress={() => setActiveTab(t.key)}
-            >
-              <Text style={[styles.tabText, selected && styles.tabTextActive]}>{t.label}</Text>
-            </Pressable>
-          )
-        })}
-      </View>
+    <Screen header={<ScreenHeader title={headerTitle} onBack={onBack} badge={false} />}>
+      {!hideTabSwitcher ? (
+        <View style={styles.tabRow}>
+          {tabs.map((t) => {
+            const selected = activeTab === t.key
+            return (
+              <Pressable
+                key={t.key}
+                accessibilityRole="button"
+                style={[styles.tabBtn, selected && styles.tabBtnActive]}
+                onPress={() => setActiveTab(t.key)}
+              >
+                <Text style={[styles.tabText, selected && styles.tabTextActive]}>{t.label}</Text>
+              </Pressable>
+            )
+          })}
+        </View>
+      ) : null}
+
+      {activeTab !== 'dashboard' ? (
+        <View style={styles.tabRow}>
+          {statusFilters.map((f) => {
+            const selected = statusFilter === f.key
+            return (
+              <Pressable
+                key={f.key || 'ALL'}
+                accessibilityRole="button"
+                style={[styles.tabBtn, selected && styles.tabBtnActive]}
+                onPress={() => setStatusFilter(f.key)}
+              >
+                <Text style={[styles.tabText, selected && styles.tabTextActive]}>{f.label}</Text>
+              </Pressable>
+            )
+          })}
+        </View>
+      ) : null}
 
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
@@ -146,33 +194,115 @@ export function AdminScreen({ view = 'dashboard', onBack }: Props) {
       ) : null}
 
       {!loading && activeTab === 'dashboard' && stats ? (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Thống kê hệ thống</Text>
-          {Object.entries(stats).map(([k, v]) => (
-            <View key={k} style={styles.statRow}>
-              <Text style={styles.muted}>{k}</Text>
-              <Text style={styles.bold}>{String(v ?? 0)}</Text>
+        <>
+          <View style={styles.kpiGrid}>
+            <View style={styles.kpiCard}>
+              <Text style={styles.kpiLabel}>Tổng người dùng</Text>
+              <Text style={styles.kpiValue}>{stats.users?.total ?? 0}</Text>
+              <Text style={styles.muted}>
+                {stats.users?.kycBreakdown?.approved ?? 0} đã xác thực
+              </Text>
             </View>
-          ))}
-        </View>
+
+            <View style={[styles.kpiCard, styles.kpiCardWarn]}>
+              <Text style={styles.kpiLabelWarn}>KYC chờ duyệt</Text>
+              <Text style={styles.kpiValueWarn}>{stats.users?.kycBreakdown?.pending ?? 0}</Text>
+              <Text style={styles.muted}>hồ sơ đang chờ</Text>
+            </View>
+
+            <View style={styles.kpiCard}>
+              <Text style={styles.kpiLabel}>Merchant chờ duyệt</Text>
+              <Text style={styles.kpiValue}>{stats.merchants?.statusBreakdown?.pending ?? 0}</Text>
+              <Text style={styles.muted}>Tổng {stats.merchants?.total ?? 0} đối tác</Text>
+            </View>
+
+            <View style={styles.kpiCard}>
+              <Text style={styles.kpiLabel}>Thao tác hôm nay</Text>
+              <Text style={styles.kpiValue}>{stats.audits?.todayActionsCount ?? 0}</Text>
+              <Text style={styles.muted}>Tổng {stats.audits?.totalLogs ?? 0} nhật ký</Text>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Phân bổ hồ sơ KYC</Text>
+            <View style={styles.statRow}>
+              <Text style={styles.muted}>Chưa nộp</Text>
+              <Text style={styles.bold}>{stats.users?.kycBreakdown?.none ?? 0}</Text>
+            </View>
+            <View style={styles.statRow}>
+              <Text style={styles.muted}>Chờ duyệt</Text>
+              <Text style={styles.bold}>{stats.users?.kycBreakdown?.pending ?? 0}</Text>
+            </View>
+            <View style={styles.statRow}>
+              <Text style={styles.muted}>Đã duyệt</Text>
+              <Text style={styles.bold}>{stats.users?.kycBreakdown?.approved ?? 0}</Text>
+            </View>
+            <View style={[styles.statRow, styles.statRowLast]}>
+              <Text style={styles.muted}>Từ chối</Text>
+              <Text style={styles.bold}>{stats.users?.kycBreakdown?.rejected ?? 0}</Text>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Trạng thái Merchant</Text>
+            <View style={styles.statRow}>
+              <Text style={styles.muted}>Chờ duyệt</Text>
+              <Text style={styles.bold}>{stats.merchants?.statusBreakdown?.pending ?? 0}</Text>
+            </View>
+            <View style={styles.statRow}>
+              <Text style={styles.muted}>Đã duyệt</Text>
+              <Text style={styles.bold}>{stats.merchants?.statusBreakdown?.approved ?? 0}</Text>
+            </View>
+            <View style={[styles.statRow, styles.statRowLast]}>
+              <Text style={styles.muted}>Từ chối</Text>
+              <Text style={styles.bold}>{stats.merchants?.statusBreakdown?.rejected ?? 0}</Text>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Nhật ký thao tác gần đây</Text>
+            {!stats.audits?.recentActivities?.length ? (
+              <Text style={styles.muted}>Chưa có thao tác nào được ghi nhận.</Text>
+            ) : (
+              stats.audits.recentActivities.slice(0, 6).map((act, idx) => (
+                <View key={act.id || `act-${idx}`} style={styles.statRow}>
+                  <View style={{ flex: 1, paddingRight: spacing.sm }}>
+                    <Text style={styles.bold}>{ACTION_LABELS[act.action] ?? act.action}</Text>
+                    {act.detail ? <Text style={styles.muted}>{act.detail}</Text> : null}
+                  </View>
+                  <Text style={styles.muted}>
+                    {act.createdAt ? new Date(act.createdAt).toLocaleDateString('vi-VN') : ''}
+                  </Text>
+                </View>
+              ))
+            )}
+          </View>
+        </>
       ) : null}
 
       {!loading && activeTab === 'kyc' ? (
         kycList.length === 0 ? (
           <Text style={styles.muted}>Không có hồ sơ KYC nào.</Text>
         ) : (
-          kycList.map((item) => (
-            <View key={item.userId} style={styles.card}>
-              <Text style={styles.bold}>{item.fullName || item.email || item.userId}</Text>
-              <Text style={styles.muted}>Trạng thái: {item.status} {item.tier ? `(Tier ${item.tier})` : ''}</Text>
-              {item.status === 'PENDING' ? (
-                <View style={styles.actionRow}>
-                  <Button label="Duyệt" disabled={busyId === item.userId} onPress={() => void handleReviewKyc(item.userId, 'APPROVED')} />
-                  <Button label="Từ chối" variant="secondary" disabled={busyId === item.userId} onPress={() => void handleReviewKyc(item.userId, 'REJECTED')} />
-                </View>
-              ) : null}
-            </View>
-          ))
+          kycList.map((item, idx) => {
+            const targetId = item.authUserId ?? item.userId ?? ''
+            const itemStatus = item.kycStatus ?? item.status ?? 'NONE'
+            const itemTier = item.kycTier ?? item.tier
+            return (
+              <View key={targetId || `kyc-${idx}`} style={styles.card}>
+                <Text style={styles.bold}>{item.fullName || item.email || targetId}</Text>
+                <Text style={styles.muted}>
+                  Trạng thái: {itemStatus} {itemTier ? `(Tier ${itemTier})` : ''}
+                </Text>
+                {itemStatus === 'PENDING' && targetId ? (
+                  <View style={styles.actionRow}>
+                    <Button label="Duyệt" disabled={busyId === targetId} onPress={() => void handleReviewKyc(targetId, 'APPROVED')} />
+                    <Button label="Từ chối" variant="secondary" disabled={busyId === targetId} onPress={() => void handleReviewKyc(targetId, 'REJECTED')} />
+                  </View>
+                ) : null}
+              </View>
+            )
+          })
         )
       ) : null}
 
@@ -180,10 +310,12 @@ export function AdminScreen({ view = 'dashboard', onBack }: Props) {
         merchantList.length === 0 ? (
           <Text style={styles.muted}>Không có Merchant nào.</Text>
         ) : (
-          merchantList.map((m) => (
-            <View key={m.id} style={styles.card}>
+          merchantList.map((m, idx) => (
+            <View key={m.id || `merchant-${idx}`} style={styles.card}>
               <Text style={styles.bold}>{m.businessName}</Text>
-              <Text style={styles.muted}>Trạng thái: {m.status} {m.businessType ? `• ${m.businessType}` : ''}</Text>
+              <Text style={styles.muted}>
+                Trạng thái: {m.status} {m.taxId ? `• MST: ${m.taxId}` : ''}
+              </Text>
               {m.status === 'PENDING' ? (
                 <View style={styles.actionRow}>
                   <Button label="Duyệt" disabled={busyId === m.id} onPress={() => void handleReviewMerchant(m.id, 'APPROVED')} />
@@ -199,8 +331,8 @@ export function AdminScreen({ view = 'dashboard', onBack }: Props) {
         topupList.length === 0 ? (
           <Text style={styles.muted}>Không có lệnh nạp tiền nào.</Text>
         ) : (
-          topupList.map((t) => (
-            <View key={t.id} style={styles.card}>
+          topupList.map((t, idx) => (
+            <View key={t.id || `topup-${idx}`} style={styles.card}>
               <Text style={styles.bold}>{Number(t.amount).toLocaleString('vi-VN')} VND</Text>
               <Text style={styles.muted}>Trạng thái: {t.status} {t.method ? `• ${t.method}` : ''}</Text>
               {t.status === 'PENDING' ? (
@@ -236,6 +368,28 @@ const styles = StyleSheet.create({
   tabText: { ...typography.caption, color: colors.text, fontWeight: '600' },
   tabTextActive: { color: '#FFFFFF' },
   centered: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.lg },
+  kpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  kpiCard: {
+    width: '48%',
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: 2,
+  },
+  kpiCardWarn: {
+    backgroundColor: colors.warningBackground,
+    borderColor: '#FDE68A',
+  },
+  kpiLabel: { ...typography.caption, color: colors.textMuted, fontWeight: '600' },
+  kpiLabelWarn: { ...typography.caption, color: colors.warning, fontWeight: '700' },
+  kpiValue: { fontSize: 24, fontWeight: '700', color: colors.text },
+  kpiValueWarn: { fontSize: 24, fontWeight: '700', color: colors.warning },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.card,
@@ -248,9 +402,13 @@ const styles = StyleSheet.create({
   statRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 4,
+    alignItems: 'center',
+    paddingVertical: 6,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+  },
+  statRowLast: {
+    borderBottomWidth: 0,
   },
   actionRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   muted: { ...typography.caption, color: colors.textMuted },
