@@ -131,11 +131,14 @@ function AuthenticatedApp({ onPreview }: { onPreview?: () => void }) {
     }
     const statusMessage = realtimeError || notifications.errorMessage ||
       (notifications.unreadCount === null ? '' : `Thông báo chưa đọc: ${notifications.unreadCount}`)
+    const sessionUser = auth.session.user as { id: string; firstName?: string; lastName?: string; phone?: string | null }
     return (
       <AuthenticatedNavigator
         key={auth.session.user.id}
         userId={auth.session.user.id}
-        firstName={auth.session.user.firstName}
+        firstName={sessionUser.firstName}
+        lastName={sessionUser.lastName}
+        phone={sessionUser.phone ?? undefined}
         signingOut={auth.signingOut}
         statusMessage={statusMessage}
         notificationRevision={notificationRevision}

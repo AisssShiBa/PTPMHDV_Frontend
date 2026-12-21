@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { mobileSessionStore } from '../../lib/api'
+import { toUnsignedUpperName } from '../../lib/money'
 import { useFeatureScaffold, type FeatureScaffoldModel } from '../../lib/featureScaffold'
 import { fetchWallet, subscribeWallet } from '../wallet'
 import { merchantResults, paymentPages, paymentUi } from './fixtures'
@@ -40,6 +41,7 @@ import type {
 export interface UsePaymentPreviewOptions {
   mode?: 'auto' | 'preview' | 'live'
   ownerId?: string | null
+  senderName?: string
   onSubmitQuote?: (handoff: P2pQuoteHandoff) => void
   onRequestPin?: (request: PaymentPinRequest, handlers: PaymentPinHandlers) => void
 }
@@ -57,6 +59,7 @@ export type PaymentPreviewModel = Omit<FeatureScaffoldModel, 'source'> & {
   liveReceipt?: PaymentReceiptViewModel
   onRecipientQueryChange?: (value: string) => void
   onLookupPress?: () => Promise<void>
+  onAutoLookup?: () => Promise<void>
   onAmountChange?: (value: string) => void
   onNoteChange?: (value: string) => void
   onRequestQuote?: (onSuccessNavigate?: () => void) => Promise<boolean>
@@ -86,8 +89,17 @@ export function usePaymentPreview(
   const submittingQuoteRef = useRef(false)
   const submittingCheckoutRef = useRef(false)
   const holdSyncedForPaymentRef = useRef<string | null>(null)
+  const lastAutoLookedUpRef = useRef('')
+  const noteEditedRef = useRef(false)
   const [clockNow, setClockNow] = useState<number>(() => Date.now())
   const [, setStoreRevision] = useState(0)
+
+  const defaultNote = (() => {
+    const normalized = toUnsignedUpperName(options?.senderName)
+    return normalized
+      ? `${normalized} DA CHUYEN KHOAN TU VI FINVAULT`
+      : 'DA CHUYEN KHOAN TU VI FINVAULT'
+  })()
 
   const syncFromStore = useCallback(() => {
     setClockNow(Date.now())
@@ -226,16 +238,49 @@ export function usePaymentPreview(
     [onRequestPin]
   )
 
+  // Prefill default transfer note on live transfer screen when untouched
+  useEffect(() => {
+    if (!isLive || !activeOwnerId || view !== 'transfer' || noteEditedRef.current) return
+    const currentSnap = getPaymentFlowSnapshot(activeOwnerId)
+    if (!currentSnap.draft.note.trim()) {
+      updateTransferDraft(activeOwnerId, { note: defaultNote })
+    }
+  }, [isLive, activeOwnerId, view, defaultNote])
+
   const handleRecipientQueryChange = useCallback(
     (value: string) => {
       if (!activeOwnerId) return
-      updateTransferDraft(activeOwnerId, { recipientQuery: value })
+      lastAutoLookedUpRef.current = ''
+      updateTransferDraft(activeOwnerId, { recipientQuery: value.replace(/\D/g, '') })
     },
     [activeOwnerId]
   )
 
   const handleLookupPress = useCallback(async () => {
     if (!activeOwnerId) return
+    const currentQuery = getPaymentFlowSnapshot(activeOwnerId).draft.recipientQuery.trim()
+    lastAutoLookedUpRef.current = currentQuery
+    try {
+      await performRecipientLookup(activeOwnerId)
+    } catch {
+      // Handled via store
+    }
+  }, [activeOwnerId])
+
+  const handleAutoLookup = useCallback(async () => {
+    if (!activeOwnerId) return
+    const snap = getPaymentFlowSnapshot(activeOwnerId)
+    const trimmed = snap.draft.recipientQuery.trim()
+    if (
+      !trimmed ||
+      snap.recipient ||
+      snap.lookupStatus === 'searching' ||
+      snap.lookupCooldownUntil > Date.now() ||
+      lastAutoLookedUpRef.current === trimmed
+    ) {
+      return
+    }
+    lastAutoLookedUpRef.current = trimmed
     try {
       await performRecipientLookup(activeOwnerId)
     } catch {
@@ -254,6 +299,7 @@ export function usePaymentPreview(
   const handleNoteChange = useCallback(
     (value: string) => {
       if (!activeOwnerId) return
+      noteEditedRef.current = true
       updateTransferDraft(activeOwnerId, { note: value })
     },
     [activeOwnerId]
@@ -337,8 +383,14 @@ export function usePaymentPreview(
 
   const handleStartNewTransfer = useCallback((): boolean => {
     if (!activeOwnerId) return false
-    return resetPaymentFlowForNewTransfer(activeOwnerId)
-  }, [activeOwnerId])
+    lastAutoLookedUpRef.current = ''
+    noteEditedRef.current = false
+    const reset = resetPaymentFlowForNewTransfer(activeOwnerId)
+    if (reset) {
+      updateTransferDraft(activeOwnerId, { note: defaultNote })
+    }
+    return reset
+  }, [activeOwnerId, defaultNote])
 
   // --- 1. PREVIEW MODE (Unauthenticated or Merchant Preview) ---
   if (!isLive) {
@@ -405,6 +457,7 @@ export function usePaymentPreview(
     liveReceipt,
     onRecipientQueryChange: handleRecipientQueryChange,
     onLookupPress: handleLookupPress,
+    onAutoLookup: handleAutoLookup,
     onAmountChange: handleAmountChange,
     onNoteChange: handleNoteChange,
     onRequestQuote: handleRequestQuote,

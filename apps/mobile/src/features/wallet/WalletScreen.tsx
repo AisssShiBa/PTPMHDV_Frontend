@@ -41,6 +41,7 @@ type Props = {
   recordId?: string
   dataSource?: WalletPreviewOptions
   accountName?: string
+  accountPhone?: string
   onScan?: () => void
   onHistory?: () => void
   onBill?: () => void
@@ -88,6 +89,7 @@ function WalletOverview({
   model,
   dataSource,
   accountName,
+  accountPhone,
   actions,
   onScan,
   onHistory,
@@ -173,7 +175,7 @@ function WalletOverview({
           />
         }
       >
-        <BalanceCard model={model} />
+        <BalanceCard model={model} accountPhone={accountPhone} />
         <LimitsCard model={model} />
 
         <View style={s.shortcuts}>
@@ -217,7 +219,7 @@ function WalletOverview({
   )
 }
 
-function BalanceCard({ model }: { model: WalletPreviewModel }) {
+function BalanceCard({ model, accountPhone }: { model: WalletPreviewModel; accountPhone?: string }) {
   const [hidden, setHidden] = useState(false)
   const [available, held, kyc] = model.page.rows ?? []
   const isLocked = model.wallet?.status === 'LOCKED'
@@ -290,7 +292,7 @@ function BalanceCard({ model }: { model: WalletPreviewModel }) {
             <Text style={s.lockedText}>Ví bị khóa</Text>
           </View>
         ) : (
-          <Text style={s.study}>Ví chính</Text>
+          <Text style={s.study}>{accountPhone?.trim() ? `STK: ${accountPhone.trim()}` : 'Ví chính'}</Text>
         )}
       </View>
 

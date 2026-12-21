@@ -43,18 +43,19 @@ export type UtilitiesScreenProps = {
   view: UtilitiesView
   origin?: 'telco' | 'bill'
   ownerId?: string
+  accountPhone?: string
   orderId?: string
   onOpenOrderResult?: (orderId: string) => void
   onOpenHome?: () => void
   onRetry?: (order: UtilityOrderDto) => void
 } & ScaffoldNavigation
 
-export function UtilitiesScreen({ view, origin, ownerId, orderId, onOpenOrderResult, onOpenHome, onRetry, ...navigation }: UtilitiesScreenProps) {
+export function UtilitiesScreen({ view, origin, ownerId, accountPhone, orderId, onOpenOrderResult, onOpenHome, onRetry, ...navigation }: UtilitiesScreenProps) {
   if (ownerId && view === 'result') {
     return <LiveUtilityResultScreen ownerId={ownerId} orderId={orderId} onOpenHome={onOpenHome} onRetry={onRetry} {...navigation} />
   }
   if (ownerId && view !== 'result') {
-    return <LiveUtilitiesFormScreen view={view} ownerId={ownerId} onOpenOrderResult={onOpenOrderResult} {...navigation} />
+    return <LiveUtilitiesFormScreen view={view} ownerId={ownerId} accountPhone={accountPhone} onOpenOrderResult={onOpenOrderResult} {...navigation} />
   }
   return <PreviewUtilitiesScreen view={view} origin={origin} {...navigation} />
 }
@@ -102,12 +103,15 @@ function BillPreviewFrame({ model }: { model: PreviewModel }) {
   </>
 }
 
-function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigation }: {
+function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResult, ...navigation }: {
   view: Exclude<UtilitiesView, 'result'>
   ownerId: string
+  accountPhone?: string
   onOpenOrderResult?: (orderId: string) => void
 } & ScaffoldNavigation) {
-  const [phone, setPhone] = useState('')
+  const defaultPhone = accountPhone?.trim() ?? ''
+  const [phone, setPhone] = useState(defaultPhone)
+  const phoneEditedRef = useRef(false)
   const [amount, setAmount] = useState<string>(TOPUP_DENOMINATIONS[0])
   const [provider, setProvider] = useState<string>(BILL_PROVIDERS[0].code)
   const [customerCode, setCustomerCode] = useState('')
@@ -128,6 +132,12 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
   const utility = useUtilityOrder(ownerId)
   const normalizedPhone = normalizeVietnamesePhone(phone)
   const amountString = view === 'bill' ? bill?.amount ?? '' : amount
+
+  useEffect(() => {
+    if (!phoneEditedRef.current && defaultPhone) {
+      setPhone(defaultPhone)
+    }
+  }, [defaultPhone])
 
   useEffect(() => () => {
     mounted.current = false
@@ -346,7 +356,7 @@ function LiveUtilitiesFormScreen({ view, ownerId, onOpenOrderResult, ...navigati
               accessibilityLabel="Số điện thoại nạp"
               disabled={Boolean(pendingPayment || busy)}
               keyboardType="phone-pad"
-              onChangeText={(value) => { setPhone(value); setError(''); resetIntent() }}
+              onChangeText={(value) => { phoneEditedRef.current = true; setPhone(value); setError(''); resetIntent() }}
               placeholder="Nhập số dạng 0… hoặc +84…"
               value={phone}
               error={

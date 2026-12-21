@@ -494,7 +494,7 @@ export function CashOutScreen({
         ) : null}
 
         <Text style={styles.helperText}>
-          * Số tiền rút hợp lệ là số nguyên dương, tuân thủ số dư khả dụng và hạn mức rút trong
+          * Số tiền rút tối thiểu là 10.000 VND, tuân thủ số dư khả dụng và hạn mức rút trong
           ngày.
         </Text>
       </View>

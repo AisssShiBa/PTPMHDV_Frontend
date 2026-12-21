@@ -59,18 +59,18 @@ test('T17: profile identity maps authUserId and profileId separately and preserv
   })
   assert.equal(valid.ok, true)
   if (valid.ok) {
-    assert.deepEqual(valid.payload, { fullName: 'Nguyen Huu' })
+    assert.deepEqual(valid.payload, { fullName: 'NGUYEN HUU' })
   }
 
-  // Clearing an already-saved address must be rejected instead of pretending empty string saved.
-  const clearing = validateProfileValues(profile, {
+  // Clearing an already-saved phone must be rejected instead of pretending empty string saved.
+  const clearing = validateProfileValues({ ...profile, phone: '0912345678' }, {
     fullName: 'Nguyen Huu',
-    phone: '',
-    address: '   '
+    phone: '   ',
+    address: '123 Le Loi'
   })
   assert.equal(clearing.ok, false)
   if (!clearing.ok) {
-    assert.ok(clearing.errors.address)
+    assert.ok(clearing.errors.phone)
   }
 
   // Attempting to inject kycTier or kycStatus from UI must be rejected.
