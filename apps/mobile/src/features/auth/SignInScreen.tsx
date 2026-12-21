@@ -63,7 +63,7 @@ export function SignInScreen({
           ) : null}
 
           <TextField
-            label="Tên đăng nhập"
+            label="Số điện thoại hoặc Tên đăng nhập"
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="username"
@@ -71,7 +71,7 @@ export function SignInScreen({
             maxLength={50}
             onChangeText={onUsernameChange}
             onSubmitEditing={() => passwordInputRef.current?.focus()}
-            placeholder="Nhập tên đăng nhập"
+            placeholder="Nhập SĐT hoặc tên đăng nhập"
             returnKeyType="next"
             submitBehavior="submit"
             disabled={submitting}

@@ -18,7 +18,12 @@ export function SignInPage() {
   const [activeTab, setActiveTab] = useState<'password' | 'qr'>('password')
   const loading = useAuthStore(state => state.loading)
   const navigate = useNavigate()
-  const from = getReturnPath(useLocation().state)
+  const locationState = useLocation().state
+  const from = getReturnPath(locationState)
+  const initialUsername =
+    locationState && typeof locationState === 'object' && 'username' in locationState && typeof locationState.username === 'string'
+      ? locationState.username
+      : ''
   const onApproved: ComponentProps<typeof SignInForm>['onApproved'] = user => {
     navigate(user.role === 'ADMIN' ? '/admin' : from, { replace: true })
   }
@@ -44,7 +49,7 @@ export function SignInPage() {
                 <QrCode aria-hidden="true" className="h-4 w-4" />Mã QR
               </TabsTrigger>
             </TabsList>
-            <TabsContent value="password" className="mt-0"><SignInForm onApproved={onApproved} /></TabsContent>
+            <TabsContent value="password" className="mt-0"><SignInForm initialUsername={initialUsername} onApproved={onApproved} /></TabsContent>
             <TabsContent value="qr" className="mt-0">
               <QrLoginPanel compact enabled={activeTab === 'qr'} onApproved={onApproved} />
             </TabsContent>

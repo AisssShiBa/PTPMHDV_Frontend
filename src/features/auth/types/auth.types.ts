@@ -3,6 +3,7 @@ export type UserRole = 'USER' | 'ADMIN' | 'MERCHANT'
 export interface User {
   id: string
   username: string
+  phone?: string | null
   email: string
   firstName?: string
   lastName?: string

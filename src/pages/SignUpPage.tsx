@@ -20,7 +20,7 @@ export function SignUpPage() {
       </div>
       <Card className="shadow-lg border-border bg-card">
         <CardContent className="pt-6">
-          <SignUpForm onRegistered={email => navigate('/sign-in', { state: { email } })} />
+          <SignUpForm onRegistered={username => navigate('/sign-in', { state: { username } })} />
           <div className="mt-6 pt-5 border-t border-border/60 grid grid-cols-2 gap-2 text-[11px] text-muted-foreground text-left">
             <div className="flex items-center gap-1.5">
               <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-emerald-600 shrink-0" />

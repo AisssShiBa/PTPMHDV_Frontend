@@ -6,16 +6,26 @@ import { z } from 'zod'
 export const PIN_REGEX = /^\d{6}$/
 
 /**
+ * Regex số điện thoại Việt Nam: Đúng 10 chữ số, bắt đầu bằng số 0
+ */
+export const PHONE_REGEX = /^0\d{9}$/
+
+/**
+ * Regex địa chỉ Gmail bắt buộc đuôi @gmail.com
+ */
+export const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i
+
+/**
  * 1. Login Schema
  * Áp dụng cho màn hình Đăng nhập (SignInPage)
- * Hỗ trợ người dùng nhập email hoặc tên đăng nhập
+ * Hỗ trợ người dùng nhập số điện thoại hoặc tên đăng nhập
  */
 export const loginSchema = z.object({
   username: z
     .string()
     .trim()
-    .min(1, 'Vui lòng nhập email hoặc tên đăng nhập')
-    .max(100, 'Tài khoản không được vượt quá 100 ký tự'),
+    .min(1, 'Vui lòng nhập số điện thoại hoặc tên đăng nhập')
+    .max(50, 'Tài khoản không được vượt quá 50 ký tự'),
   password: z
     .string()
     .min(1, 'Vui lòng nhập mật khẩu')
@@ -28,15 +38,36 @@ export type LoginInput = z.infer<typeof loginSchema>
 /**
  * 2. Register Schema
  * Áp dụng cho màn hình Đăng ký tài khoản (SignUpPage)
- * Chuẩn theo Backend DTO: Chỉ nhận email và password, không yêu cầu họ tên hay SĐT thừa
+ * Bao gồm: Họ, Tên, Số điện thoại, Gmail (@gmail.com), Tên đăng nhập, Mật khẩu, Nhập lại mật khẩu
  */
 export const registerSchema = z
   .object({
+    lastName: z
+      .string()
+      .trim()
+      .min(1, 'Vui lòng nhập họ và tên đệm')
+      .max(50, 'Họ tối đa 50 ký tự'),
+    firstName: z
+      .string()
+      .trim()
+      .min(1, 'Vui lòng nhập tên')
+      .max(50, 'Tên tối đa 50 ký tự'),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'Vui lòng nhập số điện thoại')
+      .regex(PHONE_REGEX, 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0'),
     email: z
       .string()
       .trim()
-      .min(1, 'Vui lòng nhập địa chỉ email')
-      .email('Địa chỉ email không đúng định dạng'),
+      .min(1, 'Vui lòng nhập địa chỉ Gmail')
+      .email('Địa chỉ Gmail không đúng định dạng')
+      .regex(GMAIL_REGEX, 'Chỉ chấp nhận địa chỉ @gmail.com'),
+    username: z
+      .string()
+      .trim()
+      .min(3, 'Tên đăng nhập phải có ít nhất 3 ký tự')
+      .max(50, 'Tên đăng nhập tối đa 50 ký tự'),
     password: z
       .string()
       .min(6, 'Mật khẩu phải có ít nhất 6 ký tự')
@@ -59,10 +90,14 @@ export const registerSchema = z
 export type RegisterInput = z.infer<typeof registerSchema>
 
 /**
- * DTO gửi lên Backend đăng ký (chỉ email và password)
+ * DTO gửi lên Backend đăng ký
  */
 export interface RegisterDto {
+  phone: string
   email: string
+  username: string
+  firstName: string
+  lastName: string
   password: string
 }
 
@@ -71,7 +106,11 @@ export interface RegisterDto {
  */
 export function toRegisterDto(input: RegisterInput): RegisterDto {
   return {
-    email: input.email.trim(),
+    phone: input.phone.trim(),
+    email: input.email.trim().toLowerCase(),
+    username: input.username.trim(),
+    firstName: input.firstName.trim(),
+    lastName: input.lastName.trim(),
     password: input.password
   }
 }
@@ -136,4 +175,3 @@ export const changePinSchema = z
   })
 
 export type ChangePinInput = z.infer<typeof changePinSchema>
-

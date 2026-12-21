@@ -11,11 +11,12 @@ export interface SignInPayload {
 }
 
 export interface SignUpPayload {
+  phone: string
   email: string
   password: string
-  username?: string
-  firstName?: string
-  lastName?: string
+  username: string
+  firstName: string
+  lastName: string
 }
 
 export interface QrInitResponse {
@@ -66,7 +67,7 @@ export interface ChangePinPayload {
 
 export const authApi = {
   /**
-   * 1. Đăng nhập hệ thống bằng email hoặc tên đăng nhập
+   * 1. Đăng nhập hệ thống bằng số điện thoại hoặc tên đăng nhập
    * Endpoint: POST /api/auth/signin
    */
   async signIn(payload: SignInPayload): Promise<AuthSession> {
@@ -83,16 +84,13 @@ export const authApi = {
    * Endpoint: POST /api/auth/signup
    */
   async signUp(payload: SignUpPayload): Promise<User> {
-    const defaultUsername =
-      payload.username ||
-      payload.email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 30) ||
-      'user'
     const res = await api.post<ApiResponse<{ user: User } | User>>('/auth/signup', {
-      email: payload.email.trim(),
+      phone: payload.phone.trim(),
+      email: payload.email.trim().toLowerCase(),
       password: payload.password,
-      username: defaultUsername,
-      firstName: payload.firstName || 'Thành viên',
-      lastName: payload.lastName || 'FinVault'
+      username: payload.username.trim(),
+      firstName: payload.firstName.trim(),
+      lastName: payload.lastName.trim()
     })
     const data = unwrap(res.data)
     return (data as { user: User }).user || (data as User)
@@ -219,8 +217,8 @@ export const authApi = {
  * Gộp authService cũ vào đây làm một điểm gọi duy nhất (Single Source of Truth)
  */
 export const authService = {
-  signUp: (username: string, password: string, email: string, firstName: string, lastName: string) =>
-    authApi.signUp({ username, password, email, firstName, lastName }),
+  signUp: (username: string, password: string, email: string, firstName: string, lastName: string, phone: string) =>
+    authApi.signUp({ username, password, email, firstName, lastName, phone }),
   signIn: (username: string, password: string) =>
     authApi.signIn({ username, password }),
   signOut: () => authApi.signOut(),
