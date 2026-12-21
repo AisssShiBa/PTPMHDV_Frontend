@@ -49,13 +49,15 @@ vi.mock('react-native', async () => {
   })
   const Pressable = ({
     children,
+    accessibilityLabel,
     disabled,
     onPress,
   }: {
     children?: ReactNode
+    accessibilityLabel?: string
     disabled?: boolean
     onPress?: () => void
-  }) => React.createElement('button', { disabled, onClick: onPress }, children)
+  }) => React.createElement('button', { 'aria-label': accessibilityLabel, disabled, onClick: onPress }, children)
   const Modal = ({ visible, children }: { visible?: boolean; children?: ReactNode }) =>
     visible ? React.createElement('div', null, children) : null
   const Icon = () => null
@@ -74,11 +76,14 @@ vi.mock('react-native', async () => {
 vi.mock('lucide-react-native', () => ({
   BadgePercent: () => null,
   Clock3: () => null,
+  Delete: () => null,
   Droplets: () => null,
   ReceiptText: () => null,
   Search: () => null,
+  ShieldCheck: () => null,
   Smartphone: () => null,
   Wifi: () => null,
+  X: () => null,
   Zap: () => null,
 }))
 
@@ -156,13 +161,19 @@ beforeEach(() => {
   mocks.getOrder.mockResolvedValue({ data: { success: true, data: makeOrder('3000', 'SUCCESS') } })
 })
 
+async function enterPinDigits() {
+  for (const digit of ['1', '2', '3', '4', '5', '6']) {
+    fireEvent.click(await screen.findByRole('button', { name: `Số ${digit}` }))
+  }
+}
+
 async function openPaymentForm(onOpenOrderResult = vi.fn()) {
   render(<UtilitiesScreen view="phone" ownerId="owner-1" onOpenOrderResult={onOpenOrderResult} />)
   fireEvent.change(screen.getByLabelText('Số điện thoại nạp'), { target: { value: '0912345678' } })
   fireEvent.click(screen.getByRole('button', { name: 'Thanh toán và nhập PIN' }))
   await screen.findByText('Chiết khấu từ máy chủ')
   fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán 97.000 ₫ và nhập PIN' }))
-  fireEvent.change(await screen.findByLabelText('Mã PIN giao dịch'), { target: { value: '123456' } })
+  await enterPinDigits()
   return onOpenOrderResult
 }
 
@@ -191,7 +202,7 @@ describe('live utility confirmation safety', () => {
 
   it('clears PIN after success and routes the order result once', async () => {
     const onOpenOrderResult = await openPaymentForm()
-    const confirmButton = screen.getAllByRole('button', { name: 'Xác nhận thanh toán' }).at(-1)
+    const confirmButton = screen.getAllByRole('button', { name: 'Xác nhận PIN' }).at(-1)
     expect(confirmButton).toBeTruthy()
     fireEvent.click(confirmButton!)
 
@@ -204,11 +215,11 @@ describe('live utility confirmation safety', () => {
   it('keeps a failed PIN editable, clears the input, and skips status reads', async () => {
     mocks.verifyPin.mockRejectedValue(new ApiError(401, 'PIN_INVALID', 'invalid pin'))
     await openPaymentForm()
-    const confirmButton = screen.getAllByRole('button', { name: 'Xác nhận thanh toán' }).at(-1)
+    const confirmButton = screen.getAllByRole('button', { name: 'Xác nhận PIN' }).at(-1)
     fireEvent.click(confirmButton!)
 
     expect(await screen.findAllByText('Mã PIN không đúng. Vui lòng nhập lại.')).toHaveLength(2)
-    expect((screen.getByLabelText('Mã PIN giao dịch') as HTMLInputElement).value).toBe('')
+    expect(screen.getByRole('button', { name: 'Xác nhận PIN' }).hasAttribute('disabled')).toBe(true)
     expect(mocks.confirmPayment).not.toHaveBeenCalled()
     expect(mocks.getPayment).not.toHaveBeenCalled()
     expect(mocks.getOrder).not.toHaveBeenCalled()
@@ -220,7 +231,7 @@ describe('live utility confirmation safety', () => {
     mocks.getPayment.mockRejectedValueOnce(new Error('offline'))
     mocks.getOrder.mockRejectedValueOnce(new Error('offline'))
     await openPaymentForm(onOpenOrderResult)
-    const confirmButton = screen.getAllByRole('button', { name: 'Xác nhận thanh toán' }).at(-1)
+    const confirmButton = screen.getAllByRole('button', { name: 'Xác nhận PIN' }).at(-1)
     fireEvent.click(confirmButton!)
 
     expect(await screen.findByText(/Đang xác minh kết quả/)).toBeTruthy()

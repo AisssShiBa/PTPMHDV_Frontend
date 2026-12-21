@@ -116,6 +116,14 @@ export const mobileAdminApi = {
     unwrap(res.data)
   },
 
+  async changeKycTier(userId: string, tier: 1 | 2, reason: string): Promise<void> {
+    const res = await api.http.patch<ApiEnvelope<unknown>>(
+      `/admin/kyc/${encodeURIComponent(userId)}/tier`,
+      { tier, reason: reason.trim() },
+    )
+    unwrap(res.data)
+  },
+
   async getMerchantList(status?: string): Promise<{ items: AdminMerchantItem[] }> {
     const res = await api.http.get<ApiEnvelope<{ items?: AdminMerchantItem[]; content?: AdminMerchantItem[] }>>(
       '/admin/merchants',
