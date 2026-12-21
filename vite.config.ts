@@ -27,6 +27,9 @@ export default defineConfig(({ mode }) => {
         '@': path.resolve(__dirname, './src')
       }
     },
+    preview: {
+      allowedHosts: ['.ngrok-free.dev', '.ngrok.io', 'localhost', '127.0.0.1']
+    },
     server: proxyTarget
       ? {
           proxy: {

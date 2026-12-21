@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuthStore } from '@/features/auth'
 import { fundingApi } from '../api/funding.api'
 import { fundingError } from '../api/funding.errors'
-import type { FundingPhase } from '../types/funding.types'
+import type { FundingPhase, TopupProvider } from '../types/funding.types'
 import { createFundingIntent } from './fundingIntent'
 export function useTopupFlow() {
   const owner = useAuthStore((state) => state.user?.id)
@@ -18,7 +18,7 @@ export function useTopupFlow() {
     phase: 'IDLE',
   })
   const setPhase = (phase: FundingPhase) => setView({ owner, phase })
-  async function create(amount: string) {
+  async function create(amount: string, provider?: TopupProvider) {
     if (
       !mounted.current ||
       !owner ||
@@ -28,10 +28,10 @@ export function useTopupFlow() {
     if (session.current.owner !== owner)
       session.current = { owner, intent: createFundingIntent() }
     const intent = session.current.intent
-    const key = intent.acquire({ amount })
+    const key = intent.acquire({ amount, ...(provider ? { provider } : {}) })
     setPhase('CREATING')
     try {
-      const result = await fundingApi.createTopup(amount, key)
+      const result = await fundingApi.createTopup(amount, key, provider)
       if (!mounted.current || useAuthStore.getState().user?.id !== owner) return
       setPhase('REDIRECTING')
       return result

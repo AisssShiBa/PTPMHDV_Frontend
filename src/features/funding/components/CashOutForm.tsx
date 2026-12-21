@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatVndExact } from '@/lib/format'
+import { VIETNAM_BANKS } from '../constants/banks'
 import { cashoutInputSchema } from '../schemas/cashout.schema'
 import type { CashOutInput } from '../types/funding.types'
 export function CashOutForm({
@@ -20,7 +21,7 @@ export function CashOutForm({
     formState: { errors },
   } = useForm<CashOutInput>({
     resolver: zodResolver(cashoutInputSchema),
-    defaultValues: { amount: '', destination: '' },
+    defaultValues: { amount: '', bankBin: '', accountNumber: '', destination: '' },
   })
   const amount = useWatch({ control, name: 'amount' })
   return (
@@ -29,20 +30,53 @@ export function CashOutForm({
         disabled={locked}
         className="space-y-4 rounded-2xl border border-border bg-card p-6"
       >
-        <legend className="px-2 font-bold">Điểm nhận mô phỏng</legend>
+        <legend className="px-2 font-bold">Tài khoản ngân hàng nhận</legend>
         <p className="text-sm text-muted-foreground">
-          Không phải tài khoản ngân hàng đã liên kết. Chỉ nhập mã thử nghiệm,
-          không nhập thông tin ngân hàng thật.
+          Chọn ngân hàng và nhập số tài khoản nhận tiền (hỗ trợ chi hộ qua payOS
+          hoặc chế độ rút tiền mô phỏng đồ án).
         </p>
-        <label htmlFor="cashout-destination">
-          Mã điểm nhận (không bắt buộc)
-        </label>
-        <Input
-          id="cashout-destination"
-          autoComplete="off"
-          {...register('destination')}
-        />
-        {errors.destination && <p role="alert">{errors.destination.message}</p>}
+        <div className="space-y-2">
+          <label htmlFor="cashout-bank" className="text-sm font-medium block">
+            Ngân hàng nhận
+          </label>
+          <select
+            id="cashout-bank"
+            {...register('bankBin')}
+            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <option value="">-- Chọn ngân hàng --</option>
+            {VIETNAM_BANKS.map((bank) => (
+              <option key={bank.bin} value={bank.bin}>
+                {bank.shortName} — {bank.name}
+              </option>
+            ))}
+          </select>
+          {errors.bankBin && (
+            <p role="alert" className="text-sm text-destructive">
+              {errors.bankBin.message}
+            </p>
+          )}
+        </div>
+        <div className="space-y-2">
+          <label
+            htmlFor="cashout-account-number"
+            className="text-sm font-medium block"
+          >
+            Số tài khoản nhận
+          </label>
+          <Input
+            id="cashout-account-number"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="Nhập số tài khoản ngân hàng"
+            {...register('accountNumber')}
+          />
+          {errors.accountNumber && (
+            <p role="alert" className="text-sm text-destructive">
+              {errors.accountNumber.message}
+            </p>
+          )}
+        </div>
       </fieldset>
       <fieldset
         disabled={locked}

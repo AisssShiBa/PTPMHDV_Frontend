@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/lib/apiResponse'
 import { formatVndExact } from '@/lib/format'
 import { topupInputSchema } from '../schemas/topup.schema'
+import type { TopupProvider } from '../types/funding.types'
 import { useTopupFlow } from '../hooks/useTopupFlow'
 import { topupNavigation, validateTopupRedirect } from '../api/topupRedirect'
 export function TopupForm() {
@@ -16,6 +17,7 @@ export function TopupForm() {
 }
 function TopupFormSession() {
   const flow = useTopupFlow()
+  const [provider, setProvider] = useState<TopupProvider>('vnpay')
   const [error, setError] = useState<string>()
   const [createdId, setCreatedId] = useState<string>()
   const {
@@ -38,7 +40,10 @@ function TopupFormSession() {
       onSubmit={handleSubmit(async (input) => {
         setError(undefined)
         try {
-          const result = await flow.create(input.amount)
+          const result = await flow.create(
+            input.amount,
+            provider === 'payos' ? 'payos' : undefined,
+          )
           if (!result) return
           setCreatedId(result.topupId)
           const target = validateTopupRedirect(result.paymentUrl)
@@ -94,12 +99,41 @@ function TopupFormSession() {
       </fieldset>
       <section className="space-y-3 rounded-2xl border border-border bg-card p-6">
         <h2 className="font-bold">Phương thức thanh toán</h2>
-        <div className="rounded-xl border-2 border-primary bg-primary/5 p-5">
-          <strong>VNPAY Sandbox</strong>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Thanh toán thử nghiệm qua cổng VNPAY. Kết quả được xác nhận từ máy
-            chủ.
-          </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setProvider('vnpay')}
+            aria-pressed={provider === 'vnpay'}
+            className={`rounded-xl border-2 p-5 text-left transition-colors ${
+              provider === 'vnpay'
+                ? 'border-primary bg-primary/5'
+                : 'border-border bg-background hover:border-primary/40'
+            }`}
+          >
+            <strong>VNPAY Sandbox</strong>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Thanh toán thử nghiệm qua cổng VNPAY. Kết quả được xác nhận từ máy
+              chủ.
+            </p>
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setProvider('payos')}
+            aria-pressed={provider === 'payos'}
+            className={`rounded-xl border-2 p-5 text-left transition-colors ${
+              provider === 'payos'
+                ? 'border-primary bg-primary/5'
+                : 'border-border bg-background hover:border-primary/40'
+            }`}
+          >
+            <strong>payOS VietQR</strong>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Chuyển khoản nhanh qua mã VietQR payOS. Tự động ghi có khi ngân
+              hàng xác nhận.
+            </p>
+          </button>
         </div>
       </section>
       {import.meta.env.VITE_USE_MOCK === 'true' && (
@@ -132,8 +166,12 @@ function TopupFormSession() {
           : createdId
             ? 'Đã tạo yêu cầu'
             : flow.phase === 'REDIRECTING'
-              ? 'Đang chuyển tới VNPAY…'
-              : 'Tiếp tục tới VNPAY'}
+              ? provider === 'payos'
+                ? 'Đang chuyển tới payOS…'
+                : 'Đang chuyển tới VNPAY…'
+              : provider === 'payos'
+                ? 'Tiếp tục tới payOS VietQR'
+                : 'Tiếp tục tới VNPAY'}
       </Button>
     </form>
   )

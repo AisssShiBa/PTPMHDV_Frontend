@@ -7,6 +7,7 @@ export const responseMoneySchema = z
   .string()
   .regex(/^(0|[1-9]\d{0,17})(\.0+)?$/)
   .transform(normalizeVnd)
+export const topupProviderSchema = z.enum(['vnpay', 'payos'])
 export const topupInputSchema = z.object({
   amount: moneySchema.refine(
     (value) =>
@@ -15,6 +16,7 @@ export const topupInputSchema = z.object({
       parseVndToBigInt(value) <= 100000000n,
     'Số tiền nạp từ 10.000 đến 100.000.000 đồng.',
   ),
+  provider: topupProviderSchema.optional(),
 })
 export const topupStatusSchema = z.enum([
   'PENDING',
