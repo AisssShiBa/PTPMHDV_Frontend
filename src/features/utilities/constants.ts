@@ -57,8 +57,8 @@ export const ORDER_STATUS_LABELS: Record<UtilityOrderStatus, string> = {
  */
 export const BILL_PROVIDERS = [
   { code: 'EVN', label: 'Điện lực EVN' },
-  { code: 'SAWACO', label: 'Cấp nước Sawaco' },
-  { code: 'FPT', label: 'Internet FPT' }
+  { code: 'WATER', label: 'Cấp nước (WATER)' },
+  { code: 'INTERNET', label: 'Internet (INTERNET)' }
 ] as const
 
 export function billProviderLabel(code: string | null | undefined): string {

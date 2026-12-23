@@ -38,6 +38,13 @@ import {
   TOPUP_DENOMINATIONS,
   utilityErrorMessage,
 } from './utilities.presentation'
+import {
+  loadMobileRecentPhones,
+  loadMobileSavedBills,
+  saveMobileRecentPhone,
+  saveMobileSavedBill,
+  type MobileSavedBill,
+} from './recentStorage'
 
 export type UtilitiesScreenProps = {
   view: UtilitiesView
@@ -113,6 +120,22 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
   const [phone, setPhone] = useState(defaultPhone)
   const phoneEditedRef = useRef(false)
   const [amount, setAmount] = useState<string>(TOPUP_DENOMINATIONS[0])
+  const [recentPhones, setRecentPhones] = useState<string[]>([])
+  const [savedBills, setSavedBills] = useState<MobileSavedBill[]>([])
+
+  useEffect(() => {
+    let active = true
+    void Promise.all([loadMobileRecentPhones(ownerId), loadMobileSavedBills(ownerId)]).then(
+      ([phones, bills]) => {
+        if (!active) return
+        setRecentPhones(phones)
+        setSavedBills(bills)
+      }
+    )
+    return () => {
+      active = false
+    }
+  }, [ownerId])
   const [provider, setProvider] = useState<string>(BILL_PROVIDERS[0].code)
   const [customerCode, setCustomerCode] = useState('')
   const [bill, setBill] = useState<Awaited<ReturnType<typeof lookupBill>> | null>(null)
@@ -278,6 +301,18 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
       }
       setConfirmationState('processing')
       setPinOpen(false)
+      if (pendingPayment.order.type === 'TELCO_TOPUP') {
+        void saveMobileRecentPhone(ownerId, pendingPayment.order.target).then((next) => {
+          if (mounted.current) setRecentPhones(next)
+        })
+      } else if (pendingPayment.order.providerCode) {
+        void saveMobileSavedBill(ownerId, {
+          provider: pendingPayment.order.providerCode,
+          customerCode: pendingPayment.order.target,
+        }).then((next) => {
+          if (mounted.current) setSavedBills(next)
+        })
+      }
       openOrderResult(pendingPayment.order.orderId)
     } catch (caught) {
       if (mounted.current) {
@@ -365,6 +400,25 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
                   : undefined
               }
             />
+            {recentPhones.length > 0 && !pendingPayment ? (
+              <View style={styles.sampleActions}>
+                {recentPhones.map((saved) => (
+                  <Pressable
+                    key={saved}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      phoneEditedRef.current = true
+                      setPhone(saved)
+                      setError('')
+                      resetIntent()
+                    }}
+                    style={[styles.sampleButton, phone === saved && styles.selected]}
+                  >
+                    <Text style={styles.sampleText}>{saved}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.card}>
@@ -396,10 +450,6 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
       ) : (
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Thanh toán hóa đơn sinh hoạt</Text>
-          <View style={styles.contractNotice}>
-            <Text style={styles.noticeTitle}>Nhà cung cấp tạm thời · THIẾU CONTRACT</Text>
-            <Text style={styles.hint}>Chưa có API danh sách nhà cung cấp. Các lựa chọn dưới đây là mã sandbox, không khẳng định nhà cung cấp thật.</Text>
-          </View>
           <View style={styles.tiles}>
             {BILL_PROVIDERS.map((item) => {
               const Icon = item.code === 'EVN' ? Zap : item.code === 'WATER' ? Droplets : Wifi
@@ -419,32 +469,67 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
             })}
           </View>
           <Text style={styles.fieldLabel}>Mã khách hàng / hợp đồng</Text>
+          {savedBills.length > 0 && !pendingPayment ? (
+            <View style={styles.sampleActions}>
+              {savedBills.map((item) => {
+                const active = provider === item.provider && customerCode.trim().toUpperCase() === item.customerCode
+                return (
+                  <Pressable
+                    key={`${item.provider}:${item.customerCode}`}
+                    accessibilityRole="button"
+                    disabled={Boolean(pendingPayment || busy || lookupBusy)}
+                    onPress={() => {
+                      setProvider(item.provider)
+                      setCustomerCode(item.customerCode)
+                      setBill(null)
+                      setBillExample(null)
+                      setError('')
+                      resetIntent()
+                    }}
+                    style={[styles.sampleButton, active && styles.selected]}
+                  >
+                    <Text style={styles.sampleText}>
+                      {item.customerCode} · {item.provider}
+                    </Text>
+                  </Pressable>
+                )
+              })}
+            </View>
+          ) : null}
           <View style={styles.input}>
             <ReceiptText size={18} color={colors.textMuted} />
             <TextInput
               accessibilityLabel="Mã khách hàng"
+              autoCapitalize="characters"
               editable={!pendingPayment && !busy}
-              onChangeText={(value) => { setCustomerCode(value); setBill(null); setBillExample(null); setError(''); resetIntent() }}
-              placeholder="Nhập mã khách hàng"
+              onChangeText={(value) => { setCustomerCode(value.toUpperCase()); setBill(null); setBillExample(null); setError(''); resetIntent() }}
+              placeholder={provider === 'EVN' ? 'Ví dụ: EVN0001' : provider === 'WATER' ? 'Ví dụ: WATER0001' : 'Ví dụ: NET0001'}
               style={styles.textInput}
               value={customerCode}
             />
           </View>
+          {!pendingPayment ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={Boolean(pendingPayment || busy)}
+              onPress={() => {
+                const sampleCode = provider === 'EVN' ? 'EVN0001' : provider === 'WATER' ? 'WATER0001' : 'NET0001'
+                setCustomerCode(sampleCode)
+                setBill(null)
+                setBillExample(null)
+                setError('')
+                resetIntent()
+              }}
+              style={styles.sampleButton}
+            >
+              <Text style={styles.sampleText}>
+                Điền mã mẫu ({provider === 'EVN' ? 'EVN0001' : provider === 'WATER' ? 'WATER0001' : 'NET0001'})
+              </Text>
+            </Pressable>
+          ) : null}
           {!pendingPayment ? <Button label="Tra cứu hóa đơn" variant="secondary" loading={lookupBusy} loadingLabel="Đang tra cứu…" disabled={lookupBusy || customerCode.trim().length < 2} onPress={() => void lookup()} /> : null}
           {bill ? <BillLookupSummary bill={bill} /> : null}
           {pendingPayment ? <OrderPaymentSummary pending={pendingPayment} /> : null}
-          <View style={styles.sampleGroup}>
-            <Text style={styles.noticeTitle}>Tình huống bản mẫu (không gọi API)</Text>
-            <View style={styles.sampleActions}>
-              <Pressable accessibilityRole="button" disabled={Boolean(pendingPayment || busy)} onPress={() => { setBillExample('no-debt'); setBill(null); setError('') }} style={styles.sampleButton}>
-                <Text style={styles.sampleText}>Không có hóa đơn · Bản mẫu</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" disabled={Boolean(pendingPayment || busy)} onPress={() => { setBillExample('already-paid'); setBill(null); setError('') }} style={styles.sampleButton}>
-                <Text style={styles.sampleText}>Đã thanh toán · Bản mẫu</Text>
-              </Pressable>
-            </View>
-            {billExample ? <Text style={styles.hint}>{billExample === 'no-debt' ? 'Không có hóa đơn cần thanh toán (bản mẫu; API không được gọi).' : 'Hóa đơn đã thanh toán (bản mẫu; API không được gọi).'}</Text> : null}
-          </View>
         </View>
       )}
 

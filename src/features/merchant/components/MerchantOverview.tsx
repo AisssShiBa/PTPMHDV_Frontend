@@ -1,10 +1,30 @@
 import { Link } from 'react-router-dom'
+import { ArrowRight, KeyRound, QrCode, ShieldCheck, Store, Wallet } from 'lucide-react'
 import { QueryBoundary } from '@/components/common/QueryBoundary'
 import { useAuthStore } from '@/features/auth'
 import { useMyMerchant } from '../api/merchant.queries'
 import { MerchantTools } from './MerchantTools'
 import { MerchantRegisterForm } from './MerchantRegisterForm'
 import { MerchantStatusCard } from './MerchantStatusCard'
+
+const ONBOARDING_BENEFITS = [
+  {
+    icon: QrCode,
+    title: 'QR điểm bán tại quầy',
+    description: 'Tạo mã QR cố định theo từng chi nhánh để khách hàng FinVault quét và thanh toán tức thì.',
+  },
+  {
+    icon: Wallet,
+    title: 'Ví doanh nghiệp tách biệt',
+    description: 'Theo dõi doanh thu cửa hàng riêng biệt với ví cá nhân và đối soát minh bạch.',
+  },
+  {
+    icon: KeyRound,
+    title: 'API Key tích hợp hệ thống',
+    description: 'Cấp phát và thu hồi khóa xác thực server-to-server khi kết nối POS hoặc website bán hàng.',
+  },
+] as const
+
 export function MerchantOverview({
   registration = false,
 }: {
@@ -19,6 +39,7 @@ export function MerchantOverview({
     />
   )
 }
+
 function MerchantOverviewSession({
   owner,
   registration,
@@ -30,8 +51,9 @@ function MerchantOverviewSession({
   const reload = () => {
     void query.refetch()
   }
+
   const empty = registration ? (
-    <section className="rounded-2xl border border-border bg-card p-6">
+    <section className="rounded-2xl border border-border bg-card p-6 shadow-xs">
       <h2 className="mb-5 text-xl font-bold">Thông tin đăng ký</h2>
       <MerchantRegisterForm
         authUserId={owner}
@@ -42,21 +64,70 @@ function MerchantOverviewSession({
       />
     </section>
   ) : (
-    <section className="space-y-4 rounded-2xl border border-border bg-card p-6">
-      <h2 className="text-xl font-bold">Bạn chưa đăng ký đối tác</h2>
-      <p>Đăng ký để gửi hồ sơ xét duyệt đối tác FinVault.</p>
-      <Link className="text-primary underline" to="/merchant/register">
-        Đăng ký đối tác
-      </Link>
+    <section className="space-y-6 rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-6">
+        <div className="space-y-2 max-w-xl">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+            <Store className="h-3.5 w-3.5" />
+            <span>FinVault for Business</span>
+          </div>
+          <h2 className="text-xl sm:text-2xl font-bold text-foreground">
+            Bạn chưa đăng ký đối tác
+          </h2>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Đăng ký để gửi hồ sơ xét duyệt đối tác FinVault, mở ví doanh nghiệp và nhận thanh toán bằng mã QR tại cửa hàng.
+          </p>
+        </div>
+
+        <Link
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors"
+          to="/merchant/register"
+        >
+          <span>Đăng ký đối tác</span>
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        {ONBOARDING_BENEFITS.map((item) => {
+          const Icon = item.icon
+          return (
+            <div
+              key={item.title}
+              className="rounded-xl border border-border/70 bg-muted/30 p-4 space-y-2"
+            >
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Icon className="h-4 w-4" />
+              </div>
+              <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">{item.description}</p>
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="flex items-start gap-2.5 rounded-xl border border-border/60 bg-background p-3.5 text-xs text-muted-foreground">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <span>
+          Quy trình kích hoạt: <strong>1. Gửi hồ sơ thương hiệu</strong> →{' '}
+          <strong>2. Quản trị viên phê duyệt</strong> →{' '}
+          <strong>3. Tạo điểm bán &amp; in mã QR thanh toán</strong>.
+        </span>
+      </div>
     </section>
   )
+
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12">
       <header className="space-y-2">
-        <h1 className="text-3xl font-bold">
+        <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+          <Store className="h-4 w-4" />
+          <span>Hệ sinh thái đối tác chấp nhận thanh toán</span>
+        </div>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
           {registration ? 'Đăng ký đối tác' : 'Cổng đối tác'}
         </h1>
-        <p className="text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Quản lý hồ sơ và trạng thái xét duyệt đối tác của tài khoản hiện tại.
         </p>
       </header>
@@ -78,9 +149,15 @@ function MerchantOverviewSession({
           )
         }
       </QueryBoundary>
-      <nav className="flex gap-4">
-        <Link to="/app">Về ví</Link>
-        {registration && <Link to="/merchant">Về cổng đối tác</Link>}
+      <nav className="flex gap-4 text-sm font-medium text-muted-foreground">
+        <Link className="hover:text-foreground transition-colors" to="/app">
+          ← Về ví cá nhân
+        </Link>
+        {registration && (
+          <Link className="hover:text-foreground transition-colors" to="/merchant">
+            Về cổng đối tác
+          </Link>
+        )}
       </nav>
     </div>
   )

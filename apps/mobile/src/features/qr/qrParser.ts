@@ -69,6 +69,29 @@ export function parseScannedQrPayload(rawData: string | null | undefined): QrSca
   if (trimmed.startsWith('{')) {
     try {
       const parsed = JSON.parse(trimmed) as Record<string, unknown>
+      if (parsed && typeof parsed === 'object' && parsed.kind === 'P2P_TRANSFER') {
+        const recipient = typeof parsed.recipient === 'string' ? parsed.recipient.trim() : ''
+        if (!recipient) {
+          return { kind: 'INVALID', reason: 'Mã QR chuyển tiền không có thông tin người nhận.' }
+        }
+        return {
+          kind: 'P2P_TRANSFER',
+          recipient,
+          ...(typeof parsed.fullName === 'string' && parsed.fullName.trim() ? { fullName: parsed.fullName.trim() } : {})
+        }
+      }
+      if (parsed && typeof parsed === 'object' && parsed.kind === 'PAYMENT_APPROVAL') {
+        const paymentId = typeof parsed.paymentId === 'string' ? parsed.paymentId.trim() : ''
+        if (!UUID_REGEX.test(paymentId)) {
+          return { kind: 'INVALID', reason: 'Mã QR thanh toán không có paymentId hợp lệ.' }
+        }
+        return {
+          kind: 'PAYMENT_APPROVAL',
+          paymentId,
+          ...(typeof parsed.amount === 'string' && parsed.amount.trim() ? { amount: parsed.amount.trim() } : {}),
+          ...(typeof parsed.title === 'string' && parsed.title.trim() ? { title: parsed.title.trim() } : {}),
+        }
+      }
       if (
         parsed &&
         typeof parsed === 'object' &&

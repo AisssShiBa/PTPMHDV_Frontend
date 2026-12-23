@@ -1,10 +1,11 @@
-import { Info, Smartphone, Sparkles } from 'lucide-react'
+import { Clock, Info, Smartphone, Sparkles } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatVnd } from '@/lib/format'
 import { VALID_AMOUNTS } from '../constants'
+import { detectTelcoCarrier } from '../recentStorage'
 import { discountForAmount } from '../schemas'
 
 interface TopupFormProps {
@@ -12,6 +13,7 @@ interface TopupFormProps {
   amount: string
   onPhoneChange: (value: string) => void
   onAmountChange: (value: string) => void
+  recentPhones?: string[]
   disabled?: boolean
   error?: string | null
 }
@@ -21,9 +23,12 @@ export function TopupForm({
   amount,
   onPhoneChange,
   onAmountChange,
+  recentPhones = [],
   disabled,
   error
 }: TopupFormProps) {
+  const carrier = detectTelcoCarrier(phone)
+
   return (
     <Card className="border-border shadow-sm animate-in fade-in-50 duration-200">
       <CardHeader className="border-b border-border/60 pb-4">
@@ -48,9 +53,16 @@ export function TopupForm({
       </CardHeader>
       <CardContent className="space-y-5 pt-4">
         <div className="space-y-1.5">
-          <Label htmlFor="utilityPhone" className="text-xs font-semibold text-foreground">
-            Số điện thoại người nhận
-          </Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="utilityPhone" className="text-xs font-semibold text-foreground">
+              Số điện thoại người nhận
+            </Label>
+            {carrier && (
+              <Badge variant="outline" className={`text-[10px] font-bold ${carrier.badgeClass}`}>
+                {carrier.name}
+              </Badge>
+            )}
+          </div>
           <div className="relative">
             <Input
               id="utilityPhone"
@@ -70,6 +82,35 @@ export function TopupForm({
           </span>
         </div>
 
+        {recentPhones.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Clock className="h-3.5 w-3.5 text-primary" />
+              <span>Số đã nạp gần đây</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {recentPhones.map((savedPhone) => {
+                const selected = phone === savedPhone
+                return (
+                  <button
+                    key={savedPhone}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onPhoneChange(savedPhone)}
+                    className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                      selected
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border bg-card text-foreground hover:bg-muted'
+                    } disabled:cursor-not-allowed disabled:opacity-60`}
+                  >
+                    {savedPhone}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-1">
             <Label className="text-xs font-semibold text-foreground">
@@ -88,7 +129,7 @@ export function TopupForm({
                   type="button"
                   onClick={() => onAmountChange(denomination)}
                   disabled={disabled}
-                  className={`relative flex flex-col justify-between rounded-xl border-2 p-3 text-left transition-all ${
+                  className={`relative flex cursor-pointer flex-col justify-between rounded-xl border-2 p-3 text-left transition-all ${
                     selected
                       ? 'border-primary bg-primary/10 shadow-xs'
                       : 'border-border bg-card hover:bg-muted'

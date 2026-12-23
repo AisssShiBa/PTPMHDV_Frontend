@@ -17,6 +17,8 @@ const messages: Record<string, string> = {
   INSUFFICIENT_FUNDS: 'Số dư khả dụng trong ví không đủ để thanh toán.',
   BILL_NOT_FOUND:
     'Không tìm thấy hóa đơn với mã khách hàng này. Vui lòng kiểm tra lại mã.',
+  BILL_ALREADY_PAID:
+    'Không có hóa đơn nào cần thanh toán (kỳ hiện tại đã hoàn thành).',
   BILL_AMOUNT_MISMATCH:
     'Số tiền thanh toán không khớp với hóa đơn. Vui lòng tra cứu lại hóa đơn.',
   PROVIDER_TIMEOUT:

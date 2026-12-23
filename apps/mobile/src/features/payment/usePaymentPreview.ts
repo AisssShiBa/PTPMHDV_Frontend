@@ -42,6 +42,7 @@ export interface UsePaymentPreviewOptions {
   mode?: 'auto' | 'preview' | 'live'
   ownerId?: string | null
   senderName?: string
+  initialRecipient?: string
   onSubmitQuote?: (handoff: P2pQuoteHandoff) => void
   onRequestPin?: (request: PaymentPinRequest, handlers: PaymentPinHandlers) => void
 }
@@ -136,6 +137,16 @@ export function usePaymentPreview(
       unsubscribe()
     }
   }, [isLive, activeOwnerId, syncFromStore])
+
+  useEffect(() => {
+    if (!isLive || !activeOwnerId || view !== 'transfer') {
+      return
+    }
+    const initialRecipient = options?.initialRecipient?.trim()
+    if (!initialRecipient) return
+    updateTransferDraft(activeOwnerId, { recipientQuery: initialRecipient })
+    void performRecipientLookup(activeOwnerId)
+  }, [isLive, activeOwnerId, view, options?.initialRecipient])
 
   // Load & subscribe to source wallet availableBalance via public ../wallet export (Contract A8: never compute locally)
   useEffect(() => {

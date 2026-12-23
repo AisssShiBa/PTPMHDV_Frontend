@@ -43,6 +43,13 @@ import type {
 import { BillPaymentForm } from './BillPaymentForm'
 import { OrderStatusPanel } from './OrderStatusPanel'
 import { PaymentSummary } from './PaymentSummary'
+import {
+  loadRecentTopupPhones,
+  loadSavedBills,
+  savePaidBill,
+  saveRecentTopupPhone,
+  type SavedBillItem
+} from '../recentStorage'
 import { TopupForm } from './TopupForm'
 
 type PayableOrder = UtilityOrderView & { paymentId: string }
@@ -70,6 +77,7 @@ function UtilitiesLoading({ label }: { label: string }) {
 }
 
 export function UtilitiesWorkspace() {
+  const ownerId = useAuthStore((state) => state.user?.id ?? '')
   const wallet = useWalletMe()
 
   return (
@@ -112,17 +120,19 @@ export function UtilitiesWorkspace() {
           />
         }
       >
-        {(data) => <UtilitiesWorkspaceContent balance={data.availableBalance} />}
+        {(data) => <UtilitiesWorkspaceContent key={ownerId} ownerId={ownerId} balance={data.availableBalance} />}
       </QueryBoundary>
     </div>
   )
 }
 
-function UtilitiesWorkspaceContent({ balance }: { balance: string }) {
+function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; balance: string }) {
   const queryClient = useQueryClient()
   const accountPhone = useAuthStore((state) => state.user?.phone ?? '')
   const normalizedAccountPhone = accountPhone.replace(/[^\d+]/g, '')
   const [activeTab, setActiveTab] = useState<CheckoutKind>('TOPUP')
+  const [recentPhones, setRecentPhones] = useState<string[]>(() => loadRecentTopupPhones(ownerId))
+  const [savedBills, setSavedBills] = useState<SavedBillItem[]>(() => loadSavedBills(ownerId))
 
   const [topupPhone, setTopupPhone] = useState(() => normalizedAccountPhone)
   const phoneEditedRef = useRef(false)
@@ -167,8 +177,24 @@ function UtilitiesWorkspaceContent({ balance }: { balance: string }) {
     const status = orderData?.status
     if (!status || status === lastOrderStatusRef.current) return
     lastOrderStatusRef.current = status
+    if (status === 'SUCCESS' && orderData) {
+      if (orderData.type === 'TELCO_TOPUP') {
+        saveRecentTopupPhone(ownerId, orderData.target)
+      } else if (orderData.providerCode) {
+        const matchedLookup =
+          billLookup.data?.provider === orderData.providerCode &&
+          billLookup.data?.customerCode === orderData.target
+            ? billLookup.data.customerName
+            : undefined
+        savePaidBill(ownerId, {
+          provider: orderData.providerCode,
+          customerCode: orderData.target,
+          customerName: matchedLookup,
+        })
+      }
+    }
     void queryClient.invalidateQueries({ queryKey: walletKeys.me() })
-  }, [orderData?.status, queryClient])
+  }, [billLookup.data, orderData, ownerId, queryClient])
 
   const openPin = (order: PayableOrder) => {
     paymentSubmittedRef.current = false
@@ -319,6 +345,23 @@ function UtilitiesWorkspaceContent({ balance }: { balance: string }) {
     setLookupRequest(parsed.data)
   }
 
+  const handleQuickSelectBill = (provider: string, customerCode: string) => {
+    setBillError(null)
+    setAbandonedOrder(null)
+    setBillProvider(provider)
+    setBillCustomerCode(customerCode)
+    const parsed = billLookupSchema.safeParse({ provider, customerCode })
+    if (!parsed.success) return
+    if (
+      lookupRequest?.provider === parsed.data.provider &&
+      lookupRequest.customerCode === parsed.data.customerCode
+    ) {
+      void billLookup.refetch()
+      return
+    }
+    setLookupRequest(parsed.data)
+  }
+
   const handlePinSuccess = async (transactionToken: string) => {
     const order = pinOrder
     if (!order?.paymentId) return
@@ -397,6 +440,8 @@ function UtilitiesWorkspaceContent({ balance }: { balance: string }) {
     setLookupRequest(null)
     setTopupError(null)
     setBillError(null)
+    setRecentPhones(loadRecentTopupPhones(ownerId))
+    setSavedBills(loadSavedBills(ownerId))
     void queryClient.invalidateQueries({ queryKey: walletKeys.me() })
   }
 
@@ -540,6 +585,7 @@ function UtilitiesWorkspaceContent({ balance }: { balance: string }) {
                 setAbandonedOrder(null)
                 setTopupAmount(value)
               }}
+              recentPhones={recentPhones}
               disabled={submitting}
               error={topupError}
             />
@@ -560,6 +606,8 @@ function UtilitiesWorkspaceContent({ balance }: { balance: string }) {
                 setAbandonedOrder(null)
               }}
               onLookup={handleLookup}
+              savedBills={savedBills}
+              onQuickSelectBill={handleQuickSelectBill}
               lookup={{
                 data: billLookup.data,
                 isLoading: billLookup.isLoading,
@@ -619,6 +667,22 @@ function UtilitiesWorkspaceContent({ balance }: { balance: string }) {
             void handlePinSuccess(transactionToken)
           }}
           onCancel={handlePinCancel}
+          qrApproval={{
+            label:
+              pinOrder.type === 'TELCO_TOPUP'
+                ? `Nạp ĐT ${pinOrder.target} (${formatVnd(pinOrder.amount)})`
+                : `${billProviderLabel(pinOrder.providerCode)} - ${pinOrder.target} (${formatVnd(pinOrder.amount)})`,
+            onRemoteSettled: () => {
+              paymentSubmittedRef.current = true
+              const orderId = pinOrder.orderId
+              setPinOrder(null)
+              setReauthOrder(null)
+              setAbandonedOrder(null)
+              setNotice(null)
+              setActiveOrderId(orderId)
+              void queryClient.invalidateQueries({ queryKey: walletKeys.me() })
+            }
+          }}
         />
       )}
     </>
