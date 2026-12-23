@@ -33,6 +33,8 @@ export interface MerchantQrDecodedShape {
 export type QrScanIntent =
   | { kind: 'MERCHANT_PAYMENT'; token: string; shape: MerchantQrDecodedShape }
   | { kind: 'QR_LOGIN'; qrId: string; nonce: string }
+  | { kind: 'PAYMENT_APPROVAL'; paymentId: string; amount?: string; title?: string }
+  | { kind: 'P2P_TRANSFER'; recipient: string; fullName?: string }
   | { kind: 'INVALID'; reason: string }
 
 export interface MerchantPaymentHandoff {
@@ -74,6 +76,12 @@ export interface QrApiPort {
   getPaymentById?(id: string, signal?: AbortSignal): Promise<PaymentRecordResponse>
 }
 
+export type PaymentApprovalRecord = PaymentRecordResponse & {
+  type?: string
+  note?: string | null
+  holdExpiresAt?: string | null
+}
+
 export type QrScannerPhase =
   | { step: 'PERMISSION_REQUIRED'; permission: CameraPermissionState }
   | { step: 'SCANNING' }
@@ -81,4 +89,6 @@ export type QrScannerPhase =
   | { step: 'QR_LOGIN_CONFIRM'; qrId: string; nonce: string }
   | { step: 'QR_LOGIN_DONE'; message: string }
   | { step: 'MERCHANT_READY'; verified: MerchantQrVerifyResult; qrToken: string }
+  | { step: 'PAYMENT_READY'; payment: PaymentApprovalRecord; title?: string }
+  | { step: 'P2P_READY'; recipient: string; fullName?: string }
   | { step: 'ERROR'; message: string }

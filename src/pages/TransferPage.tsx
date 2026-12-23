@@ -188,6 +188,13 @@ export function TransferPage() {
           amount={checkoutPayment.amount}
           onSuccess={handlePinSuccess}
           onCancel={handlePinCancel}
+          qrApproval={{
+            label: `Chuyển ${formatVnd(checkoutPayment.amount)} tới ${recipientDisplayName || 'người nhận'}`,
+            onRemoteSettled: () => {
+              setPinModalOpen(false)
+              void checkStatus()
+            }
+          }}
         />
       )}
     </div>

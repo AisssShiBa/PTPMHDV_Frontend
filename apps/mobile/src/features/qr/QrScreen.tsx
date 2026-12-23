@@ -26,6 +26,7 @@ import { PreviewScenario } from '../../components/PreviewScenario'
 import { featureStyles as s } from '../../theme/featureStyles'
 import { colors, radii, sizes, spacing, typography } from '../../theme/tokens'
 import { MerchantQrPayScreen } from './MerchantQrPayScreen'
+import { PaymentApprovalQrScreen } from './PaymentApprovalQrScreen'
 import { useQrPreview, useQrScanner } from './useQrPreview'
 import type { MerchantPaymentHandoff, QrApiPort, QrCameraScannerPort, QrView } from './types'
 
@@ -35,6 +36,7 @@ export type QrScreenProps = {
   camera?: QrCameraScannerPort
   renderCameraView?: (props: { onBarcodeScanned: (rawData: string) => void }) => ReactNode
   onQrLoginIntent?: (payload: { qrId: string; nonce: string }) => void
+  onP2pTransferIntent?: (payload: { recipient: string; fullName?: string }) => void
   onProceedToPayment?: (handoff: MerchantPaymentHandoff) => void
   onReturnToWallet?: () => void
   onPaymentSettled?: () => void
@@ -58,6 +60,7 @@ export function QrScreen({
   camera,
   renderCameraView,
   onQrLoginIntent,
+  onP2pTransferIntent,
   onProceedToPayment,
   onReturnToWallet,
   onPaymentSettled,
@@ -73,6 +76,7 @@ export function QrScreen({
         onPaymentSettled={onPaymentSettled}
         onProceedToPayment={onProceedToPayment}
         onQrLoginIntent={onQrLoginIntent}
+        onP2pTransferIntent={onP2pTransferIntent}
         onReturnToWallet={onReturnToWallet ?? navigation.onBack}
         renderCameraView={renderCameraView}
       />
@@ -87,6 +91,7 @@ function LiveQrScreen({
   camera,
   renderCameraView,
   onQrLoginIntent,
+  onP2pTransferIntent,
   onProceedToPayment,
   onReturnToWallet,
   onPaymentSettled,
@@ -96,6 +101,7 @@ function LiveQrScreen({
   camera?: QrCameraScannerPort
   renderCameraView?: (props: { onBarcodeScanned: (rawData: string) => void }) => ReactNode
   onQrLoginIntent?: (payload: { qrId: string; nonce: string }) => void
+  onP2pTransferIntent?: (payload: { recipient: string; fullName?: string }) => void
   onProceedToPayment?: (handoff: MerchantPaymentHandoff) => void
   onReturnToWallet?: () => void
   onPaymentSettled?: () => void
@@ -327,6 +333,81 @@ function LiveQrScreen({
     )
   }
 
+  if (scanner.phase.step === 'PAYMENT_READY') {
+    return (
+      <PaymentApprovalQrScreen
+        key={scanner.phase.payment.id}
+        api={api}
+        payment={scanner.phase.payment}
+        title={scanner.phase.title}
+        onCancel={scanner.resetScanner}
+        onPaymentSettled={onPaymentSettled}
+        onReturnToWallet={() => {
+          scanner.resetScanner()
+          if (onReturnToWallet) onReturnToWallet()
+          else onPaymentDone?.()
+        }}
+      />
+    )
+  }
+
+  if (scanner.phase.step === 'P2P_READY') {
+    const p2p = scanner.phase
+    return (
+      <Screen
+        scrollable={false}
+        padded={false}
+        avoidKeyboard={false}
+        style={local.cameraScreen}
+        statusBarStyle="light-content"
+        contentContainerStyle={local.fill}
+      >
+        <View style={local.darkHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại"
+            onPress={scanner.resetScanner}
+            style={local.iconButton}
+          >
+            <X size={20} color={colors.primaryForeground} />
+          </Pressable>
+          <Text style={local.cameraTitle}>Chuyển tiền qua QR</Text>
+          <View style={local.iconButton} />
+        </View>
+        <View style={local.webBackground}>
+          <QrCode size={140} color={colors.textMuted} opacity={0.15} />
+        </View>
+        <View style={local.webSheet}>
+          <View style={local.handle} />
+          <Text style={local.webTitle}>
+            {p2p.fullName ? `Chuyển tiền tới ${p2p.fullName}` : 'Chuyển tiền ví FinVault'}
+          </Text>
+          <Text style={local.description}>
+            Người nhận: {p2p.recipient}
+          </Text>
+          <Button
+            style={local.webAction}
+            label="Mở màn Chuyển tiền"
+            onPress={() => {
+              scanner.resetScanner()
+              if (onP2pTransferIntent) {
+                onP2pTransferIntent({ recipient: p2p.recipient, fullName: p2p.fullName })
+              } else {
+                onReturnToWallet?.()
+              }
+            }}
+          />
+          <Button
+            style={local.webAction}
+            label="Quét lại"
+            variant="secondary"
+            onPress={scanner.resetScanner}
+          />
+        </View>
+      </Screen>
+    )
+  }
+
   if (scanner.phase.step === 'ERROR') {
     return (
       <Screen
@@ -424,7 +505,7 @@ function LiveQrScreen({
         )}
         <Text style={local.cameraTitle}>Đưa mã QR vào khung để quét</Text>
         <Text style={local.cameraCaption}>
-          Hỗ trợ QR thanh toán hoá đơn hoặc đăng nhập FinVault Web
+          Hỗ trợ QR thanh toán đơn Web, cửa hàng hoặc đăng nhập Web
         </Text>
         {!renderCameraView ? (
           <Text style={local.cameraCaption}>

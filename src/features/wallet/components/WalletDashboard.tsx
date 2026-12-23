@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { QRCodeSVG } from 'qrcode.react'
 import {
   Wallet,
   Eye,
@@ -28,6 +29,13 @@ import { formatVnd, formatDateTime, parseVndToBigInt } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
 import { EmptyState } from '@/components/common/EmptyState'
 import { toast } from 'sonner'
@@ -36,6 +44,7 @@ export function WalletDashboard() {
   const { user } = useAuthStore()
   const [showBalance, setShowBalance] = useState(true)
   const [copied, setCopied] = useState(false)
+  const [myQrOpen, setMyQrOpen] = useState(false)
 
   // Gọi API lấy số dư và hạn mức ví của chính người dùng (GET /api/wallets/me)
   const {
@@ -319,18 +328,19 @@ export function WalletDashboard() {
             </div>
           </Link>
 
-          <Link
-            to="/qr-login"
+          <button
+            type="button"
+            onClick={() => setMyQrOpen(true)}
             className="p-5 rounded-2xl bg-card border border-border hover:border-sky-500/50 hover:shadow-md transition-all group flex flex-col items-center text-center gap-3 cursor-pointer"
           >
             <div className="h-12 w-12 rounded-2xl bg-sky-500/10 text-sky-600 flex items-center justify-center group-hover:scale-110 transition-transform shadow-xs">
               <QrCode className="h-6 w-6" />
             </div>
             <div>
-              <p className="font-bold text-sm text-foreground">Quét QR</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Đăng nhập</p>
+              <p className="font-bold text-sm text-foreground">Mã QR của tôi</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">Nhận chuyển tiền</p>
             </div>
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -488,6 +498,40 @@ export function WalletDashboard() {
           </div>
         </div>
       </div>
+
+      <Dialog open={myQrOpen} onOpenChange={setMyQrOpen}>
+        <DialogContent className="max-w-sm rounded-3xl text-center">
+          <DialogHeader className="text-center">
+            <DialogTitle>Mã QR nhận tiền cá nhân</DialogTitle>
+            <DialogDescription className="text-xs">
+              Người gửi mở App FinVault quét mã này để chuyển tiền nhanh cho bạn.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="mx-auto inline-flex rounded-2xl border-2 border-primary/20 bg-white p-4 shadow-xs">
+              <QRCodeSVG
+                value={JSON.stringify({
+                  kind: 'P2P_TRANSFER',
+                  recipient: user?.phone || user?.email || user?.username || '',
+                  fullName: user?.firstName ? `${user.lastName || ''} ${user.firstName}`.trim() : user?.username || ''
+                })}
+                size={188}
+                level="M"
+                marginSize={2}
+                title="Mã QR nhận tiền cá nhân FinVault"
+              />
+            </div>
+            <div className="rounded-xl border border-border bg-muted/30 p-3 text-xs space-y-1">
+              <p className="font-bold text-foreground">
+                {user?.firstName ? `${user.lastName || ''} ${user.firstName}`.trim() : user?.username}
+              </p>
+              <p className="font-mono text-primary font-semibold">
+                STK / SĐT: {user?.phone || user?.email || user?.username}
+              </p>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

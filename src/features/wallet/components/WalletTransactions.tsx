@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Search,
   Calendar,
@@ -94,12 +95,21 @@ function mapLedgerItem(item: LedgerItem): FormattedLedger {
 }
 
 export function WalletTransactions() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlQuery = searchParams.get('q') ?? ''
+  const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery)
+
   // Bộ lọc
-  const [searchTerm, setSearchTerm] = useState('')
+  const [searchTerm, setSearchTerm] = useState(urlQuery)
   const [directionFilter, setDirectionFilter] = useState<TransactionDirectionFilter>('ALL')
   const [typeFilter, setTypeFilter] = useState<TransactionTypeFilter>('ALL')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
+
+  if (urlQuery !== prevUrlQuery) {
+    setPrevUrlQuery(urlQuery)
+    setSearchTerm(urlQuery)
+  }
 
   // Giao dịch được chọn xem chi tiết biên lai
   const [selectedTxn, setSelectedTxn] = useState<FormattedLedger | null>(null)
@@ -157,7 +167,8 @@ export function WalletTransactions() {
         const matchesDesc = item.description.toLowerCase().includes(query)
         const matchesId = item.id.toLowerCase().includes(query)
         const matchesRef = item.refCode.toLowerCase().includes(query)
-        if (!matchesTitle && !matchesDesc && !matchesId && !matchesRef) return false
+        const matchesAmount = item.amount.toLowerCase().includes(query) || formatVnd(item.amount).toLowerCase().includes(query)
+        if (!matchesTitle && !matchesDesc && !matchesId && !matchesRef && !matchesAmount) return false
       }
 
       return true
@@ -167,6 +178,11 @@ export function WalletTransactions() {
   // Reset bộ lọc
   const handleResetFilters = () => {
     setSearchTerm('')
+    if (searchParams.has('q')) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('q')
+      setSearchParams(next, { replace: true })
+    }
     setDirectionFilter('ALL')
     setTypeFilter('ALL')
     setStartDate('')

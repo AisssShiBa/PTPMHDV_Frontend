@@ -1,6 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Linking, StyleSheet, Text, View } from 'react-native'
-import { Wallet, History, QrCode, UserRound } from 'lucide-react-native'
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import {
+  Bell,
+  ChevronRight,
+  History,
+  KeyRound,
+  LogOut,
+  QrCode,
+  ShieldCheck,
+  Smartphone,
+  Store,
+  UserRound,
+  Wallet,
+} from 'lucide-react-native'
 import { Camera, CameraView } from 'expo-camera'
 import * as ImagePicker from 'expo-image-picker'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -21,7 +33,7 @@ import { DevicesScreen } from '../features/devices/DevicesScreen'
 import { QrScreen, type CameraPermissionState, type QrCameraScannerPort } from '../features/qr'
 import { MerchantScreen } from '../features/merchant'
 import { api, mobileSessionStore } from '../lib/api'
-import { colors, sizes, typography } from '../theme/tokens'
+import { colors, radii, sizes, spacing, typography } from '../theme/tokens'
 import { FeaturePreview } from './FeaturePreview'
 import {
   mobileTabs, MobileFlowContext, nextPreviewStep, type FeatureRoute, type MobileFlowDraft,
@@ -298,6 +310,8 @@ function SignedInScanTab({ navigation }: SignedInTabProps<'Scan'>) {
           ledgerDeps: { getOwnerId },
         })
       }}
+      onQrLoginIntent={undefined}
+      onP2pTransferIntent={({ recipient }) => navigation.navigate('Feature', { feature: 'payment', view: 'transfer', recipient })}
       onReturnToWallet={() => navigation.navigate('Wallet')}
       renderCameraView={({ onBarcodeScanned }) => (
         <CameraView
@@ -347,21 +361,137 @@ function SignedInHistoryTab({ navigation }: SignedInTabProps<'History'>) {
   )
 }
 
+function AccountMenuRow({
+  icon: Icon,
+  title,
+  subtitle,
+  onPress,
+  disabled,
+  last,
+}: {
+  icon: typeof UserRound
+  title: string
+  subtitle: string
+  onPress: () => void
+  disabled?: boolean
+  last?: boolean
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.menuRow,
+        !last && styles.menuRowDivider,
+        pressed && styles.menuRowPressed,
+        disabled && styles.menuRowDisabled,
+      ]}
+    >
+      <View style={styles.menuIconWrap}>
+        <Icon size={19} color={colors.primary} />
+      </View>
+      <View style={styles.menuTextWrap}>
+        <Text style={styles.menuTitle}>{title}</Text>
+        <Text style={styles.menuSubtitle}>{subtitle}</Text>
+      </View>
+      <ChevronRight size={18} color={colors.textMuted} />
+    </Pressable>
+  )
+}
+
 function SignedInAccountTab({ navigation }: SignedInTabProps<'Account'>) {
   const account = useContext(SignedInAccountContext)
   if (!account) return null
 
+  const fullName = [account.lastName, account.firstName].filter(Boolean).join(' ').trim() || 'Thành viên FinVault'
+  const initial = (account.firstName?.trim()?.[0] || fullName[0] || 'F').toUpperCase()
+
   return (
     <Screen header={<ScreenHeader title={mobileTabs.Account} badge={false} />}>
-      {account.firstName ? <Text style={styles.accountName}>{account.firstName}</Text> : null}
-      {account.statusMessage ? <Text accessibilityRole="alert" style={styles.body}>{account.statusMessage}</Text> : null}
-      <Button label="Hồ sơ cá nhân" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'profile', view: 'account' })} />
-      <Button label="Xác minh KYC" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'profile', view: 'kyc' })} />
-      <Button label="Cổng Merchant / Đăng ký" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'merchant', view: 'portal' })} />
-      <Button label="Thông báo" variant="secondary" onPress={() => navigation.navigate('Feature', { feature: 'notifications', view: 'list' })} />
-      <Button label="Mã PIN giao dịch" variant="secondary" disabled={account.signingOut} onPress={() => navigation.navigate('ManagePin')} />
-      <Button label="Thiết bị đã đăng nhập" variant="secondary" onPress={() => navigation.navigate('Devices')} />
-      <Button label="Đăng xuất" variant="secondary" loading={account.signingOut} loadingLabel="Đang đăng xuất…" onPress={account.onSignOut} />
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => navigation.navigate('Feature', { feature: 'profile', view: 'account' })}
+        style={({ pressed }) => [styles.profileCard, pressed && styles.menuRowPressed]}
+      >
+        <View style={styles.profileAvatar}>
+          <Text style={styles.profileAvatarText}>{initial}</Text>
+        </View>
+        <View style={styles.menuTextWrap}>
+          <Text style={styles.profileName}>{fullName}</Text>
+          <Text style={styles.profileMeta}>
+            {account.phone ? `STK: ${account.phone}` : 'Ví điện tử cá nhân FinVault'}
+          </Text>
+        </View>
+        <ChevronRight size={20} color={colors.primaryForeground} />
+      </Pressable>
+
+      {account.statusMessage ? (
+        <Text accessibilityRole="alert" style={styles.body}>{account.statusMessage}</Text>
+      ) : null}
+
+      <View style={styles.menuGroup}>
+        <Text style={styles.menuGroupLabel}>Tài khoản &amp; Dịch vụ</Text>
+        <View style={styles.menuCard}>
+          <AccountMenuRow
+            icon={UserRound}
+            title="Hồ sơ cá nhân"
+            subtitle="Thông tin tài khoản & liên hệ"
+            onPress={() => navigation.navigate('Feature', { feature: 'profile', view: 'account' })}
+          />
+          <AccountMenuRow
+            icon={ShieldCheck}
+            title="Xác minh KYC"
+            subtitle="Định danh để nâng hạn mức ví"
+            onPress={() => navigation.navigate('Feature', { feature: 'profile', view: 'kyc' })}
+          />
+          <AccountMenuRow
+            icon={Store}
+            title="Cổng Merchant / Đăng ký"
+            subtitle="Quản lý cửa hàng & mã QR thu tiền"
+            onPress={() => navigation.navigate('Feature', { feature: 'merchant', view: 'portal' })}
+            last
+          />
+        </View>
+      </View>
+
+      <View style={styles.menuGroup}>
+        <Text style={styles.menuGroupLabel}>Bảo mật &amp; Tiện ích</Text>
+        <View style={styles.menuCard}>
+          <AccountMenuRow
+            icon={KeyRound}
+            title="Mã PIN giao dịch"
+            subtitle="Thiết lập hoặc đổi mã PIN 6 số"
+            disabled={account.signingOut}
+            onPress={() => navigation.navigate('ManagePin')}
+          />
+          <AccountMenuRow
+            icon={Smartphone}
+            title="Thiết bị đã đăng nhập"
+            subtitle="Quản lý phiên đăng nhập trên thiết bị"
+            onPress={() => navigation.navigate('Devices')}
+          />
+          <AccountMenuRow
+            icon={Bell}
+            title="Thông báo"
+            subtitle="Biến động số dư & tin hệ thống"
+            onPress={() => navigation.navigate('Feature', { feature: 'notifications', view: 'list' })}
+            last
+          />
+        </View>
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        disabled={account.signingOut}
+        onPress={account.onSignOut}
+        style={({ pressed }) => [styles.logoutButton, pressed && styles.menuRowPressed]}
+      >
+        <LogOut size={18} color={colors.error} />
+        <Text style={styles.logoutText}>
+          {account.signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+        </Text>
+      </Pressable>
     </Screen>
   )
 }
@@ -391,7 +521,7 @@ function SignedInFeature({ route, navigation }: NativeStackScreenProps<MobileSta
     )
   }
   if (account && target.feature === 'payment' && !target.origin) {
-    return <SignedInPaymentScreen ownerId={account.userId} view={target.view} navigation={navigation} />
+    return <SignedInPaymentScreen ownerId={account.userId} view={target.view} initialRecipient={target.recipient} navigation={navigation} />
   }
   if (account && target.feature === 'profile') {
     return (
@@ -529,9 +659,10 @@ function SignedInFundingScreen({ ownerId, view, navigation }: {
   )
 }
 
-function SignedInPaymentScreen({ ownerId, view, navigation }: {
+function SignedInPaymentScreen({ ownerId, view, initialRecipient, navigation }: {
   ownerId: string
   view: Extract<FeatureRoute, { feature: 'payment' }>['view']
+  initialRecipient?: string
   navigation: NativeStackScreenProps<MobileStackParams, 'Feature'>['navigation']
 }) {
   const [pin, setPin] = useState<PendingPaymentPin | null>(null)
@@ -587,6 +718,7 @@ function SignedInPaymentScreen({ ownerId, view, navigation }: {
         view={view}
         dataSource={{ mode: 'live', ownerId }}
         senderName={senderFullName || undefined}
+        initialRecipient={initialRecipient}
         onBack={navigation.goBack}
         onNext={() => navigation.push('Feature', { feature: 'payment', view: 'quote' })}
         onRequestPin={requestPin}
@@ -648,7 +780,103 @@ export function AuthenticatedNavigator(account: SignedInAccount) {
 }
 
 const styles = StyleSheet.create({
-  accountName: { ...typography.screenTitle, color: colors.text },
   body: { ...typography.body, color: colors.text },
   scanTab: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary, borderWidth: 4, borderColor: colors.background, alignItems: 'center', justifyContent: 'center', marginTop: -22 },
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.primary,
+    borderRadius: radii.card,
+    padding: spacing.lg,
+  },
+  profileAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileAvatarText: {
+    ...typography.screenTitle,
+    color: colors.primaryForeground,
+  },
+  profileName: {
+    ...typography.sectionTitle,
+    color: colors.primaryForeground,
+  },
+  profileMeta: {
+    ...typography.caption,
+    color: 'rgba(255,255,255,0.85)',
+  },
+  menuGroup: {
+    gap: spacing.xs,
+  },
+  menuGroupLabel: {
+    ...typography.caption,
+    color: colors.textMuted,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    paddingHorizontal: spacing.xs,
+  },
+  menuCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  menuRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  menuRowPressed: {
+    opacity: 0.78,
+  },
+  menuRowDisabled: {
+    opacity: 0.5,
+  },
+  menuIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.control,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  menuTitle: {
+    ...typography.button,
+    color: colors.text,
+  },
+  menuSubtitle: {
+    ...typography.caption,
+    color: colors.textMuted,
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.errorBackground,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: 'rgba(220, 38, 38, 0.25)',
+    paddingVertical: spacing.md,
+  },
+  logoutText: {
+    ...typography.button,
+    color: colors.error,
+  },
 })

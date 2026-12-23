@@ -37,6 +37,8 @@ export function utilityErrorMessage(error: unknown): string {
       return 'Mã khách hàng chưa đúng định dạng. Hãy kiểm tra mã và thử lại.'
     case 'BILL_NOT_FOUND':
       return 'Không tìm thấy hóa đơn cho mã khách hàng này.'
+    case 'BILL_ALREADY_PAID':
+      return 'Hóa đơn kỳ hiện tại đã được thanh toán. Vui lòng đợi kỳ tiếp theo.'
     case 'PROVIDER_TIMEOUT':
     case 'UPSTREAM_UNAVAILABLE':
       return 'Nhà cung cấp đang tạm thời không phản hồi. Hãy thử lại sau.'

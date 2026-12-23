@@ -6,6 +6,7 @@ import { parseScannedQrPayload } from './qrParser'
 import type {
   CameraPermissionState,
   MerchantQrVerifyResult,
+  PaymentApprovalRecord,
   QrApiPort,
   QrCameraScannerPort,
   QrScannerPhase,
@@ -13,7 +14,7 @@ import type {
 } from './types'
 
 export interface UseQrScannerOptions {
-  api: Pick<QrApiPort, 'verifyMerchantQr' | 'confirmQrLogin'>
+  api: Pick<QrApiPort, 'verifyMerchantQr' | 'confirmQrLogin' | 'getPaymentById'>
   camera?: QrCameraScannerPort
   onMerchantVerified?: (verified: MerchantQrVerifyResult) => void
   onQrLoginIntent?: (payload: { qrId: string; nonce: string }) => void
@@ -167,6 +168,54 @@ export function useQrScanner({
       onQrLoginIntent?.({ qrId: intent.qrId, nonce: intent.nonce })
       if (mountedRef.current) {
         setPhase({ step: 'QR_LOGIN_CONFIRM', qrId: intent.qrId, nonce: intent.nonce })
+      }
+      return
+    }
+
+    if (intent.kind === 'P2P_TRANSFER') {
+      if (mountedRef.current) {
+        setPhase({ step: 'P2P_READY', recipient: intent.recipient, fullName: intent.fullName })
+      }
+      return
+    }
+
+    if (intent.kind === 'PAYMENT_APPROVAL') {
+      if (mountedRef.current) {
+        setPhase({ step: 'VERIFYING', intent })
+      }
+      if (!api.getPaymentById) {
+        if (mountedRef.current) {
+          setPhase({ step: 'ERROR', message: 'Tính năng xác nhận thanh toán QR chưa được kết nối.' })
+        }
+        return
+      }
+      requestAbortRef.current?.abort()
+      const controller = new AbortController()
+      requestAbortRef.current = controller
+      try {
+        const payment = (await api.getPaymentById(intent.paymentId, controller.signal)) as PaymentApprovalRecord
+        if (!mountedRef.current || controller.signal.aborted) return
+        if (payment.status !== 'PENDING') {
+          setPhase({
+            step: 'ERROR',
+            message: `Giao dịch này hiện đang ở trạng thái ${payment.status}, không thể xác nhận lại.`
+          })
+          return
+        }
+        if (payment.holdExpiresAt && Date.parse(payment.holdExpiresAt) <= Date.now()) {
+          setPhase({
+            step: 'ERROR',
+            message: 'Giao dịch đã hết hạn hiệu lực. Vui lòng tạo lại trên Web.'
+          })
+          return
+        }
+        setPhase({ step: 'PAYMENT_READY', payment, title: intent.title })
+      } catch (error) {
+        if (!mountedRef.current || controller.signal.aborted) return
+        const message = error instanceof ApiError
+          ? error.message
+          : 'Không thể tải thông tin giao dịch từ máy chủ. Hãy chắc chắn bạn đang đăng nhập đúng tài khoản đã tạo đơn trên Web.'
+        setPhase({ step: 'ERROR', message })
       }
       return
     }

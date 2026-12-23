@@ -13,7 +13,7 @@ import type { MerchantView } from '../features/merchant'
 export type FeatureRoute =
   | { feature: 'auth'; view: PinView; origin?: PinOrigin }
   | { feature: 'wallet'; view: WalletView; recordId?: string }
-  | { feature: 'payment'; view: PaymentView; origin?: 'merchant' }
+  | { feature: 'payment'; view: PaymentView; origin?: 'merchant'; recipient?: string }
   | { feature: 'funding'; view: FundingView }
   | { feature: 'profile'; view: ProfileView }
   | { feature: 'notifications'; view: NotificationsView }
