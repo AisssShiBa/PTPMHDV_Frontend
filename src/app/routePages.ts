@@ -24,6 +24,7 @@ export const AdminKycPage = lazy(() => import('@/pages/AdminKycPage'))
 export const AdminMerchantsPage = lazy(() => import('@/pages/AdminMerchantsPage'))
 export const AdminReconciliationPage = lazy(() => import('@/pages/AdminReconciliationPage'))
 export const AdminTopupPage = lazy(() => import('@/pages/AdminTopupPage'))
+export const AdminVouchersPage = lazy(() => import('@/pages/AdminVouchersPage'))
 
 export const ForbiddenPage = lazy(() => import('@/pages/ForbiddenPage'))
 export const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
