@@ -25,17 +25,21 @@ export interface UtilityOrderView {
   createdAt: string
   updatedAt: string
   replayed?: boolean
+  finalAmount?: string
+  voucherCode?: string | null
 }
 
 export interface TopupPayload {
   phone: string
   amount: string
+  voucherCode?: string
 }
 
 export interface BillPayPayload {
   provider: string
   customerCode: string
   amount: string
+  voucherCode?: string
 }
 
 /** Exact `data` payload of GET /api/utilities/bills/lookup. */

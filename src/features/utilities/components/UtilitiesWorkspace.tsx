@@ -5,12 +5,22 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/common/EmptyState'
 import { QueryBoundary } from '@/components/common/QueryBoundary'
 import { PinModal, useAuthStore } from '@/features/auth'
+import {
+  VoucherPickerModal,
+  usePreviewVoucher,
+  voucherKeys,
+  type VoucherPaymentType,
+  type VoucherPreviewResponse
+} from '@/features/voucher'
 import { useWalletMe, walletKeys } from '@/features/wallet'
+import { errorCode, errorMessage } from '@/lib/apiResponse'
 import { formatVnd, isGreaterThanOrEqual, isValidMoneyInput } from '@/lib/format'
+import { toast } from 'sonner'
 import { BILL_PROVIDERS, billProviderLabel } from '../constants'
 import {
   classifyConfirmError,
   isRetryableCheckoutError,
+  isVoucherErrorCode,
   utilitiesErrorMessage
 } from '../errors'
 import { resolveIdempotencyKey, type IntentKey } from '../idempotency'
@@ -156,9 +166,13 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   const [lastAttempt, setLastAttempt] = useState<CheckoutAttempt | null>(null)
   const [notice, setNotice] = useState<UtilityNotice | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [selectedVoucherCode, setSelectedVoucherCode] = useState<string | null>(null)
+  const [voucherPreview, setVoucherPreview] = useState<VoucherPreviewResponse | null>(null)
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
 
   const attemptKeyRef = useRef<IntentKey | null>(null)
   const executingRef = useRef(false)
+  const previewSeqRef = useRef(0)
   /** Set before `onSuccess` so the modal's follow-up close is not "unpaid". */
   const paymentSubmittedRef = useRef(false)
   const lastOrderStatusRef = useRef<string | null>(null)
@@ -167,8 +181,61 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   const createTopup = useCreateTopup()
   const payBill = usePayBill()
   const confirmPayment = useConfirmUtilityPayment()
+  const previewVoucherMutation = usePreviewVoucher()
   const orderQuery = useUtilityOrder(activeOrderId)
   const orderData = orderQuery.data
+
+  const clearVoucher = () => {
+    previewSeqRef.current += 1
+    setSelectedVoucherCode(null)
+    setVoucherPreview(null)
+  }
+
+  const runVoucherPreview = async (
+    code: string,
+    paymentType: VoucherPaymentType,
+    amount: string
+  ) => {
+    if (!isValidMoneyInput(amount) || amount === '0') {
+      clearVoucher()
+      return
+    }
+    const seq = ++previewSeqRef.current
+    setSelectedVoucherCode(code)
+    try {
+      const res = await previewVoucherMutation.mutateAsync({
+        voucherCode: code,
+        paymentType,
+        amount
+      })
+      if (seq !== previewSeqRef.current) return
+      if (!res.eligible) {
+        toast.error(res.reason || 'Mã voucher chưa đủ điều kiện áp dụng cho giao dịch này.')
+        setSelectedVoucherCode(null)
+        setVoucherPreview(null)
+        return
+      }
+      setVoucherPreview(res)
+    } catch (err) {
+      if (seq !== previewSeqRef.current) return
+      toast.error(errorMessage(err))
+      setSelectedVoucherCode(null)
+      setVoucherPreview(null)
+    }
+  }
+
+  const handleSelectVoucher = (code: string | null) => {
+    setAbandonedOrder(null)
+    if (!code) {
+      clearVoucher()
+      return
+    }
+    const paymentType: VoucherPaymentType =
+      activeTab === 'TOPUP' ? 'PHONE_TOPUP' : 'BILL_PAYMENT'
+    const amountForPreview =
+      activeTab === 'TOPUP' ? topupAmount : (billLookup.data?.amount ?? '')
+    void runVoucherPreview(code, paymentType, amountForPreview)
+  }
 
   // The wallet changes on confirm (hold) and on every server-side transition,
   // not just at the terminal state. The client never adds/subtracts balances.
@@ -218,8 +285,13 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
               idempotencyKey: attempt.key
             })
 
-      if (typeof order.paymentId !== 'string' || !order.paymentId.trim()
-        || !isValidMoneyInput(order.amount) || order.amount === '0') {
+      const payableAmount = order.finalAmount ?? order.amount
+      const isValidPayable =
+        payableAmount === '0'
+          ? Boolean(order.voucherCode)
+          : isValidMoneyInput(payableAmount) && payableAmount !== '0'
+
+      if (typeof order.paymentId !== 'string' || !order.paymentId.trim() || !isValidPayable) {
         setNotice({
           kind: 'retry',
           text: 'Đơn hàng chưa đủ thông tin thanh toán hợp lệ. Chưa mở PIN; bấm "Thử lại" để kiểm tra bằng cùng yêu cầu.',
@@ -230,6 +302,9 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
       // Keep the server order amount bound to its non-null payment ID.
       openPin({ ...order, paymentId: order.paymentId })
     } catch (error) {
+      if (isVoucherErrorCode(errorCode(error))) {
+        clearVoucher()
+      }
       if (isRetryableCheckoutError(error)) {
         setNotice({
           kind: 'retry',
@@ -258,11 +333,17 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
       setTopupError(parsed.error.issues[0]?.message ?? 'Thông tin nạp tiền chưa hợp lệ.')
       return
     }
-    if (!isGreaterThanOrEqual(balance, parsed.data.amount)) {
+    const appliedVoucherCode =
+      selectedVoucherCode && voucherPreview?.eligible ? selectedVoucherCode : undefined
+    const payableAmount = appliedVoucherCode ? voucherPreview!.finalAmount : parsed.data.amount
+    if (!isGreaterThanOrEqual(balance, payableAmount)) {
       setTopupError('Số dư ví không đủ để thực hiện giao dịch này.')
       return
     }
-    const payload: TopupPayload = parsed.data
+    const payload: TopupPayload = {
+      ...parsed.data,
+      ...(appliedVoucherCode ? { voucherCode: appliedVoucherCode } : {})
+    }
     const intent = topupIntent(payload)
     attemptKeyRef.current = resolveIdempotencyKey(attemptKeyRef.current, intent)
     startAttempt({
@@ -295,16 +376,22 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
       setBillError('Thông tin hóa đơn đã thay đổi. Vui lòng tra cứu lại.')
       return
     }
-    if (!isGreaterThanOrEqual(balance, parsed.data.amount)) {
+    const appliedVoucherCode =
+      selectedVoucherCode && voucherPreview?.eligible ? selectedVoucherCode : undefined
+    const payableAmount = appliedVoucherCode ? voucherPreview!.finalAmount : parsed.data.amount
+    if (!isGreaterThanOrEqual(balance, payableAmount)) {
       setBillError('Số dư ví không đủ để thanh toán hóa đơn này.')
       return
     }
 
-    const payload = buildBillPayPayload({
-      ...billLookup.data,
-      provider: parsed.data.provider,
-      customerCode: parsed.data.customerCode
-    })
+    const payload = buildBillPayPayload(
+      {
+        ...billLookup.data,
+        provider: parsed.data.provider,
+        customerCode: parsed.data.customerCode
+      },
+      appliedVoucherCode
+    )
     const intent = billPayIntent(payload)
     attemptKeyRef.current = resolveIdempotencyKey(attemptKeyRef.current, intent)
     startAttempt({ kind: 'BILLS', intent, key: attemptKeyRef.current.key, payload })
@@ -320,12 +407,14 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
     if (tab === activeTab) return
     // The unpaid banner belongs to the form content that created the order.
     setAbandonedOrder(null)
+    clearVoucher()
     setActiveTab(tab)
   }
 
   const handleLookup = () => {
     setBillError(null)
     setAbandonedOrder(null)
+    clearVoucher()
     const parsed = billLookupSchema.safeParse({
       provider: billProvider,
       customerCode: billCustomerCode
@@ -377,6 +466,7 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
       setNotice(null)
       // The hold/release happens immediately; do not wait for a terminal state.
       void queryClient.invalidateQueries({ queryKey: walletKeys.me() })
+      void queryClient.invalidateQueries({ queryKey: voucherKeys.all })
     } catch (error) {
       const kind = classifyConfirmError(error)
       if (kind === 'RESUME_POLLING') {
@@ -441,7 +531,9 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
     setBillError(null)
     setRecentPhones(loadRecentTopupPhones(ownerId))
     setSavedBills(loadSavedBills(ownerId))
+    clearVoucher()
     void queryClient.invalidateQueries({ queryKey: walletKeys.me() })
+    void queryClient.invalidateQueries({ queryKey: voucherKeys.all })
   }
 
   if (activeOrderId) {
@@ -465,7 +557,12 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   const isTopup = activeTab === 'TOPUP'
   const currentAmount = isTopup ? topupAmount : billLookup.data?.amount ?? ''
   const currentDiscount = isTopup ? discountForAmount(topupAmount) : undefined
-  const insufficient = Boolean(currentAmount) && !isGreaterThanOrEqual(balance, currentAmount)
+  const activeVoucherDiscount = voucherPreview?.eligible ? voucherPreview.discountAmount : null
+  const activeFinalAmount = voucherPreview?.eligible ? voucherPreview.finalAmount : null
+  const payableAmountForCheck = activeFinalAmount ?? currentAmount
+  const insufficient =
+    Boolean(currentAmount) && !isGreaterThanOrEqual(balance, payableAmountForCheck)
+  const currentVoucherPaymentType: VoucherPaymentType = isTopup ? 'PHONE_TOPUP' : 'BILL_PAYMENT'
   const serviceName = isTopup
     ? `Nạp điện thoại ${topupPhone || '—'}`
     : `${billProviderLabel(billProvider)}${
@@ -583,6 +680,9 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
               onAmountChange={(value) => {
                 setAbandonedOrder(null)
                 setTopupAmount(value)
+                if (selectedVoucherCode) {
+                  void runVoucherPreview(selectedVoucherCode, 'PHONE_TOPUP', value)
+                }
               }}
               recentPhones={recentPhones}
               disabled={submitting}
@@ -637,10 +737,25 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
             serviceName={serviceName}
             insufficient={insufficient}
             submitting={submitting}
+            selectedVoucherCode={selectedVoucherCode}
+            voucherDiscount={activeVoucherDiscount}
+            finalAmount={activeFinalAmount}
+            previewLoading={previewVoucherMutation.isPending}
+            onOpenVoucherPicker={() => setVoucherModalOpen(true)}
+            onClearVoucher={clearVoucher}
             onPay={handlePay}
           />
         </div>
       </div>
+
+      <VoucherPickerModal
+        open={voucherModalOpen}
+        onOpenChange={setVoucherModalOpen}
+        paymentType={currentVoucherPaymentType}
+        amount={currentAmount}
+        selectedCode={selectedVoucherCode}
+        onSelect={handleSelectVoucher}
+      />
 
       {pinOrder && (
         <PinModal
@@ -649,9 +764,9 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
             if (!open) handlePinCancel()
           }}
           title="Xác thực mã PIN thanh toán"
-          description={`Xác nhận thanh toán ${formatVnd(pinOrder.amount)} cho ${pinOrder.type === 'TELCO_TOPUP' ? `số ${pinOrder.target}` : `hóa đơn ${pinOrder.target}`}.`}
+          description={`Xác nhận thanh toán ${formatVnd(pinOrder.finalAmount ?? pinOrder.amount)} cho ${pinOrder.type === 'TELCO_TOPUP' ? `số ${pinOrder.target}` : `hóa đơn ${pinOrder.target}`}.`}
           paymentId={pinOrder.paymentId}
-          amount={pinOrder.amount}
+          amount={pinOrder.finalAmount ?? pinOrder.amount}
           onSuccess={(transactionToken) => {
             // Mark first: PinModal closes itself right after onSuccess.
             paymentSubmittedRef.current = true
@@ -661,8 +776,8 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
           qrApproval={{
             label:
               pinOrder.type === 'TELCO_TOPUP'
-                ? `Nạp ĐT ${pinOrder.target} (${formatVnd(pinOrder.amount)})`
-                : `${billProviderLabel(pinOrder.providerCode)} - ${pinOrder.target} (${formatVnd(pinOrder.amount)})`,
+                ? `Nạp ĐT ${pinOrder.target} (${formatVnd(pinOrder.finalAmount ?? pinOrder.amount)})`
+                : `${billProviderLabel(pinOrder.providerCode)} - ${pinOrder.target} (${formatVnd(pinOrder.finalAmount ?? pinOrder.amount)})`,
             onRemoteSettled: () => {
               paymentSubmittedRef.current = true
               const orderId = pinOrder.orderId
@@ -672,6 +787,7 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
               setNotice(null)
               setActiveOrderId(orderId)
               void queryClient.invalidateQueries({ queryKey: walletKeys.me() })
+              void queryClient.invalidateQueries({ queryKey: voucherKeys.all })
             }
           }}
         />

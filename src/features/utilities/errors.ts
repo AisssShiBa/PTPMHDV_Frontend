@@ -63,6 +63,11 @@ const prefixMessages: Array<{ prefix: string; message: string }> = [
   }
 ]
 
+/** Returns true when a backend error code belongs to the voucher domain. */
+export function isVoucherErrorCode(code: string | undefined): boolean {
+  return Boolean(code && code.startsWith('VOUCHER_'))
+}
+
 /** Maps every documented utilities/PIN/payment code to Vietnamese. */
 export function utilitiesErrorMessage(error: unknown): string {
   const code = errorCode(error)
