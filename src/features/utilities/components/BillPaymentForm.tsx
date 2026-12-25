@@ -107,12 +107,6 @@ export function BillPaymentForm({
               <span className="inline-block h-2.5 w-2.5 rounded-full bg-primary" />
               <span>Tra cứu hóa đơn sinh hoạt</span>
             </CardTitle>
-            <Badge
-              variant="outline"
-              className="border-amber-500/40 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400"
-            >
-              Mô phỏng
-            </Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-5 pt-4">

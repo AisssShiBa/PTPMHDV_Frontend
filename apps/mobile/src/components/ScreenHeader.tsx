@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { ArrowLeft, CircleHelp } from 'lucide-react-native'
 import { colors, radii, spacing, typography } from '../theme/tokens'
 
-export function ScreenHeader({ title, onBack, onInspect, right, centered = true, badge = true }: {
+export function ScreenHeader({ title, onBack, onInspect, right, centered = true, badge = false }: {
   title: string; onBack?: () => void; onInspect?: () => void; right?: ReactNode; centered?: boolean; badge?: boolean
 }) {
   return (

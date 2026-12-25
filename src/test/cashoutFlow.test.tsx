@@ -93,7 +93,7 @@ async function create() {
   fireEvent.change(screen.getByLabelText('Số tiền rút (VND)'), {
     target: { value: '100000' },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Tạo lệnh rút mô phỏng' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo lệnh rút tiền' }))
   await screen.findByRole('button', { name: 'Xác nhận bằng PIN' })
 }
 async function pin() {
@@ -109,7 +109,7 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
       target: { value: '9999' },
     })
     fireEvent.click(
-      screen.getByRole('button', { name: 'Tạo lệnh rút mô phỏng' }),
+      screen.getByRole('button', { name: 'Tạo lệnh rút tiền' }),
     )
     await screen.findByText('Số tiền rút tối thiểu là 10.000 VND.')
     expect(api).not.toHaveBeenCalled()
@@ -125,7 +125,7 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
     await screen.findByText('Lệnh đã tạo, chưa xác nhận rút tiền')
     expect(posts).toHaveLength(1)
     expect(
-      screen.queryByText('Rút tiền mô phỏng thành công'),
+      screen.queryByText('Rút tiền thành công'),
     ).not.toBeInTheDocument()
     expect(confirm).not.toHaveBeenCalled()
   })
@@ -135,11 +135,11 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
     view()
     await create()
     expect(
-      screen.queryByRole('button', { name: 'In biên lai mô phỏng' }),
+      screen.queryByRole('button', { name: 'In biên lai' }),
     ).not.toBeInTheDocument()
     await pin()
-    await screen.findByText('Rút tiền mô phỏng thành công')
-    await screen.findByRole('button', { name: 'In biên lai mô phỏng' })
+    await screen.findByText('Rút tiền thành công')
+    await screen.findByRole('button', { name: 'In biên lai' })
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(storage).not.toHaveBeenCalled()
     expect(client.getMutationCache().getAll()).toHaveLength(0)
@@ -177,14 +177,14 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
       screen.queryByRole('button', { name: 'Xác nhận bằng PIN' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'In biên lai mô phỏng' }),
+      screen.queryByRole('button', { name: 'In biên lai' }),
     ).not.toBeInTheDocument()
     status = 'SUCCEEDED'
     balance = '400000'
     fireEvent.click(
       screen.getByRole('button', { name: 'Kiểm tra lại trạng thái' }),
     )
-    await screen.findByText('Rút tiền mô phỏng thành công')
+    await screen.findByText('Rút tiền thành công')
     expect(confirm).toHaveBeenCalledTimes(1)
   })
   it('allows fresh PIN only after explicit token expiry and REQUESTED GET', async () => {
@@ -210,7 +210,7 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
     await screen.findByRole('alert')
     await screen.findByRole('button', { name: 'Xác nhận bằng PIN' })
     await pin()
-    await screen.findByText('Rút tiền mô phỏng thành công')
+    await screen.findByText('Rút tiền thành công')
     expect(confirm).toHaveBeenCalledTimes(2)
     expect(confirm.mock.calls).toEqual([[id, 'fresh-pin-1'], [id, 'fresh-pin-2']])
     expect(verifies).toBe(2)
@@ -249,7 +249,7 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
       target: { value: '100000' },
     })
     fireEvent.click(
-      screen.getByRole('button', { name: 'Tạo lệnh rút mô phỏng' }),
+      screen.getByRole('button', { name: 'Tạo lệnh rút tiền' }),
     )
     await screen.findByRole('button', { name: 'Thử lại cùng yêu cầu' })
     expect(screen.getByLabelText('Số tiền rút (VND)')).toBeDisabled()
@@ -340,7 +340,7 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
     await pin()
     await screen.findByText('Lệnh rút không thành công')
     expect(
-      screen.queryByRole('button', { name: 'In biên lai mô phỏng' }),
+      screen.queryByRole('button', { name: 'In biên lai' }),
     ).not.toBeInTheDocument()
     expect(useAuthStore.getState().user?.balance).toBe(MOCK_USER.balance)
   })
@@ -367,7 +367,7 @@ describe('Cashout UI contract (MSW, no live bank)', () => {
     view('/app/withdraw?cashOutId=' + id)
     await screen.findAllByRole('alert')
     expect(
-      screen.queryByText('Rút tiền mô phỏng thành công'),
+      screen.queryByText('Rút tiền thành công'),
     ).not.toBeInTheDocument()
   })
   it('clears the PIN modal and old order when the account changes', async () => {

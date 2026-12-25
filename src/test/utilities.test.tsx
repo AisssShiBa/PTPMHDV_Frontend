@@ -109,7 +109,7 @@ describe('Utilities page states [N16]', () => {
     server.use(walletHandler())
     renderWorkspace()
     expect(await screen.findByText('Nạp điện thoại di động')).toBeInTheDocument()
-    expect(screen.getAllByText(/Mô phỏng/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Nạp điện thoại|Thanh toán hóa đơn/).length).toBeGreaterThan(0)
   })
 })
 
@@ -340,7 +340,7 @@ describe('Utilities bill payment [N16]', () => {
     renderWorkspace()
     expect(await screen.findByText('Nạp điện thoại di động')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Thanh toán hóa đơn sinh hoạt/ }))
-    expect(screen.getAllByText(/Mô phỏng/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Nạp điện thoại|Thanh toán hóa đơn/).length).toBeGreaterThan(0)
 
     fireEvent.change(screen.getByLabelText(/Mã khách hàng/), {
       target: { value: 'PE0100028491' }

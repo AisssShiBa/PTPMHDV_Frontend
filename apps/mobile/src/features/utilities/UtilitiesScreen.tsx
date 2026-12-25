@@ -545,7 +545,7 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
           onPress={() => onOpenOrderResult?.(pendingPayment.order.orderId)}
         />
       ) : null}
-      <Text style={styles.disclaimer}>FinVault là đồ án học tập mô phỏng ví điện tử, không phải dịch vụ tài chính thật.</Text>
+      <Text style={styles.disclaimer}>FinVault — Ví điện tử cá nhân &amp; thanh toán số.</Text>
 
       <Modal visible={pinOpen && Boolean(pendingPayment)} transparent animationType="slide" onRequestClose={() => { if (!busy) { setPinOpen(false); setPin('') } }}>
         <View style={styles.modalBackdrop}>
@@ -748,7 +748,7 @@ function LiveUtilityResultScreen({ ownerId, orderId, onOpenHome, onRetry, ...nav
           {paymentError ? <Text accessibilityRole="alert" style={styles.error}>{paymentError}</Text> : null}
         </View>
       )}
-      <Text style={styles.disclaimer}>FinVault là đồ án học tập mô phỏng ví điện tử, không phải dịch vụ tài chính thật.</Text>
+      <Text style={styles.disclaimer}>FinVault — Ví điện tử cá nhân &amp; thanh toán số.</Text>
     </Screen>
   )
 }

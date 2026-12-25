@@ -255,7 +255,7 @@ export function MainLayout() {
 
           {/* Educational project notice */}
           <footer className="border-t border-border py-4 px-6 text-center text-xs text-muted-foreground bg-card/40">
-            <p>FinVault là đồ án học tập mô phỏng ví điện tử, không phải dịch vụ tài chính thật.</p>
+            <p>FinVault — Ví điện tử cá nhân &amp; thanh toán số.</p>
           </footer>
         </div>
       </div>
