@@ -13,6 +13,7 @@ export const WithdrawPage = lazy(() => import('@/pages/WithdrawPage'))
 export const TransactionsPage = lazy(() => import('@/pages/TransactionsPage'))
 export const ProfilePage = lazy(() => import('@/pages/ProfilePage'))
 export const UtilitiesPage = lazy(() => import('@/pages/UtilitiesPage'))
+export const VouchersPage = lazy(() => import('@/pages/VouchersPage'))
 export const NotificationsPage = lazy(() => import('@/pages/NotificationsPage'))
 
 export const MerchantPortalPage = lazy(() => import('@/pages/MerchantPortalPage'))
