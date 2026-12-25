@@ -311,7 +311,7 @@ export function WalletDashboard() {
             </div>
             <div>
               <p className="font-bold text-sm text-foreground">Nạp tiền</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Mô phỏng VNPAY</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">VNPAY &amp; VietQR</p>
             </div>
           </Link>
 
@@ -323,7 +323,7 @@ export function WalletDashboard() {
               <ArrowUpCircle className="h-6 w-6" />
             </div>
             <div>
-              <p className="font-bold text-sm text-foreground">Rút tiền (mô phỏng)</p>
+              <p className="font-bold text-sm text-foreground">Rút tiền</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">Về ngân hàng</p>
             </div>
           </Link>
@@ -448,7 +448,7 @@ export function WalletDashboard() {
           <div className="space-y-3">
             <h2 className="text-base font-bold tracking-tight text-foreground flex items-center gap-2">
               <Receipt className="h-4 w-4 text-primary" />
-              <span>Dịch vụ & Tiện ích (mô phỏng)</span>
+              <span>Dịch vụ &amp; Tiện ích</span>
             </h2>
 
             <Card className="shadow-sm border-border bg-card p-4 space-y-3">
@@ -461,7 +461,7 @@ export function WalletDashboard() {
                     <Smartphone className="h-4 w-4" />
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-foreground">Nạp tiền điện thoại (mô phỏng)</p>
+                    <p className="text-xs font-semibold text-foreground">Nạp tiền điện thoại</p>
                     <p className="text-[11px] text-muted-foreground">Chiết khấu đến 3%</p>
                   </div>
                 </div>
@@ -477,7 +477,7 @@ export function WalletDashboard() {
                     <Receipt className="h-4 w-4" />
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-foreground">Hóa đơn Điện & Nước (mô phỏng)</p>
+                    <p className="text-xs font-semibold text-foreground">Hóa đơn Điện &amp; Nước</p>
                     <p className="text-[11px] text-muted-foreground">Tự động nhắc kỳ cước</p>
                   </div>
                 </div>

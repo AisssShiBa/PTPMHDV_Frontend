@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Loader2, Receipt, RefreshCw, ShieldCheck, Smartphone, Wallet } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/common/EmptyState'
 import { QueryBoundary } from '@/components/common/QueryBoundary'
@@ -625,16 +624,8 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
           <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground shadow-xs">
             <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
             <span>
-              Giao dịch tiện ích là mô phỏng học tập. Mọi thay đổi số dư được xác nhận bởi
-              payment-service, không cập nhật cục bộ trên trình duyệt.
+              Mọi thay đổi số dư được xác nhận trực tiếp bởi hệ thống thanh toán FinVault và cập nhật tức thì vào ví.
             </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-            <Badge variant="outline" className="text-[10px] font-semibold">
-              Nhãn mô phỏng
-            </Badge>
-            <span>Nạp điện thoại và thanh toán hóa đơn đều là giao dịch mô phỏng.</span>
           </div>
         </div>
 

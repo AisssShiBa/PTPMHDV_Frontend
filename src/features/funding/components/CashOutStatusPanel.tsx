@@ -9,7 +9,7 @@ const labels: Record<CashOutStatus, string> = {
   REQUESTED: 'Lệnh đã tạo, chưa xác nhận rút tiền',
   HOLDING: 'Đang xử lý giữ tiền',
   PAYOUT_PENDING: 'Ngân hàng đang đối soát, chưa rõ kết quả',
-  SUCCEEDED: 'Rút tiền mô phỏng thành công',
+  SUCCEEDED: 'Rút tiền thành công',
   FAILED: 'Lệnh rút không thành công',
 }
 export function CashOutStatusPanel({
@@ -19,7 +19,7 @@ export function CashOutStatusPanel({
 }) {
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-card p-6">
-      <h2 className="text-xl font-bold">Trạng thái lệnh rút (mô phỏng)</h2>
+      <h2 className="text-xl font-bold">Trạng thái lệnh rút</h2>
       <QueryBoundary
         query={query}
         emptyFallback={<p>Chưa có trạng thái lệnh rút.</p>}
@@ -70,7 +70,7 @@ function CashOutReceipt({ order }: { order: CashOutRecord }) {
       {order.status === 'SUCCEEDED' && (
         <>
           <ReceiptBalance />
-          <button onClick={() => window.print()}>In biên lai mô phỏng</button>
+          <button onClick={() => window.print()}>In biên lai</button>
         </>
       )}
       {['SUCCEEDED', 'FAILED'].includes(order.status) && (

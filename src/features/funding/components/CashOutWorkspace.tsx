@@ -60,7 +60,7 @@ function CashOutSession({ id }: { id: string | null }) {
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12">
       <header>
-        <h1 className="text-3xl font-bold">Rút tiền (mô phỏng)</h1>
+        <h1 className="text-3xl font-bold">Rút tiền về ngân hàng</h1>
         <p className="mt-2 text-muted-foreground">
           Rút về Mock Payout Bank. Không phải dịch vụ chuyển tiền ngân hàng
           thật.
@@ -113,8 +113,8 @@ function CashOutSession({ id }: { id: string | null }) {
               <p>
                 Điểm nhận:{' '}
                 {flow.order.destination
-                  ? 'Mã mô phỏng đã gửi'
-                  : 'Điểm nhận mặc định của hệ thống mô phỏng'}
+                  ? flow.order.destination.replace('|', ' · ')
+                  : 'Tài khoản ngân hàng đã chọn'}
               </p>
               <Button onClick={() => setPinOpen(true)}>
                 Xác nhận bằng PIN
@@ -149,7 +149,7 @@ function CashOutSession({ id }: { id: string | null }) {
           onOpenChange={setPinOpen}
           paymentId={flow.order.id}
           amount={flow.order.amount}
-          title="Xác nhận rút tiền mô phỏng"
+          title="Xác nhận rút tiền"
           onSuccess={(token) => {
             setPinOpen(false)
             setError(undefined)

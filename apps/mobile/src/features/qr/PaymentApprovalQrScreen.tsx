@@ -85,7 +85,7 @@ export function PaymentApprovalQrScreen({
   const footer = isDone ? (
     <View style={styles.footer}>
       <Button label="Quay lại ví" onPress={onReturnToWallet} />
-      <Text style={styles.disclaimer}>FinVault • Đồ án mô phỏng ví điện tử</Text>
+      <Text style={styles.disclaimer}>FinVault — Ví điện tử cá nhân</Text>
     </View>
   ) : (
     <View style={styles.footer}>
@@ -99,7 +99,7 @@ export function PaymentApprovalQrScreen({
         }}
       />
       <Button label="Hủy" variant="secondary" disabled={busy} onPress={onCancel} />
-      <Text style={styles.disclaimer}>FinVault • Đồ án mô phỏng ví điện tử</Text>
+      <Text style={styles.disclaimer}>FinVault — Ví điện tử cá nhân</Text>
     </View>
   )
 

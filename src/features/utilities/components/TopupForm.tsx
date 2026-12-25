@@ -38,12 +38,6 @@ export function TopupForm({
             <span>Thông tin nạp tiền di động</span>
           </CardTitle>
           <div className="flex items-center gap-2">
-            <Badge
-              variant="outline"
-              className="border-amber-500/40 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400"
-            >
-              Mô phỏng
-            </Badge>
             <Badge className="gap-1 border-none bg-emerald-500/15 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               <Sparkles className="h-3 w-3" />
               Chiết khấu 3%
@@ -157,9 +151,9 @@ export function TopupForm({
         <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-3.5">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <div className="text-xs text-muted-foreground">
-            <strong className="block text-foreground">Đây là giao dịch mô phỏng</strong>
-            Số tiền thanh toán là mệnh giá đã chọn. Khoản chiết khấu 3% do backend ghi nhận
-            trên đơn, không tự trừ vào số tiền thanh toán.
+            <strong className="block text-foreground">Thông tin ưu đãi nạp điện thoại</strong>
+            Số tiền thanh toán là mệnh giá đã chọn. Khoản chiết khấu 3% được hệ thống ghi nhận
+            trên đơn hàng.
           </div>
         </div>
 

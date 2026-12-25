@@ -32,8 +32,7 @@ export function CashOutForm({
       >
         <legend className="px-2 font-bold">Tài khoản ngân hàng nhận</legend>
         <p className="text-sm text-muted-foreground">
-          Chọn ngân hàng và nhập số tài khoản nhận tiền (hỗ trợ chi hộ qua payOS
-          hoặc chế độ rút tiền mô phỏng đồ án).
+          Chọn ngân hàng và nhập số tài khoản nhận tiền để thực hiện lệnh rút về tài khoản ngân hàng.
         </p>
         <div className="space-y-2">
           <label htmlFor="cashout-bank" className="text-sm font-medium block">
@@ -128,7 +127,7 @@ export function CashOutForm({
         </div>
       </fieldset>
       <Button type="submit" disabled={locked} className="w-full">
-        Tạo lệnh rút mô phỏng
+        Tạo lệnh rút tiền
       </Button>
     </form>
   )
