@@ -17,6 +17,7 @@ import {
   EyeOff,
   HandCoins,
   Lock,
+  Plane,
   Plus,
   QrCode,
   ReceiptText,
@@ -45,6 +46,7 @@ type Props = {
   onScan?: () => void
   onHistory?: () => void
   onBill?: () => void
+  onTravel?: () => void
   onNotifications?: () => void
 } & ScaffoldNavigation
 
@@ -94,6 +96,7 @@ function WalletOverview({
   onScan,
   onHistory,
   onBill,
+  onTravel,
   onItemPress,
   onNotifications,
 }: { model: WalletPreviewModel } & Omit<Props, 'view'>) {
@@ -187,7 +190,6 @@ function WalletOverview({
 
         <View style={s.section}>
           <Text style={s.sectionTitle}>Tiện ích</Text>
-          <Text style={s.muted}>Dịch vụ giả lập</Text>
         </View>
         <View style={s.utilities}>
           <Utility
@@ -203,6 +205,22 @@ function WalletOverview({
             onPress={onBill}
           />
         </View>
+        {onTravel ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onTravel}
+            style={[s.utility, { width: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.md }]}
+          >
+            <View style={s.utilityIcon}>
+              <Plane size={21} color={colors.primary} strokeWidth={1.7} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.utilityTitle}>Đặt vé xe &amp; Vé máy bay</Text>
+              <Text style={s.muted}>Chọn chuyến đi và nhận vé điện tử tức thì</Text>
+            </View>
+            <ChevronRight size={18} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
 
         <View style={s.section}>
           <Text style={s.sectionTitle}>Giao dịch gần đây</Text>
@@ -393,7 +411,6 @@ function Utility({
         <View style={s.utilityIcon}>
           <Icon size={21} color={colors.primary} strokeWidth={1.7} />
         </View>
-        <Text style={s.badge}>Mô phỏng</Text>
       </View>
       <Text style={s.utilityTitle}>{label}</Text>
       <Text style={s.muted}>{caption}</Text>

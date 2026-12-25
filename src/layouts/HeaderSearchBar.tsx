@@ -41,6 +41,12 @@ const SERVICE_ITEMS: SearchServiceItem[] = [
     keywords: ['hoa don', 'dien', 'nuoc', 'internet', 'evn', 'nap dien thoai', 'the cao', 'tien ich'],
   },
   {
+    label: 'Đặt vé xe & Vé máy bay',
+    description: 'Đặt vé xe khách, máy bay và thanh toán bằng ví FinVault',
+    to: '/app/travel',
+    keywords: ['ve xe', 've may bay', 'dat ve', 'may bay', 'xe khach', 'du lich', 'travel'],
+  },
+  {
     label: 'Lịch sử giao dịch',
     description: 'Tra cứu sao kê và biên lai giao dịch',
     to: '/app/transactions',

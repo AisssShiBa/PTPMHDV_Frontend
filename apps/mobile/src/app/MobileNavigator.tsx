@@ -29,6 +29,7 @@ import { CashOutScreen, FundingScreen, TopupScreen, type CashOutPinRequest } fro
 import { ProfileScreen, type KycMediaPickerPort, type KycPickerOutcome } from '../features/profile'
 import { NotificationsScreen } from '../features/notifications'
 import { UtilitiesScreen } from '../features/utilities'
+import { TravelScreen } from '../features/travel/TravelScreen'
 import { DevicesScreen } from '../features/devices/DevicesScreen'
 import { QrScreen, type CameraPermissionState, type QrCameraScannerPort } from '../features/qr'
 import { MerchantScreen } from '../features/merchant'
@@ -337,12 +338,14 @@ function SignedInWalletTab({ navigation }: SignedInTabProps<'Wallet'>) {
       onScan={() => navigation.navigate('Scan')}
       onHistory={() => navigation.navigate('History')}
       onBill={() => navigation.navigate('Feature', { feature: 'utilities', view: 'bill' })}
+      onTravel={() => navigation.navigate('Feature', { feature: 'travel', view: 'bus' })}
       onNotifications={() => navigation.navigate('Feature', { feature: 'notifications', view: 'list' })}
       actions={[
         { label: 'Chuyển tiền', onPress: () => navigation.navigate('Feature', { feature: 'payment', view: 'transfer' }) },
         { label: 'Nạp tiền', onPress: () => navigation.navigate('Feature', { feature: 'funding', view: 'topup' }) },
         { label: 'Rút tiền', onPress: () => navigation.navigate('Feature', { feature: 'funding', view: 'cashout' }) },
         { label: 'Tiện ích', onPress: () => navigation.navigate('Feature', { feature: 'utilities', view: 'phone' }) },
+        { label: 'Đặt vé', onPress: () => navigation.navigate('Feature', { feature: 'travel', view: 'bus' }) },
       ]}
       onItemPress={(recordId) => navigation.navigate('Feature', { feature: 'wallet', view: 'detail', recordId })}
     />
@@ -554,6 +557,23 @@ function SignedInFeature({ route, navigation }: NativeStackScreenProps<MobileSta
   }
   if (account && target.feature === 'merchant') {
     return <MerchantScreen view={target.view} onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('MainTabs'))} />
+  }
+  if (account && target.feature === 'travel') {
+    return (
+      <TravelScreen
+        defaultName={[account.lastName, account.firstName].filter(Boolean).join(' ').trim()}
+        defaultPhone={account.phone}
+        onBack={navigation.goBack}
+        onSettled={() => {
+          const getOwnerId = mobileSessionStore.getUserId
+          if (getOwnerId() !== account.userId) return
+          void syncWalletAfterOrder(account.userId, { reason: 'merchant' }, {
+            walletDeps: { getOwnerId },
+            ledgerDeps: { getOwnerId },
+          })
+        }}
+      />
+    )
   }
   if (account && target.feature === 'funding') {
     return <SignedInFundingScreen ownerId={account.userId} view={target.view} navigation={navigation} />

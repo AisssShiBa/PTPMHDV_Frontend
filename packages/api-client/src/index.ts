@@ -693,6 +693,45 @@ export function createApiClient({
         throw err
       }
     },
+    async checkout(
+      payload: { amount: string; type: string; referenceId: string; callbackTopic: string },
+      idempotencyKey: string,
+      signal?: AbortSignal
+    ): Promise<P2pCheckoutResponse> {
+      try {
+        const res = await http.post<ApiResponse<P2pCheckoutResponse>>('/payments/checkout', payload, {
+          headers: {
+            'Idempotency-Key': idempotencyKey
+          },
+          signal
+        })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async getTravelBookings(signal?: AbortSignal): Promise<Array<Record<string, unknown>>> {
+      try {
+        const res = await http.get<ApiResponse<Array<Record<string, unknown>>>>('/utilities/travel/bookings', { signal })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async createTravelBooking(
+      payload: Record<string, unknown>,
+      signal?: AbortSignal
+    ): Promise<Record<string, unknown>> {
+      try {
+        const res = await http.post<ApiResponse<Record<string, unknown>>>('/utilities/travel/bookings', payload, { signal })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
     async confirm(paymentId: string, transactionToken: string, signal?: AbortSignal): Promise<{ status: PaymentStatus }> {
       try {
         const config: ApiRequestConfig = {

@@ -35,6 +35,7 @@ export type QrScanIntent =
   | { kind: 'QR_LOGIN'; qrId: string; nonce: string }
   | { kind: 'PAYMENT_APPROVAL'; paymentId: string; amount?: string; title?: string }
   | { kind: 'P2P_TRANSFER'; recipient: string; fullName?: string }
+  | { kind: 'TRAVEL_TICKET'; bookingCode: string; operator?: string; route?: string; departDate?: string }
   | { kind: 'INVALID'; reason: string }
 
 export interface MerchantPaymentHandoff {
@@ -91,4 +92,5 @@ export type QrScannerPhase =
   | { step: 'MERCHANT_READY'; verified: MerchantQrVerifyResult; qrToken: string }
   | { step: 'PAYMENT_READY'; payment: PaymentApprovalRecord; title?: string }
   | { step: 'P2P_READY'; recipient: string; fullName?: string }
+  | { step: 'TRAVEL_TICKET_READY'; bookingCode: string; operator?: string; route?: string; departDate?: string }
   | { step: 'ERROR'; message: string }

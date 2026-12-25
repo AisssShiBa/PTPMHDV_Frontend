@@ -179,6 +179,19 @@ export function useQrScanner({
       return
     }
 
+    if (intent.kind === 'TRAVEL_TICKET') {
+      if (mountedRef.current) {
+        setPhase({
+          step: 'TRAVEL_TICKET_READY',
+          bookingCode: intent.bookingCode,
+          operator: intent.operator,
+          route: intent.route,
+          departDate: intent.departDate,
+        })
+      }
+      return
+    }
+
     if (intent.kind === 'PAYMENT_APPROVAL') {
       if (mountedRef.current) {
         setPhase({ step: 'VERIFYING', intent })

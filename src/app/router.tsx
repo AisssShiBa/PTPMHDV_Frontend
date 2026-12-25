@@ -4,7 +4,7 @@ import { AuthLayout } from '@/layouts/AuthLayout'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { RequireAuth, RequireRole, RedirectIfAuthed } from './guards'
 import { RoutePage } from './RoutePage'
-import { TopupResult, HomePage, SignInPage, SignUpPage, QrLoginPage, DashboardPage, TransferPage, TopupPage, WithdrawPage, TransactionsPage, ProfilePage, UtilitiesPage, NotificationsPage, MerchantPortalPage, MerchantRegisterPage, AdminDashboardPage, AdminKycPage, AdminMerchantsPage, AdminReconciliationPage, AdminTopupPage, ForbiddenPage, NotFoundPage } from './routePages'
+import { TopupResult, HomePage, SignInPage, SignUpPage, QrLoginPage, DashboardPage, TransferPage, TopupPage, WithdrawPage, TransactionsPage, ProfilePage, UtilitiesPage, TravelPage, NotificationsPage, MerchantPortalPage, MerchantRegisterPage, AdminDashboardPage, AdminKycPage, AdminMerchantsPage, AdminReconciliationPage, AdminTopupPage, ForbiddenPage, NotFoundPage } from './routePages'
 
 export const router = createBrowserRouter([
   // 1. Công khai (Landing Page)
@@ -48,6 +48,7 @@ export const router = createBrowserRouter([
       { path: 'transactions', element: <RoutePage page={TransactionsPage} /> },
       { path: 'profile', element: <RoutePage page={ProfilePage} /> },
       { path: 'utilities', element: <RoutePage page={UtilitiesPage} /> },
+      { path: 'travel', element: <RoutePage page={TravelPage} /> },
       { path: 'notifications', element: <RoutePage page={NotificationsPage} /> }
     ]
   },

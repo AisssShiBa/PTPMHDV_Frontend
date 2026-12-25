@@ -18,6 +18,7 @@ export type FeatureRoute =
   | { feature: 'profile'; view: ProfileView }
   | { feature: 'notifications'; view: NotificationsView }
   | { feature: 'utilities'; view: UtilitiesView; origin?: 'telco' | 'bill'; orderId?: string }
+  | { feature: 'travel'; view: 'bus' | 'flight' }
   | { feature: 'qr'; view: QrView }
   | { feature: 'merchant'; view: MerchantView }
 
