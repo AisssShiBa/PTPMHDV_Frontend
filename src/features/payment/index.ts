@@ -1,6 +1,7 @@
 // Feature: payment
 export * from './types/payment.types'
 export * from './api/payment.api'
+export { usePaymentDetail } from './api/payment.queries'
 export * from './utils/paymentErrors'
 export { useTransferQuote } from './hooks/useTransferQuote'
 export { useTransferCheckout } from './hooks/useTransferCheckout'

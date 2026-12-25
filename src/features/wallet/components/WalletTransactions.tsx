@@ -8,6 +8,7 @@ import {
   Printer,
   RotateCcw,
   Receipt,
+  Ticket,
   ArrowUpRight,
   ArrowDownLeft,
   Building,
@@ -31,8 +32,12 @@ import {
   DialogDescription
 } from '@/components/ui/dialog'
 import { useInfiniteWalletLedger } from '../api/wallet.queries'
+import { usePaymentDetail } from '@/features/payment'
 import type { LedgerItem, LedgerFilterParams } from '../types/wallet.types'
 import { toast } from 'sonner'
+
+const PAYMENT_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type TransactionDirectionFilter = 'ALL' | 'CREDIT' | 'DEBIT'
 export type TransactionTypeFilter = 'ALL' | 'TRANSFER' | 'TOPUP' | 'WITHDRAW' | 'PAYMENT'
@@ -114,6 +119,15 @@ export function WalletTransactions() {
   // Giao dịch được chọn xem chi tiết biên lai
   const [selectedTxn, setSelectedTxn] = useState<FormattedLedger | null>(null)
   const [copiedId, setCopiedId] = useState(false)
+
+  const paymentLookupId =
+    selectedTxn &&
+    selectedTxn.type === 'PAYMENT' &&
+    PAYMENT_UUID_PATTERN.test(selectedTxn.refCode)
+      ? selectedTxn.refCode
+      : null
+  const paymentDetailQuery = usePaymentDetail(paymentLookupId)
+  const appliedVoucherPayment = paymentDetailQuery.data?.voucherCode ? paymentDetailQuery.data : null
 
   const hasActiveFilters = Boolean(searchTerm || directionFilter !== 'ALL' || typeFilter !== 'ALL' || startDate || endDate)
 
@@ -658,6 +672,43 @@ export function WalletTransactions() {
                   </div>
                 )}
               </div>
+
+              {appliedVoucherPayment && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs sm:text-sm space-y-2">
+                  <div className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                    <Ticket className="h-4 w-4" />
+                    <span>Ưu đãi Voucher đã áp dụng</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">Mã voucher</span>
+                    <Badge variant="outline" className="font-mono text-xs font-bold border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
+                      {appliedVoucherPayment.voucherCode}
+                    </Badge>
+                  </div>
+                  {appliedVoucherPayment.originalAmount && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-muted-foreground">Giá gốc</span>
+                      <span className="font-medium text-foreground">
+                        {formatVnd(appliedVoucherPayment.originalAmount)}
+                      </span>
+                    </div>
+                  )}
+                  {appliedVoucherPayment.discountAmount && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-muted-foreground">Tiết kiệm</span>
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        -{formatVnd(appliedVoucherPayment.discountAmount)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between items-center border-t border-emerald-500/20 pt-2">
+                    <span className="text-muted-foreground">Số tiền thực trả</span>
+                    <span className="font-bold text-primary">
+                      {formatVnd(appliedVoucherPayment.amount)}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {/* Dải thông báo bảo mật */}
               <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 flex items-start gap-2 text-xs text-muted-foreground">
