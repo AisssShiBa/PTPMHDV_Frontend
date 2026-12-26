@@ -126,54 +126,68 @@ export function TravelBookingForm({
 
         {/* Bộ tìm kiếm theo mẫu Điểm đi <-> Điểm đến + Ngày đi */}
         <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3.5">
-          <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-12">
-            <div className={isMovie ? 'space-y-1 sm:col-span-6' : 'space-y-1 sm:col-span-4'}>
+          {!isMovie ? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <div className="min-w-0 flex-1 space-y-1">
+                <Label htmlFor="travelFromFilter" className="text-xs font-semibold text-muted-foreground">
+                  Điểm đi
+                </Label>
+                <Input
+                  id="travelFromFilter"
+                  value={fromFilter}
+                  onChange={(e) => onFromFilterChange(e.target.value)}
+                  placeholder="Ví dụ: Quảng Nam, TP.HCM"
+                  disabled={disabled}
+                  className="h-11 bg-card text-sm font-medium"
+                />
+              </div>
+
+              <div className="flex shrink-0 justify-center sm:pb-0.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  disabled={disabled}
+                  onClick={onSwapLocations}
+                  aria-label="Đảo điểm đi và điểm đến"
+                  className="h-10 w-10 rounded-full bg-card text-primary hover:bg-primary/10"
+                >
+                  <ArrowLeftRight className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-1">
+                <Label htmlFor="travelToFilter" className="text-xs font-semibold text-muted-foreground">
+                  Điểm đến
+                </Label>
+                <Input
+                  id="travelToFilter"
+                  value={toFilter}
+                  onChange={(e) => onToFilterChange(e.target.value)}
+                  placeholder="Ví dụ: TP. Hồ Chí Minh"
+                  disabled={disabled}
+                  className="h-11 bg-card text-sm font-medium"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1">
               <Label htmlFor="travelFromFilter" className="text-xs font-semibold text-muted-foreground">
-                {isMovie ? 'Cụm rạp / Tên phim' : 'Điểm đi'}
+                Cụm rạp / Tên phim
               </Label>
               <Input
                 id="travelFromFilter"
                 value={fromFilter}
                 onChange={(e) => onFromFilterChange(e.target.value)}
-                placeholder={isMovie ? 'Ví dụ: Quận 1, Địa Đạo...' : 'Ví dụ: Quảng Nam, TP.HCM'}
+                placeholder="Ví dụ: Quận 1, Địa Đạo..."
                 disabled={disabled}
                 className="h-11 bg-card text-sm font-medium"
               />
             </div>
+          )}
 
-            {!isMovie && (
-              <>
-                <div className="flex justify-center sm:col-span-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    disabled={disabled}
-                    onClick={onSwapLocations}
-                    aria-label="Đảo điểm đi và điểm đến"
-                    className="h-10 w-10 rounded-full bg-card text-primary hover:bg-primary/10"
-                  >
-                    <ArrowLeftRight className="h-4 w-4" />
-                  </Button>
-                </div>
-
-                <div className="space-y-1 sm:col-span-4">
-                  <Label htmlFor="travelToFilter" className="text-xs font-semibold text-muted-foreground">
-                    Điểm đến
-                  </Label>
-                  <Input
-                    id="travelToFilter"
-                    value={toFilter}
-                    onChange={(e) => onToFilterChange(e.target.value)}
-                    placeholder="Ví dụ: TP. Hồ Chí Minh"
-                    disabled={disabled}
-                    className="h-11 bg-card text-sm font-medium"
-                  />
-                </div>
-              </>
-            )}
-
-            <div className={isMovie ? 'space-y-1 sm:col-span-6' : 'space-y-1 sm:col-span-3'}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="w-full space-y-1 sm:max-w-[260px]">
               <Label htmlFor="travelDepartDate" className="text-xs font-semibold text-muted-foreground">
                 {isMovie ? 'Ngày chiếu' : 'Ngày đi'} {dayLabel ? `(${dayLabel})` : ''}
               </Label>
@@ -186,16 +200,13 @@ export function TravelBookingForm({
                 className="h-11 bg-card text-sm font-medium"
               />
             </div>
-          </div>
 
-          <div className="flex justify-end">
             <Button
               type="button"
-              size="sm"
               variant="secondary"
               disabled={disabled}
               onClick={onSearch}
-              className="gap-1.5 text-xs font-semibold"
+              className="h-11 gap-1.5 px-5 text-xs font-semibold"
             >
               <Search className="h-3.5 w-3.5" />
               <span>{isMovie ? 'Tìm suất chiếu' : 'Tìm chuyến phù hợp'}</span>
