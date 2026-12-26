@@ -7,7 +7,6 @@ import { formatVnd, isGreaterThanOrEqual, subtractMoney } from '@/lib/format'
 interface PaymentSummaryProps {
   balance: string
   amount: string
-  discount?: string
   serviceName: string
   insufficient: boolean
   submitting: boolean
@@ -24,7 +23,6 @@ interface PaymentSummaryProps {
 export function PaymentSummary({
   balance,
   amount,
-  discount,
   serviceName,
   insufficient,
   submitting,
@@ -45,7 +43,6 @@ export function PaymentSummary({
   const remaining = isGreaterThanOrEqual(balance, effectivePayable)
     ? subtractMoney(balance, effectivePayable)
     : '0'
-  const discountValue = discount && discount !== '0' ? discount : null
   const voucherDiscountValue =
     voucherDiscount && voucherDiscount !== '0' ? voucherDiscount : null
 
@@ -135,11 +132,6 @@ export function PaymentSummary({
               Giảm giá voucher{selectedVoucherCode ? ` (${selectedVoucherCode})` : ''}:
             </span>
             <span className="font-bold">-{formatVnd(voucherDiscountValue)}</span>
-          </div>
-        ) : discountValue ? (
-          <div className="flex items-center justify-between border-t border-border/60 py-2 text-emerald-600 dark:text-emerald-400">
-            <span className="font-medium">Chiết khấu 3% (ghi nhận):</span>
-            <span className="font-bold">{formatVnd(discountValue)}</span>
           </div>
         ) : null}
 

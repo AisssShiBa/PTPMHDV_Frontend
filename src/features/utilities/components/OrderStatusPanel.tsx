@@ -234,14 +234,7 @@ export function OrderStatusPanel({
                   </span>
                 </div>
               </>
-            ) : (
-              <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5">
-                <span className="text-muted-foreground">Chiết khấu ghi nhận</span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {formatVnd(order.discountAmount)}
-                </span>
-              </div>
-            )}
+            ) : null}
             {order.providerRef && (
               <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5">
                 <span className="text-muted-foreground">Mã nhà cung cấp</span>

@@ -36,7 +36,6 @@ import {
   billPayIntent,
   billPaySchema,
   buildBillPayPayload,
-  discountForAmount,
   topupFormSchema,
   topupIntent
 } from '../schemas'
@@ -556,7 +555,6 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
 
   const isTopup = activeTab === 'TOPUP'
   const currentAmount = isTopup ? topupAmount : billLookup.data?.amount ?? ''
-  const currentDiscount = isTopup ? discountForAmount(topupAmount) : undefined
   const activeVoucherDiscount = voucherPreview?.eligible ? voucherPreview.discountAmount : null
   const activeFinalAmount = voucherPreview?.eligible ? voucherPreview.finalAmount : null
   const payableAmountForCheck = activeFinalAmount ?? currentAmount
@@ -733,7 +731,6 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
           <PaymentSummary
             balance={balance}
             amount={currentAmount}
-            discount={currentDiscount}
             serviceName={serviceName}
             insufficient={insufficient}
             submitting={submitting}

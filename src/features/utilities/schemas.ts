@@ -2,7 +2,6 @@ import { z } from 'zod'
 import {
   BILL_CUSTOMER_CODE_PATTERN,
   BILL_PROVIDER_PATTERN,
-  DISCOUNT_PERCENT,
   PHONE_PATTERN,
   VALID_AMOUNTS
 } from './constants'
@@ -56,12 +55,6 @@ export const billPayAmountSchema = z
 export const billPaySchema = billLookupSchema.extend({
   amount: billPayAmountSchema
 })
-
-/** floor(amount × 3 / 100), exactly like the backend, using BigInt only. */
-export function discountForAmount(amount: string): string {
-  if (!/^\d+$/.test(amount)) return '0'
-  return ((BigInt(amount) * DISCOUNT_PERCENT) / 100n).toString()
-}
 
 /**
  * One "intent" is the exact content the user wants to submit. Keeping the

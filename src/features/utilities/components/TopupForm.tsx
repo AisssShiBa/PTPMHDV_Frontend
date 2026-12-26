@@ -1,4 +1,4 @@
-import { Clock, Info, Smartphone, Sparkles } from 'lucide-react'
+import { Clock, Smartphone } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -6,7 +6,6 @@ import { Label } from '@/components/ui/label'
 import { formatVnd } from '@/lib/format'
 import { VALID_AMOUNTS } from '../constants'
 import { detectTelcoCarrier } from '../recentStorage'
-import { discountForAmount } from '../schemas'
 
 interface TopupFormProps {
   phone: string
@@ -37,12 +36,6 @@ export function TopupForm({
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-primary" />
             <span>Thông tin nạp tiền di động</span>
           </CardTitle>
-          <div className="flex items-center gap-2">
-            <Badge className="gap-1 border-none bg-emerald-500/15 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              <Sparkles className="h-3 w-3" />
-              Chiết khấu 3%
-            </Badge>
-          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-5 pt-4">
@@ -106,14 +99,9 @@ export function TopupForm({
         )}
 
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-1">
-            <Label className="text-xs font-semibold text-foreground">
-              Chọn mệnh giá tiền nạp
-            </Label>
-            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-              Ưu đãi 3% được backend ghi nhận
-            </span>
-          </div>
+          <Label className="text-xs font-semibold text-foreground">
+            Chọn mệnh giá tiền nạp
+          </Label>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {VALID_AMOUNTS.map((denomination) => {
               const selected = amount === denomination
@@ -136,24 +124,9 @@ export function TopupForm({
                   >
                     {formatVnd(denomination)}
                   </span>
-                  <span className="mt-0.5 text-xs text-muted-foreground">
-                    Ưu đãi:{' '}
-                    <strong className="text-foreground">
-                      {formatVnd(discountForAmount(denomination))}
-                    </strong>
-                  </span>
                 </button>
               )
             })}
-          </div>
-        </div>
-
-        <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-3.5">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          <div className="text-xs text-muted-foreground">
-            <strong className="block text-foreground">Thông tin ưu đãi nạp điện thoại</strong>
-            Số tiền thanh toán là mệnh giá đã chọn. Khoản chiết khấu 3% được hệ thống ghi nhận
-            trên đơn hàng.
           </div>
         </div>
 

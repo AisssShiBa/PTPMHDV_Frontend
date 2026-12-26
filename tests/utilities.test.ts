@@ -13,7 +13,6 @@ import {
   billPayIntent,
   billPaySchema,
   buildBillPayPayload,
-  discountForAmount,
   normalisePhone,
   phoneSchema,
   topupAmountSchema,
@@ -262,16 +261,6 @@ test('bill payment payload always uses the lookup amount', () => {
     customerCode: 'PE0100028491',
     amount: '101000'
   })
-})
-
-test('discount is floor(amount × 3 / 100) using BigInt', () => {
-  assert.equal(discountForAmount('10000'), '300')
-  assert.equal(discountForAmount('20000'), '600')
-  assert.equal(discountForAmount('50000'), '1500')
-  assert.equal(discountForAmount('100000'), '3000')
-  assert.equal(discountForAmount('200000'), '6000')
-  assert.equal(discountForAmount('500000'), '15000')
-  assert.equal(discountForAmount('not-money'), '0')
 })
 
 test('idempotency key is reused for the same intent and changes with the form', () => {
