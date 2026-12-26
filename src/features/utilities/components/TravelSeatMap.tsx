@@ -1,4 +1,5 @@
-import { Armchair, Loader2 } from 'lucide-react'
+import { useState } from 'react'
+import { Armchair, Loader2, Train } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import type { SeatLayoutType, TravelKind } from '../types'
 
@@ -34,6 +35,13 @@ const UPPER_DECK_ROWS: Array<Array<string | null>> = [
 const CINEMA_ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const
 const CINEMA_COLS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
 
+const TRAIN_COACHES = [
+  { id: 'T1', prefix: 'A', label: 'Toa 1: Ngồi mềm điều hòa' },
+  { id: 'T2', prefix: 'B', label: 'Toa 2: Ngồi mềm điều hòa' },
+  { id: 'T3', prefix: 'C', label: 'Toa 3: Giường nằm khoang 6' },
+  { id: 'T4', prefix: 'D', label: 'Toa 4: Giường nằm khoang 4' }
+] as const
+
 function seatButtonClass(isOccupied: boolean, isSelected: boolean): string {
   if (isOccupied) {
     return 'cursor-not-allowed border-border bg-muted text-muted-foreground opacity-60'
@@ -54,6 +62,7 @@ export function TravelSeatMap({
   maxSeats = 4,
   onToggleSeat
 }: TravelSeatMapProps) {
+  const [selectedCoachIdx, setSelectedCoachIdx] = useState(0)
   const occupiedSet = new Set(occupiedSeats)
   const selectedSet = new Set(selectedSeats)
 
@@ -160,8 +169,123 @@ export function TravelSeatMap({
     )
   }
 
-  const leftTitle = kind === 'TRAIN' ? 'Khoang A (Tầng dưới)' : 'Tầng dưới'
-  const rightTitle = kind === 'TRAIN' ? 'Khoang B (Tầng trên)' : 'Tầng trên'
+  if (seatLayout === 'TRAIN_COACH' || kind === 'TRAIN') {
+    const coach = TRAIN_COACHES[selectedCoachIdx] ?? TRAIN_COACHES[0]
+    const buildSeat = (num: number) => `${coach.prefix}${String(num).padStart(2, '0')}`
+    const renderTrainSeat = (num: number) => {
+      const code = buildSeat(num)
+      const isOccupied = occupiedSet.has(code)
+      const isSelected = selectedSet.has(code)
+      const limitReached = !isSelected && selectedSeats.length >= maxSeats
+      return (
+        <button
+          key={code}
+          type="button"
+          disabled={disabled || isOccupied || limitReached}
+          onClick={() => onToggleSeat(code)}
+          aria-label={`Ghế ${code}`}
+          aria-pressed={isSelected}
+          className={`flex h-9 w-full items-center justify-center rounded-md border text-[11px] font-bold transition-all ${seatButtonClass(
+            isOccupied,
+            isSelected
+          )} ${limitReached && !isOccupied ? 'opacity-50' : ''}`}
+        >
+          {code}
+        </button>
+      )
+    }
+
+    const leftRows = [
+      [1, 3, 5, 7, 9, 11],
+      [2, 4, 6, 8, 10, 12],
+      [13, 15, 17, 19, 21, 23],
+      [14, 16, 18, 20, 22, 24]
+    ]
+    const rightRows = [
+      [25, 27, 29, 31, 33, 35],
+      [26, 28, 30, 32, 34, 36],
+      [37, 39, 41, 43, 45, 47],
+      [38, 40, 42, 44, 46, 48]
+    ]
+
+    return (
+      <div className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-bold text-foreground">
+            <Train className="h-4 w-4 text-primary" />
+            <span>Chọn toa &amp; chỗ ngồi tàu hỏa</span>
+          </div>
+          {selectedSeats.length > 0 && (
+            <Badge variant="secondary" className="font-mono text-xs">
+              Đã chọn: {selectedSeats.join(', ')}
+            </Badge>
+          )}
+        </div>
+
+        {/* Thanh chọn Toa tàu + Đầu tàu */}
+        <div className="flex items-stretch gap-2 overflow-x-auto pb-1">
+          {TRAIN_COACHES.map((item, idx) => {
+            const active = idx === selectedCoachIdx
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={disabled}
+                onClick={() => setSelectedCoachIdx(idx)}
+                className={`min-w-[140px] flex-1 cursor-pointer rounded-xl border-2 px-3 py-2 text-left transition-all ${
+                  active
+                    ? 'border-primary bg-primary/10 text-primary shadow-xs'
+                    : 'border-border bg-muted/20 text-foreground hover:bg-muted/50'
+                }`}
+              >
+                <div className="text-xs font-bold">{item.label}</div>
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                  Ký hiệu: {item.prefix}01–{item.prefix}48
+                </div>
+              </button>
+            )
+          })}
+          <div className="flex shrink-0 items-center justify-center rounded-xl border border-border bg-muted/30 px-3 text-muted-foreground">
+            <Train className="h-5 w-5" />
+          </div>
+        </div>
+
+        <div className="text-center text-xs font-bold text-foreground">{coach.label}</div>
+
+        {/* Sơ đồ Toa tàu nằm ngang có Bàn ở giữa */}
+        <div className="overflow-x-auto pb-1">
+          <div className="min-w-[540px] space-y-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
+            {[0, 1].map((half) => (
+              <div key={half} className="grid grid-cols-13 items-center gap-1.5">
+                <div className="col-span-6 space-y-1.5">
+                  {leftRows.slice(half * 2, half * 2 + 2).map((row, rIdx) => (
+                    <div key={rIdx} className="grid grid-cols-6 gap-1.5">
+                      {row.map((num) => renderTrainSeat(num))}
+                    </div>
+                  ))}
+                </div>
+                <div className="col-span-1 flex h-full min-h-[76px] items-center justify-center rounded-lg border border-border bg-card text-[11px] font-semibold text-muted-foreground [writing-mode:vertical-rl]">
+                  Bàn
+                </div>
+                <div className="col-span-6 space-y-1.5">
+                  {rightRows.slice(half * 2, half * 2 + 2).map((row, rIdx) => (
+                    <div key={rIdx} className="grid grid-cols-6 gap-1.5">
+                      {row.map((num) => renderTrainSeat(num))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {renderLegend()}
+      </div>
+    )
+  }
+
+  const leftTitle = 'Tầng dưới'
+  const rightTitle = 'Tầng trên'
 
   const renderDeck = (title: string, rows: Array<Array<string | null>>) => (
     <div className="space-y-2.5 rounded-xl border border-border/80 bg-muted/20 p-3.5">
@@ -202,7 +326,7 @@ export function TravelSeatMap({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-bold text-foreground">
           <Armchair className="h-4 w-4 text-primary" />
-          <span>{kind === 'TRAIN' ? 'Chọn chỗ ngồi / giường nằm' : 'Chọn ghế xe'}</span>
+          <span>Chọn ghế xe</span>
         </div>
         {selectedSeats.length > 0 && (
           <Badge variant="secondary" className="font-mono text-xs">
