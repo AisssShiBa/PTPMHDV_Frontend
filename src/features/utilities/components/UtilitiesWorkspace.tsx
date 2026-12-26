@@ -182,7 +182,9 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   })
   const [selectedRoute, setSelectedRoute] = useState<TravelRoute | null>(null)
   const [selectedSeats, setSelectedSeats] = useState<string[]>([])
-  const [departDate, setDepartDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [departDate, setDepartDate] = useState(() =>
+    new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)
+  )
   const [passengerName, setPassengerName] = useState('')
   const [passengerPhone, setPassengerPhone] = useState(() => normalizedAccountPhone)
   const [travelError, setTravelError] = useState<string | null>(null)
