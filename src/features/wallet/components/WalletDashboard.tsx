@@ -23,6 +23,7 @@ import {
   RefreshCw
 } from 'lucide-react'
 import { useAuthStore } from '@/features/auth'
+import { VoucherDashboardBanner } from '@/features/voucher'
 import { useWalletMe, useWalletLedger } from '../api/wallet.queries'
 import { computeDashboardStats } from '../hooks/useDashboardOverview'
 import { formatVnd, formatDateTime, parseVndToBigInt } from '@/lib/format'
@@ -282,6 +283,9 @@ export function WalletDashboard() {
           </Card>
         </div>
       </div>
+
+      {/* 2B. VOUCHER SHORTCUT BANNER */}
+      <VoucherDashboardBanner />
 
       {/* 3. 4 QUICK ACTION BUTTONS */}
       <div className="space-y-3">

@@ -69,21 +69,24 @@ export function discountForAmount(amount: string): string {
  * idempotency key, while retrying the same content keeps it.
  */
 export function topupIntent(payload: TopupPayload): string {
-  return `TOPUP|${payload.phone}|${payload.amount}`
+  const base = `TOPUP|${payload.phone}|${payload.amount}`
+  return payload.voucherCode ? `${base}|voucher:${payload.voucherCode}` : base
 }
 
 export function billPayIntent(payload: BillPayPayload): string {
-  return `BILL|${payload.provider}|${payload.customerCode}|${payload.amount}`
+  const base = `BILL|${payload.provider}|${payload.customerCode}|${payload.amount}`
+  return payload.voucherCode ? `${base}|voucher:${payload.voucherCode}` : base
 }
 
 /**
  * The amount is never typed for a bill: it must come from the lookup response.
  * This helper makes that invariant explicit and testable.
  */
-export function buildBillPayPayload(bill: BillLookup): BillPayPayload {
+export function buildBillPayPayload(bill: BillLookup, voucherCode?: string): BillPayPayload {
   return {
     provider: bill.provider,
     customerCode: bill.customerCode,
-    amount: bill.amount
+    amount: bill.amount,
+    ...(voucherCode ? { voucherCode } : {})
   }
 }

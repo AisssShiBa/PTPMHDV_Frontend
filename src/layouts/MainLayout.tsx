@@ -6,6 +6,7 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   Receipt,
+  Ticket,
   History,
   UserCheck,
   Store,
@@ -45,6 +46,7 @@ const mainNavItems: NavItem[] = [
   { label: 'Nạp tiền', to: '/app/topup', icon: ArrowDownCircle },
   { label: 'Rút tiền', to: '/app/withdraw', icon: ArrowUpCircle },
   { label: 'Thanh toán & Nạp ĐT', to: '/app/utilities', icon: Receipt },
+  { label: 'Kho Voucher', to: '/app/vouchers', icon: Ticket },
   { label: 'Lịch sử giao dịch', to: '/app/transactions', icon: History },
   { label: 'Hồ sơ & KYC', to: '/app/profile', icon: UserCheck }
 ]

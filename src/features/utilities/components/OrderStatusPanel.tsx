@@ -144,9 +144,13 @@ export function OrderStatusPanel({
           </div>
 
           <div className="rounded-2xl border border-border bg-muted/40 px-4 py-3 text-center">
-            <span className="block text-xs text-muted-foreground">Số tiền giao dịch</span>
+            <span className="block text-xs text-muted-foreground">
+              {order.voucherCode || (order.finalAmount && order.finalAmount !== order.amount)
+                ? 'Số tiền thực trả'
+                : 'Số tiền giao dịch'}
+            </span>
             <span className="mt-0.5 block text-3xl font-extrabold text-primary">
-              {formatVnd(order.amount)}
+              {formatVnd(order.finalAmount ?? order.amount)}
             </span>
           </div>
 
@@ -203,12 +207,41 @@ export function OrderStatusPanel({
                 </span>
               </div>
             )}
-            <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5">
-              <span className="text-muted-foreground">Chiết khấu ghi nhận</span>
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                {formatVnd(order.discountAmount)}
-              </span>
-            </div>
+            {order.voucherCode || (order.finalAmount && order.finalAmount !== order.amount) ? (
+              <>
+                {order.voucherCode && (
+                  <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5">
+                    <span className="text-muted-foreground">Mã voucher</span>
+                    <Badge variant="outline" className="font-mono text-xs font-bold border-primary/40 text-primary">
+                      {order.voucherCode}
+                    </Badge>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5">
+                  <span className="text-muted-foreground">Giá gốc</span>
+                  <span className="font-semibold text-foreground">{formatVnd(order.amount)}</span>
+                </div>
+                <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5">
+                  <span className="text-muted-foreground">Tiết kiệm</span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    -{formatVnd(order.discountAmount)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5">
+                  <span className="text-muted-foreground">Thực trả</span>
+                  <span className="font-bold text-primary">
+                    {formatVnd(order.finalAmount ?? order.amount)}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5">
+                <span className="text-muted-foreground">Chiết khấu ghi nhận</span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {formatVnd(order.discountAmount)}
+                </span>
+              </div>
+            )}
             {order.providerRef && (
               <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5">
                 <span className="text-muted-foreground">Mã nhà cung cấp</span>
