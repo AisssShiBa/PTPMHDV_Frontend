@@ -34,6 +34,8 @@ export const utilitiesKeys = {
   travel: () => [...utilitiesKeys.all, 'travel'] as const,
   travelRoutes: (kind: TravelKind, from = '', to = '') =>
     [...utilitiesKeys.travel(), 'routes', kind, from, to] as const,
+  travelSeats: (kind: TravelKind, routeCode: string, departDate: string) =>
+    [...utilitiesKeys.travel(), 'seats', kind, routeCode, departDate] as const,
   travelBookings: (kind?: TravelKind) =>
     [...utilitiesKeys.travel(), 'bookings', kind ?? 'ALL'] as const,
   travelBooking: (bookingId: string) =>
@@ -170,6 +172,25 @@ export function useTravelRoutes(params: { kind: TravelKind; from?: string; to?: 
     queryKey: utilitiesKeys.travelRoutes(params.kind, params.from, params.to),
     queryFn: ({ signal }) => utilitiesApi.getTravelRoutes(params, signal),
     staleTime: 60_000
+  })
+}
+
+/** GET /api/utilities/travel/seats */
+export function useTravelSeats(
+  params: { kind: TravelKind; routeCode: string; departDate: string } | null
+) {
+  return useQuery<{ occupiedSeats: string[] }, Error>({
+    queryKey: utilitiesKeys.travelSeats(
+      params?.kind ?? 'TRAIN',
+      params?.routeCode ?? '',
+      params?.departDate ?? ''
+    ),
+    queryFn: ({ signal }) => {
+      if (!params) throw new Error('Chưa chọn chuyến.')
+      return utilitiesApi.getTravelSeats(params, signal)
+    },
+    enabled: Boolean(params?.routeCode && params?.departDate),
+    staleTime: 5_000
   })
 }
 

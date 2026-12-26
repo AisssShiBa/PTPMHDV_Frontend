@@ -1,16 +1,24 @@
-import { Bus, Calendar, Clock, Film, MapPin, Ticket, Train, Users } from 'lucide-react'
+import { ArrowLeftRight, Bus, Calendar, Clock, Film, MapPin, Search, Ticket, Train } from 'lucide-react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { QueryBoundary } from '@/components/common/QueryBoundary'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatVnd } from '@/lib/format'
 import type { TravelKind, TravelRoute } from '../types'
+import { TravelSeatMap } from './TravelSeatMap'
 
 interface TravelBookingFormProps {
   kind: TravelKind
   onKindChange: (kind: TravelKind) => void
+  fromFilter: string
+  toFilter: string
+  onFromFilterChange: (value: string) => void
+  onToFilterChange: (value: string) => void
+  onSwapLocations: () => void
+  onSearch: () => void
   routes: {
     data?: TravelRoute[]
     isLoading: boolean
@@ -18,44 +26,65 @@ interface TravelBookingFormProps {
     error: Error | null
     refetch: () => void
   }
-  selectedRouteCode: string
+  selectedRoute: TravelRoute | null
   onSelectRoute: (route: TravelRoute) => void
+  occupiedSeats: string[]
+  seatsLoading?: boolean
+  selectedSeats: string[]
+  onToggleSeat: (seatCode: string) => void
   departDate: string
   onDepartDateChange: (value: string) => void
   passengerName: string
   onPassengerNameChange: (value: string) => void
   passengerPhone: string
   onPassengerPhoneChange: (value: string) => void
-  seatCount: number
-  onSeatCountChange: (count: number) => void
   disabled?: boolean
   error?: string | null
 }
 
 const KIND_OPTIONS: Array<{ value: TravelKind; label: string; icon: typeof Train }> = [
-  { value: 'TRAIN', label: 'Vé tàu hỏa', icon: Train },
   { value: 'BUS', label: 'Vé xe buýt', icon: Bus },
+  { value: 'TRAIN', label: 'Vé tàu hỏa', icon: Train },
   { value: 'MOVIE', label: 'Vé xem phim', icon: Film }
 ]
+
+const WEEKDAY_LABELS = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7']
+
+function weekdayLabel(dateStr: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return ''
+  const [y, m, d] = dateStr.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  if (Number.isNaN(date.getTime())) return ''
+  return WEEKDAY_LABELS[date.getDay()] ?? ''
+}
 
 export function TravelBookingForm({
   kind,
   onKindChange,
+  fromFilter,
+  toFilter,
+  onFromFilterChange,
+  onToFilterChange,
+  onSwapLocations,
+  onSearch,
   routes,
-  selectedRouteCode,
+  selectedRoute,
   onSelectRoute,
+  occupiedSeats,
+  seatsLoading,
+  selectedSeats,
+  onToggleSeat,
   departDate,
   onDepartDateChange,
   passengerName,
   onPassengerNameChange,
   passengerPhone,
   onPassengerPhoneChange,
-  seatCount,
-  onSeatCountChange,
   disabled,
   error
 }: TravelBookingFormProps) {
   const isMovie = kind === 'MOVIE'
+  const dayLabel = weekdayLabel(departDate)
 
   return (
     <Card className="border-border shadow-sm animate-in fade-in-50 duration-200">
@@ -63,7 +92,7 @@ export function TravelBookingForm({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-primary" />
-            <span>Đặt vé Tàu hỏa, Xe buýt & Xem phim</span>
+            <span>Đặt vé Xe buýt, Tàu hỏa &amp; Xem phim</span>
           </CardTitle>
           <Badge variant="outline" className="text-xs font-semibold">
             Đặt vé mô phỏng
@@ -95,9 +124,89 @@ export function TravelBookingForm({
           })}
         </div>
 
+        {/* Bộ tìm kiếm theo mẫu Điểm đi <-> Điểm đến + Ngày đi */}
+        <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3.5">
+          <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-12">
+            <div className={isMovie ? 'space-y-1 sm:col-span-6' : 'space-y-1 sm:col-span-4'}>
+              <Label htmlFor="travelFromFilter" className="text-xs font-semibold text-muted-foreground">
+                {isMovie ? 'Cụm rạp / Tên phim' : 'Điểm đi'}
+              </Label>
+              <Input
+                id="travelFromFilter"
+                value={fromFilter}
+                onChange={(e) => onFromFilterChange(e.target.value)}
+                placeholder={isMovie ? 'Ví dụ: Quận 1, Địa Đạo...' : 'Ví dụ: Quảng Nam, TP.HCM'}
+                disabled={disabled}
+                className="h-11 bg-card text-sm font-medium"
+              />
+            </div>
+
+            {!isMovie && (
+              <>
+                <div className="flex justify-center sm:col-span-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={disabled}
+                    onClick={onSwapLocations}
+                    aria-label="Đảo điểm đi và điểm đến"
+                    className="h-10 w-10 rounded-full bg-card text-primary hover:bg-primary/10"
+                  >
+                    <ArrowLeftRight className="h-4 w-4" />
+                  </Button>
+                </div>
+
+                <div className="space-y-1 sm:col-span-4">
+                  <Label htmlFor="travelToFilter" className="text-xs font-semibold text-muted-foreground">
+                    Điểm đến
+                  </Label>
+                  <Input
+                    id="travelToFilter"
+                    value={toFilter}
+                    onChange={(e) => onToFilterChange(e.target.value)}
+                    placeholder="Ví dụ: TP. Hồ Chí Minh"
+                    disabled={disabled}
+                    className="h-11 bg-card text-sm font-medium"
+                  />
+                </div>
+              </>
+            )}
+
+            <div className={isMovie ? 'space-y-1 sm:col-span-6' : 'space-y-1 sm:col-span-3'}>
+              <Label htmlFor="travelDepartDate" className="text-xs font-semibold text-muted-foreground">
+                {isMovie ? 'Ngày chiếu' : 'Ngày đi'} {dayLabel ? `(${dayLabel})` : ''}
+              </Label>
+              <Input
+                id="travelDepartDate"
+                type="date"
+                value={departDate}
+                onChange={(e) => onDepartDateChange(e.target.value)}
+                disabled={disabled}
+                className="h-11 bg-card text-sm font-medium"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={disabled}
+              onClick={onSearch}
+              className="gap-1.5 text-xs font-semibold"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>{isMovie ? 'Tìm suất chiếu' : 'Tìm chuyến phù hợp'}</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Danh sách chuyến phù hợp */}
         <div className="space-y-2">
           <Label className="text-xs font-semibold text-foreground">
-            {isMovie ? 'Chọn suất chiếu (mô phỏng)' : 'Chọn chuyến đi (mô phỏng)'}
+            {isMovie ? '1. Chọn suất chiếu phù hợp' : '1. Chọn chuyến phù hợp'}
           </Label>
           <QueryBoundary
             query={{
@@ -110,15 +219,15 @@ export function TravelBookingForm({
             isEmpty={(items) => items.length === 0}
             emptyFallback={
               <EmptyState
-                title="Chưa có chuyến hoặc suất chiếu phù hợp"
-                description="Vui lòng thử chọn loại vé khác."
+                title={isMovie ? 'Không tìm thấy suất chiếu phù hợp' : 'Không tìm thấy chuyến phù hợp'}
+                description="Vui lòng thử đổi điểm đi, điểm đến hoặc xóa bộ lọc để xem tất cả chuyến khả dụng."
               />
             }
           >
             {(items) => (
               <div className="grid grid-cols-1 gap-2.5">
                 {items.map((route) => {
-                  const selected = selectedRouteCode === route.routeCode
+                  const selected = selectedRoute?.routeCode === route.routeCode
                   return (
                     <button
                       key={route.routeCode}
@@ -157,7 +266,7 @@ export function TravelBookingForm({
                         <div className="text-sm font-extrabold text-primary">
                           {formatVnd(route.price)}
                         </div>
-                        <div className="text-[11px] text-muted-foreground">/ vé</div>
+                        <div className="text-[11px] text-muted-foreground">/ ghế</div>
                       </div>
                     </button>
                   )
@@ -167,86 +276,67 @@ export function TravelBookingForm({
           </QueryBoundary>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="travelDepartDate" className="text-xs font-semibold text-foreground">
-              {isMovie ? 'Ngày chiếu' : 'Ngày khởi hành'}
+        {/* Bước 2: Sơ đồ chọn ghế khi đã chọn chuyến */}
+        {selectedRoute && (
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold text-foreground">
+              2. Chọn vị trí ghế ngồi ({selectedSeats.length > 0 ? `${selectedSeats.length} ghế` : 'chưa chọn'})
             </Label>
-            <div className="relative">
+            <TravelSeatMap
+              kind={kind}
+              seatLayout={selectedRoute.seatLayout}
+              occupiedSeats={occupiedSeats}
+              selectedSeats={selectedSeats}
+              loading={seatsLoading}
+              disabled={disabled}
+              onToggleSeat={onToggleSeat}
+            />
+          </div>
+        )}
+
+        {/* Bước 3: Thông tin người đặt */}
+        <div className="space-y-2">
+          <Label className="text-xs font-semibold text-foreground">
+            {selectedRoute ? '3. Thông tin người đặt vé' : '2. Thông tin người đặt vé'}
+          </Label>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="travelPassengerName" className="text-xs font-medium text-muted-foreground">
+                {isMovie ? 'Họ tên người nhận vé' : 'Họ tên hành khách'}
+              </Label>
               <Input
-                id="travelDepartDate"
-                type="date"
-                value={departDate}
-                onChange={(e) => onDepartDateChange(e.target.value)}
+                id="travelPassengerName"
+                value={passengerName}
+                onChange={(e) => onPassengerNameChange(e.target.value)}
+                placeholder="Ví dụ: Nguyễn Văn An"
                 disabled={disabled}
-                className="h-11 pr-3 text-sm"
+                maxLength={120}
+                className="h-11 text-sm"
               />
             </div>
-          </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="travelSeatCount" className="text-xs font-semibold text-foreground">
-              Số lượng vé (1–4)
-            </Label>
-            <div className="relative flex items-center gap-2">
-              {[1, 2, 3, 4].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onSeatCountChange(n)}
-                  className={`flex h-11 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border-2 text-xs font-bold transition-all ${
-                    seatCount === n
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-border bg-card text-foreground hover:bg-muted'
-                  } disabled:cursor-not-allowed disabled:opacity-60`}
-                >
-                  <Users className="h-3.5 w-3.5" />
-                  <span>{n}</span>
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <Label htmlFor="travelPassengerPhone" className="text-xs font-medium text-muted-foreground">
+                Số điện thoại liên hệ
+              </Label>
+              <Input
+                id="travelPassengerPhone"
+                value={passengerPhone}
+                onChange={(e) => onPassengerPhoneChange(e.target.value.replace(/[^\d+]/g, ''))}
+                placeholder="Ví dụ: 0912345678"
+                inputMode="tel"
+                disabled={disabled}
+                maxLength={12}
+                className="h-11 text-sm"
+              />
             </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="travelPassengerName" className="text-xs font-semibold text-foreground">
-              {isMovie ? 'Họ tên người nhận vé' : 'Họ tên hành khách'}
-            </Label>
-            <Input
-              id="travelPassengerName"
-              value={passengerName}
-              onChange={(e) => onPassengerNameChange(e.target.value)}
-              placeholder="Ví dụ: Nguyễn Văn An"
-              disabled={disabled}
-              maxLength={120}
-              className="h-11 text-sm"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="travelPassengerPhone" className="text-xs font-semibold text-foreground">
-              Số điện thoại liên hệ
-            </Label>
-            <Input
-              id="travelPassengerPhone"
-              value={passengerPhone}
-              onChange={(e) => onPassengerPhoneChange(e.target.value.replace(/[^\d+]/g, ''))}
-              placeholder="Ví dụ: 0912345678"
-              inputMode="tel"
-              disabled={disabled}
-              maxLength={12}
-              className="h-11 text-sm"
-            />
           </div>
         </div>
 
         <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
           <Calendar className="h-4 w-4 shrink-0 text-primary" />
           <span>
-            Đây là tính năng đặt vé mô phỏng phục vụ đồ án FinVault; mã vé điện tử được cấp ngay sau
-            khi xác nhận thanh toán bằng mã PIN.
+            Tính năng đặt vé mô phỏng FinVault — ghế đã đặt sẽ tự động khóa theo chuyến và ngày đã chọn.
           </span>
         </div>
 

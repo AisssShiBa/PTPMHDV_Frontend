@@ -19,7 +19,7 @@ function renderWithProviders(ui: React.ReactElement) {
   )
 }
 
-describe('UtilitiesWorkspace Travel Booking (TRAIN / BUS / MOVIE)', () => {
+describe('UtilitiesWorkspace Travel Booking (BUS / TRAIN / MOVIE + SeatMap)', () => {
   beforeEach(() => {
     useAuthStore.setState({
       user: {
@@ -39,7 +39,7 @@ describe('UtilitiesWorkspace Travel Booking (TRAIN / BUS / MOVIE)', () => {
     })
   })
 
-  it('switches to Travel tab, loads simulated routes, and submits booking', async () => {
+  it('searches routes, renders seat map with occupied seats, selects seats, and submits booking', async () => {
     const user = userEvent.setup()
     const captured: { body: Record<string, unknown> | null; key: string | null } = {
       body: null,
@@ -62,7 +62,7 @@ describe('UtilitiesWorkspace Travel Booking (TRAIN / BUS / MOVIE)', () => {
         })
       ),
       http.get('*/api/utilities/travel/routes', ({ request }) => {
-        const kind = new URL(request.url).searchParams.get('kind') || 'TRAIN'
+        const kind = new URL(request.url).searchParams.get('kind') || 'BUS'
         if (kind === 'MOVIE') {
           return HttpResponse.json({
             success: true,
@@ -70,12 +70,13 @@ describe('UtilitiesWorkspace Travel Booking (TRAIN / BUS / MOVIE)', () => {
               {
                 routeCode: 'MOV-Q1-1930',
                 kind: 'MOVIE',
+                seatLayout: 'CINEMA_HALL',
                 operator: 'Địa Đạo: Mặt Trời Trong Bóng Tối (Mô phỏng)',
-                from: 'FinCinema Quận 1 (TP.HCM)',
-                to: 'Phòng 03 - 2D Phụ đề',
+                from: 'FinCinema Quận 1 (TP. HCM)',
+                to: 'Phòng 05 - 2D Phụ đề',
                 departTime: '19:30',
                 arriveTime: '21:45',
-                seatOrClass: 'Ghế VIP',
+                seatOrClass: 'Ghế rạp chiếu phim',
                 price: '110000'
               }
             ]
@@ -85,19 +86,23 @@ describe('UtilitiesWorkspace Travel Booking (TRAIN / BUS / MOVIE)', () => {
           success: true,
           data: [
             {
-              routeCode: 'TRN-HP1-HAN-HPH',
-              kind: 'TRAIN',
-              operator: 'Đường sắt Việt Nam - Tàu HP1 (Mô phỏng)',
-              from: 'Hà Nội (Ga Hà Nội)',
-              to: 'Hải Phòng (Ga Hải Phòng)',
-              departTime: '06:00',
-              arriveTime: '08:25',
-              seatOrClass: 'Ngồi mềm điều hòa',
-              price: '120000'
+              routeCode: 'BUS-PT-QN-SGN',
+              kind: 'BUS',
+              seatLayout: 'BUS_DOUBLE_DECKER',
+              operator: 'FinBus Express - Giường nằm (Mô phỏng)',
+              from: 'Quảng Nam',
+              to: 'TP. Hồ Chí Minh',
+              departTime: '16:30',
+              arriveTime: '07:15 (+1)',
+              seatOrClass: 'Giường nằm 34 chỗ VIP',
+              price: '420000'
             }
           ]
         })
       }),
+      http.get('*/api/utilities/travel/seats', () =>
+        HttpResponse.json({ success: true, data: { occupiedSeats: ['A05', 'F06'] } })
+      ),
       http.get('*/api/utilities/travel/bookings', () =>
         HttpResponse.json({ success: true, data: [] })
       ),
@@ -114,14 +119,14 @@ describe('UtilitiesWorkspace Travel Booking (TRAIN / BUS / MOVIE)', () => {
             status: 'PENDING_PAYMENT',
             operator: 'Địa Đạo: Mặt Trời Trong Bóng Tối (Mô phỏng)',
             routeCode: 'MOV-Q1-1930',
-            from: 'FinCinema Quận 1 (TP.HCM)',
-            to: 'Phòng 03 - 2D Phụ đề',
+            from: 'FinCinema Quận 1 (TP. HCM)',
+            to: 'Phòng 05 - 2D Phụ đề',
             departDate: '2026-12-28',
             departTime: '19:30',
             arriveTime: '21:45',
             passengerName: 'Huỳnh Khoa',
             passengerPhone: '0912345678',
-            seatOrClass: 'Ghế VIP (x2)',
+            seatOrClass: 'E05, E06',
             seatCount: 2,
             amount: '220000',
             discountAmount: '0',
@@ -145,8 +150,14 @@ describe('UtilitiesWorkspace Travel Booking (TRAIN / BUS / MOVIE)', () => {
     const movieBtn = await screen.findByRole('button', { name: /Địa Đạo/i })
     await user.click(movieBtn)
 
+    expect(await screen.findByText('Màn hình')).toBeInTheDocument()
+    const occupiedSeat = await screen.findByRole('button', { name: 'Ghế F06' })
+    expect(occupiedSeat).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Ghế E05' }))
+    await user.click(screen.getByRole('button', { name: 'Ghế E06' }))
+
     await user.type(screen.getByLabelText(/Họ tên/i), 'Huỳnh Khoa')
-    await user.click(screen.getByRole('button', { name: '2' }))
 
     const payBtn = screen.getByRole('button', { name: /Thanh toán ngay/i })
     await user.click(payBtn)
@@ -156,7 +167,7 @@ describe('UtilitiesWorkspace Travel Booking (TRAIN / BUS / MOVIE)', () => {
     })
     expect(captured.key).toBeTruthy()
     expect(captured.body?.kind).toBe('MOVIE')
-    expect(captured.body?.routeCode).toBe('MOV-Q1-1930')
+    expect(captured.body?.selectedSeats).toEqual(['E05', 'E06'])
     expect(captured.body?.seatCount).toBe(2)
     expect(await screen.findByText(/Xác thực mã PIN đặt vé/i)).toBeInTheDocument()
   })

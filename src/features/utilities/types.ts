@@ -60,6 +60,7 @@ export interface BillLookupRequest {
 export type CheckoutKind = 'TOPUP' | 'BILLS' | 'TRAVEL'
 
 export type TravelKind = 'BUS' | 'TRAIN' | 'MOVIE'
+export type SeatLayoutType = 'BUS_DOUBLE_DECKER' | 'TRAIN_COACH' | 'CINEMA_HALL'
 
 export type TravelBookingStatus =
   | 'PENDING_PAYMENT'
@@ -71,6 +72,7 @@ export type TravelBookingStatus =
 export interface TravelRoute {
   routeCode: string
   kind: TravelKind
+  seatLayout: SeatLayoutType
   operator: string
   from: string
   to: string
@@ -86,6 +88,7 @@ export interface CreateTravelBookingPayload {
   departDate: string
   passengerName: string
   passengerPhone: string
+  selectedSeats?: string[]
   seatOrClass?: string
   seatCount: number
   voucherCode?: string

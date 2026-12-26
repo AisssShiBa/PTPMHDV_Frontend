@@ -71,6 +71,18 @@ export const utilitiesApi = {
     return unwrap(res.data)
   },
 
+  /** GET /api/utilities/travel/seats */
+  async getTravelSeats(
+    params: { kind: TravelKind; routeCode: string; departDate: string },
+    signal?: AbortSignal
+  ): Promise<{ occupiedSeats: string[] }> {
+    const res = await api.get<ApiResponse<{ occupiedSeats: string[] }>>(
+      '/utilities/travel/seats',
+      { params, signal }
+    )
+    return unwrap(res.data)
+  },
+
   /** POST /api/utilities/travel/bookings — requires Idempotency-Key. */
   async createTravelBooking(
     payload: CreateTravelBookingPayload,

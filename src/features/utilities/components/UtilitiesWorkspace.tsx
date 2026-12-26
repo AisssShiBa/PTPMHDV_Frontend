@@ -33,6 +33,7 @@ import {
   usePayBill,
   useTravelBooking,
   useTravelRoutes,
+  useTravelSeats,
   useUtilityOrder
 } from '../queries'
 import {
@@ -172,12 +173,18 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   const [billError, setBillError] = useState<string | null>(null)
   const [lookupRequest, setLookupRequest] = useState<BillLookupRequest | null>(null)
 
-  const [travelKind, setTravelKind] = useState<TravelKind>('TRAIN')
+  const [travelKind, setTravelKind] = useState<TravelKind>('BUS')
+  const [fromFilterInput, setFromFilterInput] = useState('')
+  const [toFilterInput, setToFilterInput] = useState('')
+  const [appliedTravelFilter, setAppliedTravelFilter] = useState<{ from: string; to: string }>({
+    from: '',
+    to: ''
+  })
   const [selectedRoute, setSelectedRoute] = useState<TravelRoute | null>(null)
+  const [selectedSeats, setSelectedSeats] = useState<string[]>([])
   const [departDate, setDepartDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [passengerName, setPassengerName] = useState('')
   const [passengerPhone, setPassengerPhone] = useState(() => normalizedAccountPhone)
-  const [seatCount, setSeatCount] = useState(1)
   const [travelError, setTravelError] = useState<string | null>(null)
   const [pinTravel, setPinTravel] = useState<PayableTravel | null>(null)
   const [activeTravelBookingId, setActiveTravelBookingId] = useState<string | null>(null)
@@ -201,7 +208,16 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   const lastOrderStatusRef = useRef<string | null>(null)
 
   const billLookup = useBillLookup(lookupRequest)
-  const travelRoutes = useTravelRoutes({ kind: travelKind })
+  const travelRoutes = useTravelRoutes({
+    kind: travelKind,
+    from: appliedTravelFilter.from || undefined,
+    to: appliedTravelFilter.to || undefined
+  })
+  const travelSeatsQuery = useTravelSeats(
+    selectedRoute && departDate
+      ? { kind: travelKind, routeCode: selectedRoute.routeCode, departDate }
+      : null
+  )
   const createTopup = useCreateTopup()
   const payBill = usePayBill()
   const createTravelBooking = useCreateTravelBooking()
@@ -266,9 +282,10 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
             : travelKind === 'MOVIE'
               ? 'MOVIE_TICKET'
               : 'BUS_TICKET'
-    const travelAmount = selectedRoute
-      ? (BigInt(selectedRoute.price) * BigInt(seatCount)).toString()
-      : ''
+    const travelAmount =
+      selectedRoute && selectedSeats.length > 0
+        ? (BigInt(selectedRoute.price) * BigInt(selectedSeats.length)).toString()
+        : ''
     const amountForPreview =
       activeTab === 'TOPUP'
         ? topupAmount
@@ -467,19 +484,23 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
       setTravelError('Vui lòng chọn chuyến đi hoặc suất chiếu trước khi thanh toán.')
       return
     }
+    if (selectedSeats.length === 0) {
+      setTravelError('Vui lòng chọn ít nhất 1 ghế trên sơ đồ.')
+      return
+    }
     const parsed = travelBookingFormSchema.safeParse({
       kind: travelKind,
       routeCode: selectedRoute.routeCode,
       departDate,
       passengerName,
       passengerPhone,
-      seatCount
+      seatCount: selectedSeats.length
     })
     if (!parsed.success) {
       setTravelError(parsed.error.issues[0]?.message ?? 'Thông tin đặt vé chưa hợp lệ.')
       return
     }
-    const originalAmount = (BigInt(selectedRoute.price) * BigInt(parsed.data.seatCount)).toString()
+    const originalAmount = (BigInt(selectedRoute.price) * BigInt(selectedSeats.length)).toString()
     const appliedVoucherCode =
       selectedVoucherCode && voucherPreview?.eligible ? selectedVoucherCode : undefined
     const payableAmount = appliedVoucherCode ? voucherPreview!.finalAmount : originalAmount
@@ -489,7 +510,8 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
     }
     const payload: CreateTravelBookingPayload = {
       ...parsed.data,
-      seatOrClass: `${selectedRoute.seatOrClass} (x${parsed.data.seatCount})`,
+      selectedSeats,
+      seatOrClass: selectedSeats.join(', '),
       ...(appliedVoucherCode ? { voucherCode: appliedVoucherCode } : {})
     }
     const intent = travelBookingIntent(payload)
@@ -665,6 +687,7 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
     setTopupError(null)
     setBillError(null)
     setTravelError(null)
+    setSelectedSeats([])
     setRecentPhones(loadRecentTopupPhones(ownerId))
     setSavedBills(loadSavedBills(ownerId))
     clearVoucher()
@@ -724,8 +747,8 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
     ? topupAmount
     : isBills
       ? (billLookup.data?.amount ?? '')
-      : selectedRoute
-        ? (BigInt(selectedRoute.price) * BigInt(seatCount)).toString()
+      : selectedRoute && selectedSeats.length > 0
+        ? (BigInt(selectedRoute.price) * BigInt(selectedSeats.length)).toString()
         : ''
   const activeVoucherDiscount = voucherPreview?.eligible ? voucherPreview.discountAmount : null
   const activeFinalAmount = voucherPreview?.eligible ? voucherPreview.finalAmount : null
@@ -748,8 +771,10 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
           billLookup.data ? ` - ${billLookup.data.customerCode}` : ''
         }`
       : selectedRoute
-        ? `${selectedRoute.operator} (${seatCount} vé)`
-        : 'Đặt vé Tàu / Xe / Phim (chưa chọn chuyến)'
+        ? selectedSeats.length > 0
+          ? `${selectedRoute.operator} (${selectedSeats.join(', ')})`
+          : `${selectedRoute.operator} (chưa chọn ghế)`
+        : 'Đặt vé Xe / Tàu / Phim (chưa chọn chuyến)'
 
   return (
     <>
@@ -919,9 +944,31 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
               kind={travelKind}
               onKindChange={(nextKind) => {
                 setTravelKind(nextKind)
+                setFromFilterInput('')
+                setToFilterInput('')
+                setAppliedTravelFilter({ from: '', to: '' })
                 setSelectedRoute(null)
+                setSelectedSeats([])
                 setTravelError(null)
                 clearVoucher()
+              }}
+              fromFilter={fromFilterInput}
+              toFilter={toFilterInput}
+              onFromFilterChange={setFromFilterInput}
+              onToFilterChange={setToFilterInput}
+              onSwapLocations={() => {
+                setFromFilterInput(toFilterInput)
+                setToFilterInput(fromFilterInput)
+                setAppliedTravelFilter({ from: toFilterInput, to: fromFilterInput })
+              }}
+              onSearch={() => {
+                setSelectedRoute(null)
+                setSelectedSeats([])
+                clearVoucher()
+                setAppliedTravelFilter({
+                  from: fromFilterInput.trim(),
+                  to: toFilterInput.trim()
+                })
               }}
               routes={{
                 data: travelRoutes.data,
@@ -932,41 +979,47 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
                   void travelRoutes.refetch()
                 }
               }}
-              selectedRouteCode={selectedRoute?.routeCode ?? ''}
+              selectedRoute={selectedRoute}
               onSelectRoute={(route) => {
                 setSelectedRoute(route)
+                setSelectedSeats([])
                 setTravelError(null)
-                if (selectedVoucherCode) {
-                  const pt: VoucherPaymentType =
-                    route.kind === 'TRAIN'
-                      ? 'TRAIN_TICKET'
-                      : route.kind === 'MOVIE'
-                        ? 'MOVIE_TICKET'
-                        : 'BUS_TICKET'
-                  void runVoucherPreview(
-                    selectedVoucherCode,
-                    pt,
-                    (BigInt(route.price) * BigInt(seatCount)).toString()
-                  )
-                }
+                clearVoucher()
+              }}
+              occupiedSeats={travelSeatsQuery.data?.occupiedSeats ?? []}
+              seatsLoading={travelSeatsQuery.isLoading}
+              selectedSeats={selectedSeats}
+              onToggleSeat={(seatCode) => {
+                setTravelError(null)
+                setSelectedSeats((prev) => {
+                  const next = prev.includes(seatCode)
+                    ? prev.filter((s) => s !== seatCode)
+                    : prev.length < 4
+                      ? [...prev, seatCode]
+                      : prev
+                  if (selectedVoucherCode && selectedRoute) {
+                    if (next.length === 0) {
+                      clearVoucher()
+                    } else {
+                      void runVoucherPreview(
+                        selectedVoucherCode,
+                        currentVoucherPaymentType,
+                        (BigInt(selectedRoute.price) * BigInt(next.length)).toString()
+                      )
+                    }
+                  }
+                  return next
+                })
               }}
               departDate={departDate}
-              onDepartDateChange={setDepartDate}
+              onDepartDateChange={(nextDate) => {
+                setDepartDate(nextDate)
+                setSelectedSeats([])
+              }}
               passengerName={passengerName}
               onPassengerNameChange={setPassengerName}
               passengerPhone={passengerPhone}
               onPassengerPhoneChange={setPassengerPhone}
-              seatCount={seatCount}
-              onSeatCountChange={(nextCount) => {
-                setSeatCount(nextCount)
-                if (selectedVoucherCode && selectedRoute) {
-                  void runVoucherPreview(
-                    selectedVoucherCode,
-                    currentVoucherPaymentType,
-                    (BigInt(selectedRoute.price) * BigInt(nextCount)).toString()
-                  )
-                }
-              }}
               disabled={submitting}
               error={travelError}
             />
