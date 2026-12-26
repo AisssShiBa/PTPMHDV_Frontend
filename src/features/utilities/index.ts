@@ -25,7 +25,6 @@ export {
   billPayAmountSchema,
   billPaySchema,
   normalisePhone,
-  discountForAmount,
   topupIntent,
   billPayIntent,
   buildBillPayPayload
