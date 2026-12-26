@@ -1,6 +1,15 @@
 import api from '@/lib/axios'
 import { unwrap, type ApiResponse } from '@/lib/apiResponse'
-import type { BillLookup, BillPayPayload, TopupPayload, UtilityOrderView } from './types'
+import type {
+  BillLookup,
+  BillPayPayload,
+  CreateTravelBookingPayload,
+  TopupPayload,
+  TravelBookingView,
+  TravelKind,
+  TravelRoute,
+  UtilityOrderView
+} from './types'
 
 const orderPath = (orderId: string) => `/utilities/orders/${encodeURIComponent(orderId)}`
 
@@ -47,6 +56,56 @@ export const utilitiesApi = {
   /** GET /api/utilities/orders/:id — caller only, 404 for another user. */
   async getOrder(orderId: string, signal?: AbortSignal): Promise<UtilityOrderView> {
     const res = await api.get<ApiResponse<UtilityOrderView>>(orderPath(orderId), { signal })
+    return unwrap(res.data)
+  },
+
+  /** GET /api/utilities/travel/routes */
+  async getTravelRoutes(
+    params: { kind?: TravelKind; from?: string; to?: string },
+    signal?: AbortSignal
+  ): Promise<TravelRoute[]> {
+    const res = await api.get<ApiResponse<TravelRoute[]>>('/utilities/travel/routes', {
+      params,
+      signal
+    })
+    return unwrap(res.data)
+  },
+
+  /** POST /api/utilities/travel/bookings — requires Idempotency-Key. */
+  async createTravelBooking(
+    payload: CreateTravelBookingPayload,
+    idempotencyKey: string,
+    signal?: AbortSignal
+  ): Promise<TravelBookingView> {
+    const res = await api.post<ApiResponse<TravelBookingView>>(
+      '/utilities/travel/bookings',
+      payload,
+      {
+        headers: { 'Idempotency-Key': idempotencyKey },
+        signal
+      }
+    )
+    return unwrap(res.data)
+  },
+
+  /** GET /api/utilities/travel/bookings */
+  async listTravelBookings(
+    params?: { kind?: TravelKind; status?: string },
+    signal?: AbortSignal
+  ): Promise<TravelBookingView[]> {
+    const res = await api.get<ApiResponse<TravelBookingView[]>>('/utilities/travel/bookings', {
+      params,
+      signal
+    })
+    return unwrap(res.data)
+  },
+
+  /** GET /api/utilities/travel/bookings/:id */
+  async getTravelBooking(bookingId: string, signal?: AbortSignal): Promise<TravelBookingView> {
+    const res = await api.get<ApiResponse<TravelBookingView>>(
+      `/utilities/travel/bookings/${encodeURIComponent(bookingId)}`,
+      { signal }
+    )
     return unwrap(res.data)
   }
 }

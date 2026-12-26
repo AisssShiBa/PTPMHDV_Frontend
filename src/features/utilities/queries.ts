@@ -10,7 +10,12 @@ import type {
   BillLookup,
   BillLookupRequest,
   BillPayPayload,
+  CreateTravelBookingPayload,
   TopupPayload,
+  TravelBookingStatus,
+  TravelBookingView,
+  TravelKind,
+  TravelRoute,
   UtilityOrderView
 } from './types'
 
@@ -25,7 +30,14 @@ export const utilitiesKeys = {
       request?.customerCode ?? ''
     ] as const,
   orders: () => [...utilitiesKeys.all, 'orders'] as const,
-  order: (orderId: string) => [...utilitiesKeys.orders(), orderId] as const
+  order: (orderId: string) => [...utilitiesKeys.orders(), orderId] as const,
+  travel: () => [...utilitiesKeys.all, 'travel'] as const,
+  travelRoutes: (kind: TravelKind, from = '', to = '') =>
+    [...utilitiesKeys.travel(), 'routes', kind, from, to] as const,
+  travelBookings: (kind?: TravelKind) =>
+    [...utilitiesKeys.travel(), 'bookings', kind ?? 'ALL'] as const,
+  travelBooking: (bookingId: string) =>
+    [...utilitiesKeys.travel(), 'booking', bookingId] as const
 }
 
 /** GET /api/utilities/bills/lookup */
@@ -142,5 +154,65 @@ export function useConfirmUtilityPayment() {
   >({
     mutationFn: ({ paymentId, transactionToken }) =>
       paymentApi.confirmPayment(paymentId, transactionToken)
+  })
+}
+
+const TERMINAL_TRAVEL_STATUSES: ReadonlySet<TravelBookingStatus> = new Set([
+  'CONFIRMED',
+  'FAILED',
+  'EXPIRED',
+  'REFUNDED'
+])
+
+/** GET /api/utilities/travel/routes */
+export function useTravelRoutes(params: { kind: TravelKind; from?: string; to?: string }) {
+  return useQuery<TravelRoute[], Error>({
+    queryKey: utilitiesKeys.travelRoutes(params.kind, params.from, params.to),
+    queryFn: ({ signal }) => utilitiesApi.getTravelRoutes(params, signal),
+    staleTime: 60_000
+  })
+}
+
+/** GET /api/utilities/travel/bookings */
+export function useTravelBookings(kind?: TravelKind) {
+  return useQuery<TravelBookingView[], Error>({
+    queryKey: utilitiesKeys.travelBookings(kind),
+    queryFn: ({ signal }) => utilitiesApi.listTravelBookings(kind ? { kind } : undefined, signal),
+    staleTime: 10_000
+  })
+}
+
+/** GET /api/utilities/travel/bookings/:id — polls until terminal status. */
+export function useTravelBooking(bookingId: string | null) {
+  return useQuery<TravelBookingView, Error>({
+    queryKey: utilitiesKeys.travelBooking(bookingId ?? ''),
+    queryFn: ({ signal }) => {
+      if (!bookingId) throw new Error('Chưa có mã đặt vé.')
+      return utilitiesApi.getTravelBooking(bookingId, signal)
+    },
+    enabled: Boolean(bookingId),
+    staleTime: 0,
+    refetchInterval: (current) => {
+      const status = current.state.data?.status
+      if (!status || !TERMINAL_TRAVEL_STATUSES.has(status)) return 2000
+      return false
+    }
+  })
+}
+
+/** POST /api/utilities/travel/bookings */
+export function useCreateTravelBooking() {
+  const queryClient = useQueryClient()
+  return useMutation<
+    TravelBookingView,
+    Error,
+    { payload: CreateTravelBookingPayload; idempotencyKey: string }
+  >({
+    mutationFn: ({ payload, idempotencyKey }) =>
+      utilitiesApi.createTravelBooking(payload, idempotencyKey),
+    onSuccess: (booking) => {
+      queryClient.setQueryData(utilitiesKeys.travelBooking(booking.id), booking)
+      void queryClient.invalidateQueries({ queryKey: utilitiesKeys.travel() })
+    }
   })
 }

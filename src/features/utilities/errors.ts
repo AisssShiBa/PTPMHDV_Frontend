@@ -28,6 +28,8 @@ const messages: Record<string, string> = {
   GATEWAY_TIMEOUT:
     'Cổng thanh toán không phản hồi. Vui lòng thử lại với cùng giao dịch.',
   NOT_FOUND: 'Không tìm thấy đơn hàng hoặc hóa đơn yêu cầu.',
+  TRAVEL_ROUTE_NOT_FOUND: 'Không tìm thấy chuyến đi hoặc suất chiếu đã chọn.',
+  TRAVEL_BOOKING_NOT_FOUND: 'Không tìm thấy thông tin vé đã đặt.',
   VALIDATION_ERROR: 'Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra các trường.',
   PIN_LOCKED:
     'Mã PIN đã bị tạm khóa do nhập sai nhiều lần. Vui lòng thử lại sau.',

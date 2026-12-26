@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Loader2, Receipt, RefreshCw, ShieldCheck, Smartphone, Wallet } from 'lucide-react'
+import { AlertCircle, Loader2, Receipt, RefreshCw, ShieldCheck, Smartphone, Ticket, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/common/EmptyState'
 import { QueryBoundary } from '@/components/common/QueryBoundary'
@@ -25,10 +25,14 @@ import {
 } from '../errors'
 import { resolveIdempotencyKey, type IntentKey } from '../idempotency'
 import {
+  utilitiesKeys,
   useBillLookup,
   useConfirmUtilityPayment,
   useCreateTopup,
+  useCreateTravelBooking,
   usePayBill,
+  useTravelBooking,
+  useTravelRoutes,
   useUtilityOrder
 } from '../queries'
 import {
@@ -37,14 +41,20 @@ import {
   billPaySchema,
   buildBillPayPayload,
   topupFormSchema,
-  topupIntent
+  topupIntent,
+  travelBookingFormSchema,
+  travelBookingIntent
 } from '../schemas'
 import type {
   BillLookupRequest,
   BillPayPayload,
   CheckoutAttempt,
   CheckoutKind,
+  CreateTravelBookingPayload,
   TopupPayload,
+  TravelBookingView,
+  TravelKind,
+  TravelRoute,
   UtilityNotice,
   UtilityOrderView
 } from '../types'
@@ -59,8 +69,12 @@ import {
   type SavedBillItem
 } from '../recentStorage'
 import { TopupForm } from './TopupForm'
+import { TravelBookingForm } from './TravelBookingForm'
+import { TravelBookingStatusPanel } from './TravelBookingStatusPanel'
+import { TravelMyTickets } from './TravelMyTickets'
 
 type PayableOrder = UtilityOrderView & { paymentId: string }
+type PayableTravel = TravelBookingView & { paymentId: string }
 
 /**
  * A created order holds the wallet for 5 minutes (payment-service constant).
@@ -158,6 +172,16 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   const [billError, setBillError] = useState<string | null>(null)
   const [lookupRequest, setLookupRequest] = useState<BillLookupRequest | null>(null)
 
+  const [travelKind, setTravelKind] = useState<TravelKind>('TRAIN')
+  const [selectedRoute, setSelectedRoute] = useState<TravelRoute | null>(null)
+  const [departDate, setDepartDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [passengerName, setPassengerName] = useState('')
+  const [passengerPhone, setPassengerPhone] = useState(() => normalizedAccountPhone)
+  const [seatCount, setSeatCount] = useState(1)
+  const [travelError, setTravelError] = useState<string | null>(null)
+  const [pinTravel, setPinTravel] = useState<PayableTravel | null>(null)
+  const [activeTravelBookingId, setActiveTravelBookingId] = useState<string | null>(null)
+
   const [pinOrder, setPinOrder] = useState<PayableOrder | null>(null)
   const [reauthOrder, setReauthOrder] = useState<PayableOrder | null>(null)
   const [abandonedOrder, setAbandonedOrder] = useState<PayableOrder | null>(null)
@@ -177,11 +201,14 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   const lastOrderStatusRef = useRef<string | null>(null)
 
   const billLookup = useBillLookup(lookupRequest)
+  const travelRoutes = useTravelRoutes({ kind: travelKind })
   const createTopup = useCreateTopup()
   const payBill = usePayBill()
+  const createTravelBooking = useCreateTravelBooking()
   const confirmPayment = useConfirmUtilityPayment()
   const previewVoucherMutation = usePreviewVoucher()
   const orderQuery = useUtilityOrder(activeOrderId)
+  const travelBookingQuery = useTravelBooking(activeTravelBookingId)
   const orderData = orderQuery.data
 
   const clearVoucher = () => {
@@ -230,9 +257,24 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
       return
     }
     const paymentType: VoucherPaymentType =
-      activeTab === 'TOPUP' ? 'PHONE_TOPUP' : 'BILL_PAYMENT'
+      activeTab === 'TOPUP'
+        ? 'PHONE_TOPUP'
+        : activeTab === 'BILLS'
+          ? 'BILL_PAYMENT'
+          : travelKind === 'TRAIN'
+            ? 'TRAIN_TICKET'
+            : travelKind === 'MOVIE'
+              ? 'MOVIE_TICKET'
+              : 'BUS_TICKET'
+    const travelAmount = selectedRoute
+      ? (BigInt(selectedRoute.price) * BigInt(seatCount)).toString()
+      : ''
     const amountForPreview =
-      activeTab === 'TOPUP' ? topupAmount : (billLookup.data?.amount ?? '')
+      activeTab === 'TOPUP'
+        ? topupAmount
+        : activeTab === 'BILLS'
+          ? (billLookup.data?.amount ?? '')
+          : travelAmount
     void runVoucherPreview(code, paymentType, amountForPreview)
   }
 
@@ -273,6 +315,29 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
     setSubmitting(true)
     setNotice(null)
     try {
+      if (attempt.kind === 'TRAVEL') {
+        const booking = await createTravelBooking.mutateAsync({
+          payload: attempt.payload as CreateTravelBookingPayload,
+          idempotencyKey: attempt.key
+        })
+        const payableAmount = booking.finalAmount || booking.amount
+        const isValidPayable =
+          payableAmount === '0'
+            ? Boolean(booking.voucherCode)
+            : isValidMoneyInput(payableAmount) && payableAmount !== '0'
+        if (typeof booking.paymentId !== 'string' || !booking.paymentId.trim() || !isValidPayable) {
+          setNotice({
+            kind: 'retry',
+            text: 'Đơn đặt vé chưa đủ thông tin thanh toán hợp lệ. Bấm "Thử lại" để kiểm tra lại.',
+            action: 'CHECKOUT'
+          })
+          return
+        }
+        paymentSubmittedRef.current = false
+        setPinTravel({ ...booking, paymentId: booking.paymentId })
+        return
+      }
+
       const order =
         attempt.kind === 'TOPUP'
           ? await createTopup.mutateAsync({
@@ -396,10 +461,52 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
     startAttempt({ kind: 'BILLS', intent, key: attemptKeyRef.current.key, payload })
   }
 
+  const handlePayTravel = () => {
+    setTravelError(null)
+    if (!selectedRoute) {
+      setTravelError('Vui lòng chọn chuyến đi hoặc suất chiếu trước khi thanh toán.')
+      return
+    }
+    const parsed = travelBookingFormSchema.safeParse({
+      kind: travelKind,
+      routeCode: selectedRoute.routeCode,
+      departDate,
+      passengerName,
+      passengerPhone,
+      seatCount
+    })
+    if (!parsed.success) {
+      setTravelError(parsed.error.issues[0]?.message ?? 'Thông tin đặt vé chưa hợp lệ.')
+      return
+    }
+    const originalAmount = (BigInt(selectedRoute.price) * BigInt(parsed.data.seatCount)).toString()
+    const appliedVoucherCode =
+      selectedVoucherCode && voucherPreview?.eligible ? selectedVoucherCode : undefined
+    const payableAmount = appliedVoucherCode ? voucherPreview!.finalAmount : originalAmount
+    if (!isGreaterThanOrEqual(balance, payableAmount)) {
+      setTravelError('Số dư ví không đủ để thanh toán vé này.')
+      return
+    }
+    const payload: CreateTravelBookingPayload = {
+      ...parsed.data,
+      seatOrClass: `${selectedRoute.seatOrClass} (x${parsed.data.seatCount})`,
+      ...(appliedVoucherCode ? { voucherCode: appliedVoucherCode } : {})
+    }
+    const intent = travelBookingIntent(payload)
+    attemptKeyRef.current = resolveIdempotencyKey(attemptKeyRef.current, intent)
+    startAttempt({
+      kind: 'TRAVEL',
+      intent,
+      key: attemptKeyRef.current.key,
+      payload
+    })
+  }
+
   const handlePay = () => {
     if (submitting) return
     if (activeTab === 'TOPUP') handlePayTopup()
-    else handlePayBill()
+    else if (activeTab === 'BILLS') handlePayBill()
+    else handlePayTravel()
   }
 
   const switchTab = (tab: CheckoutKind) => {
@@ -515,9 +622,38 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
     }
   }
 
+  const handlePinTravelSuccess = async (transactionToken: string) => {
+    const booking = pinTravel
+    if (!booking?.paymentId) return
+    setPinTravel(null)
+    setSubmitting(true)
+    try {
+      await confirmPayment.mutateAsync({
+        paymentId: booking.paymentId,
+        transactionToken
+      })
+      setActiveTravelBookingId(booking.id)
+      setNotice(null)
+      void queryClient.invalidateQueries({ queryKey: walletKeys.me() })
+      void queryClient.invalidateQueries({ queryKey: voucherKeys.all })
+      void queryClient.invalidateQueries({ queryKey: utilitiesKeys.travel() })
+    } catch (error) {
+      const kind = classifyConfirmError(error)
+      if (kind === 'RESUME_POLLING' || kind === 'EXPIRED') {
+        setActiveTravelBookingId(booking.id)
+      } else {
+        setNotice({ kind: 'error', text: utilitiesErrorMessage(error) })
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const resetFlow = () => {
     setActiveOrderId(null)
+    setActiveTravelBookingId(null)
     setPinOrder(null)
+    setPinTravel(null)
     setReauthOrder(null)
     setAbandonedOrder(null)
     setNotice(null)
@@ -528,11 +664,39 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
     setLookupRequest(null)
     setTopupError(null)
     setBillError(null)
+    setTravelError(null)
     setRecentPhones(loadRecentTopupPhones(ownerId))
     setSavedBills(loadSavedBills(ownerId))
     clearVoucher()
     void queryClient.invalidateQueries({ queryKey: walletKeys.me() })
     void queryClient.invalidateQueries({ queryKey: voucherKeys.all })
+    void queryClient.invalidateQueries({ queryKey: utilitiesKeys.travel() })
+  }
+
+  if (activeTravelBookingId) {
+    return (
+      <QueryBoundary
+        query={travelBookingQuery}
+        skeleton={<UtilitiesLoading label="Đang tải thông tin vé đặt…" />}
+      >
+        {(booking) => (
+          <TravelBookingStatusPanel
+            booking={booking}
+            onReset={resetFlow}
+            onResumePay={
+              booking.status === 'PENDING_PAYMENT' && booking.paymentId
+                ? () => {
+                    paymentSubmittedRef.current = false
+                    setActiveTravelBookingId(null)
+                    setPinTravel({ ...booking, paymentId: booking.paymentId! })
+                  }
+                : undefined
+            }
+            notice={notice?.text}
+          />
+        )}
+      </QueryBoundary>
+    )
   }
 
   if (activeOrderId) {
@@ -554,22 +718,42 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   }
 
   const isTopup = activeTab === 'TOPUP'
-  const currentAmount = isTopup ? topupAmount : billLookup.data?.amount ?? ''
+  const isBills = activeTab === 'BILLS'
+  const isTravel = activeTab === 'TRAVEL'
+  const currentAmount = isTopup
+    ? topupAmount
+    : isBills
+      ? (billLookup.data?.amount ?? '')
+      : selectedRoute
+        ? (BigInt(selectedRoute.price) * BigInt(seatCount)).toString()
+        : ''
   const activeVoucherDiscount = voucherPreview?.eligible ? voucherPreview.discountAmount : null
   const activeFinalAmount = voucherPreview?.eligible ? voucherPreview.finalAmount : null
   const payableAmountForCheck = activeFinalAmount ?? currentAmount
   const insufficient =
     Boolean(currentAmount) && !isGreaterThanOrEqual(balance, payableAmountForCheck)
-  const currentVoucherPaymentType: VoucherPaymentType = isTopup ? 'PHONE_TOPUP' : 'BILL_PAYMENT'
+  const currentVoucherPaymentType: VoucherPaymentType = isTopup
+    ? 'PHONE_TOPUP'
+    : isBills
+      ? 'BILL_PAYMENT'
+      : travelKind === 'TRAIN'
+        ? 'TRAIN_TICKET'
+        : travelKind === 'MOVIE'
+          ? 'MOVIE_TICKET'
+          : 'BUS_TICKET'
   const serviceName = isTopup
     ? `Nạp điện thoại ${topupPhone || '—'}`
-    : `${billProviderLabel(billProvider)}${
-        billLookup.data ? ` - ${billLookup.data.customerCode}` : ''
-      }`
+    : isBills
+      ? `${billProviderLabel(billProvider)}${
+          billLookup.data ? ` - ${billLookup.data.customerCode}` : ''
+        }`
+      : selectedRoute
+        ? `${selectedRoute.operator} (${seatCount} vé)`
+        : 'Đặt vé Tàu / Xe / Phim (chưa chọn chuyến)'
 
   return (
     <>
-      <div className="flex items-center gap-3 border-b border-border pb-4">
+      <div className="flex flex-wrap items-center gap-3 border-b border-border pb-4">
         <Button
           type="button"
           onClick={() => switchTab('TOPUP')}
@@ -588,13 +772,26 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
           onClick={() => switchTab('BILLS')}
           disabled={submitting}
           className={`h-11 cursor-pointer gap-2 rounded-xl px-5 text-xs font-semibold transition-all sm:text-sm ${
-            !isTopup
+            isBills
               ? 'bg-primary text-primary-foreground shadow-sm'
               : 'border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
           }`}
         >
           <Receipt className="h-4 w-4" />
           <span>Thanh toán hóa đơn sinh hoạt</span>
+        </Button>
+        <Button
+          type="button"
+          onClick={() => switchTab('TRAVEL')}
+          disabled={submitting}
+          className={`h-11 cursor-pointer gap-2 rounded-xl px-5 text-xs font-semibold transition-all sm:text-sm ${
+            isTravel
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
+          }`}
+        >
+          <Ticket className="h-4 w-4" />
+          <span>Đặt vé (Tàu / Xe / Phim)</span>
         </Button>
       </div>
 
@@ -686,7 +883,7 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
               disabled={submitting}
               error={topupError}
             />
-          ) : (
+          ) : isBills ? (
             <BillPaymentForm
               provider={billProvider}
               customerCode={billCustomerCode}
@@ -717,6 +914,62 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
               disabled={submitting}
               error={billError}
             />
+          ) : (
+            <TravelBookingForm
+              kind={travelKind}
+              onKindChange={(nextKind) => {
+                setTravelKind(nextKind)
+                setSelectedRoute(null)
+                setTravelError(null)
+                clearVoucher()
+              }}
+              routes={{
+                data: travelRoutes.data,
+                isLoading: travelRoutes.isLoading,
+                isError: travelRoutes.isError,
+                error: travelRoutes.error,
+                refetch: () => {
+                  void travelRoutes.refetch()
+                }
+              }}
+              selectedRouteCode={selectedRoute?.routeCode ?? ''}
+              onSelectRoute={(route) => {
+                setSelectedRoute(route)
+                setTravelError(null)
+                if (selectedVoucherCode) {
+                  const pt: VoucherPaymentType =
+                    route.kind === 'TRAIN'
+                      ? 'TRAIN_TICKET'
+                      : route.kind === 'MOVIE'
+                        ? 'MOVIE_TICKET'
+                        : 'BUS_TICKET'
+                  void runVoucherPreview(
+                    selectedVoucherCode,
+                    pt,
+                    (BigInt(route.price) * BigInt(seatCount)).toString()
+                  )
+                }
+              }}
+              departDate={departDate}
+              onDepartDateChange={setDepartDate}
+              passengerName={passengerName}
+              onPassengerNameChange={setPassengerName}
+              passengerPhone={passengerPhone}
+              onPassengerPhoneChange={setPassengerPhone}
+              seatCount={seatCount}
+              onSeatCountChange={(nextCount) => {
+                setSeatCount(nextCount)
+                if (selectedVoucherCode && selectedRoute) {
+                  void runVoucherPreview(
+                    selectedVoucherCode,
+                    currentVoucherPaymentType,
+                    (BigInt(selectedRoute.price) * BigInt(nextCount)).toString()
+                  )
+                }
+              }}
+              disabled={submitting}
+              error={travelError}
+            />
           )}
 
           <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground shadow-xs">
@@ -745,6 +998,8 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
         </div>
       </div>
 
+      {isTravel && <TravelMyTickets />}
+
       <VoucherPickerModal
         open={voucherModalOpen}
         onOpenChange={setVoucherModalOpen}
@@ -753,6 +1008,43 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
         selectedCode={selectedVoucherCode}
         onSelect={handleSelectVoucher}
       />
+
+      {pinTravel && (
+        <PinModal
+          open
+          onOpenChange={(open) => {
+            if (!open && !paymentSubmittedRef.current) {
+              setPinTravel(null)
+              setActiveTravelBookingId(pinTravel.id)
+            }
+          }}
+          title="Xác thực mã PIN đặt vé"
+          description={`Xác nhận thanh toán ${formatVnd(pinTravel.finalAmount)} cho vé ${pinTravel.bookingCode} (${pinTravel.operator}).`}
+          paymentId={pinTravel.paymentId}
+          amount={pinTravel.finalAmount}
+          onSuccess={(transactionToken) => {
+            paymentSubmittedRef.current = true
+            void handlePinTravelSuccess(transactionToken)
+          }}
+          onCancel={() => {
+            setPinTravel(null)
+            setActiveTravelBookingId(pinTravel.id)
+          }}
+          qrApproval={{
+            label: `Đặt vé ${pinTravel.bookingCode} (${formatVnd(pinTravel.finalAmount)})`,
+            onRemoteSettled: () => {
+              paymentSubmittedRef.current = true
+              const bookingId = pinTravel.id
+              setPinTravel(null)
+              setNotice(null)
+              setActiveTravelBookingId(bookingId)
+              void queryClient.invalidateQueries({ queryKey: walletKeys.me() })
+              void queryClient.invalidateQueries({ queryKey: voucherKeys.all })
+              void queryClient.invalidateQueries({ queryKey: utilitiesKeys.travel() })
+            }
+          }}
+        />
+      )}
 
       {pinOrder && (
         <PinModal
