@@ -5,7 +5,12 @@ import {
   PHONE_PATTERN,
   VALID_AMOUNTS
 } from './constants'
-import type { BillLookup, BillPayPayload, TopupPayload } from './types'
+import type {
+  BillLookup,
+  BillPayPayload,
+  CreateTravelBookingPayload,
+  TopupPayload
+} from './types'
 
 export function normalisePhone(value: string): string {
   const trimmed = value.trim()
@@ -63,6 +68,27 @@ export const billPaySchema = billLookupSchema.extend({
  */
 export function topupIntent(payload: TopupPayload): string {
   const base = `TOPUP|${payload.phone}|${payload.amount}`
+  return payload.voucherCode ? `${base}|voucher:${payload.voucherCode}` : base
+}
+
+export const travelBookingFormSchema = z.object({
+  kind: z.enum(['BUS', 'TRAIN', 'MOVIE']),
+  routeCode: z.string().trim().min(1, 'Vui lòng chọn chuyến đi hoặc suất chiếu.'),
+  departDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày khởi hành/chiếu không hợp lệ.'),
+  passengerName: z
+    .string()
+    .trim()
+    .min(2, 'Họ tên người đặt phải có ít nhất 2 ký tự.')
+    .max(120, 'Họ tên tối đa 120 ký tự.'),
+  passengerPhone: phoneSchema,
+  seatCount: z.number().int().min(1).max(4)
+})
+
+export function travelBookingIntent(payload: CreateTravelBookingPayload): string {
+  const base = `TRAVEL|${payload.kind}|${payload.routeCode}|${payload.departDate}|${payload.passengerPhone}|${payload.seatCount}`
   return payload.voucherCode ? `${base}|voucher:${payload.voucherCode}` : base
 }
 
