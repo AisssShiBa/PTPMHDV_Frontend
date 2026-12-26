@@ -1018,11 +1018,18 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
               onDepartDateChange={(nextDate) => {
                 setDepartDate(nextDate)
                 setSelectedSeats([])
+                setTravelError(null)
               }}
               passengerName={passengerName}
-              onPassengerNameChange={setPassengerName}
+              onPassengerNameChange={(value) => {
+                setPassengerName(value)
+                setTravelError(null)
+              }}
               passengerPhone={passengerPhone}
-              onPassengerPhoneChange={setPassengerPhone}
+              onPassengerPhoneChange={(value) => {
+                setPassengerPhone(value)
+                setTravelError(null)
+              }}
               disabled={submitting}
               error={travelError}
             />
