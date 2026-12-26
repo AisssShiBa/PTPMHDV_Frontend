@@ -211,7 +211,8 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   const travelRoutes = useTravelRoutes({
     kind: travelKind,
     from: appliedTravelFilter.from || undefined,
-    to: appliedTravelFilter.to || undefined
+    to: appliedTravelFilter.to || undefined,
+    departDate
   })
   const travelSeatsQuery = useTravelSeats(
     selectedRoute && departDate

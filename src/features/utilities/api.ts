@@ -61,7 +61,7 @@ export const utilitiesApi = {
 
   /** GET /api/utilities/travel/routes */
   async getTravelRoutes(
-    params: { kind?: TravelKind; from?: string; to?: string },
+    params: { kind?: TravelKind; from?: string; to?: string; departDate?: string },
     signal?: AbortSignal
   ): Promise<TravelRoute[]> {
     const res = await api.get<ApiResponse<TravelRoute[]>>('/utilities/travel/routes', {

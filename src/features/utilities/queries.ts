@@ -32,8 +32,8 @@ export const utilitiesKeys = {
   orders: () => [...utilitiesKeys.all, 'orders'] as const,
   order: (orderId: string) => [...utilitiesKeys.orders(), orderId] as const,
   travel: () => [...utilitiesKeys.all, 'travel'] as const,
-  travelRoutes: (kind: TravelKind, from = '', to = '') =>
-    [...utilitiesKeys.travel(), 'routes', kind, from, to] as const,
+  travelRoutes: (kind: TravelKind, from = '', to = '', departDate = '') =>
+    [...utilitiesKeys.travel(), 'routes', kind, from, to, departDate] as const,
   travelSeats: (kind: TravelKind, routeCode: string, departDate: string) =>
     [...utilitiesKeys.travel(), 'seats', kind, routeCode, departDate] as const,
   travelBookings: (kind?: TravelKind) =>
@@ -167,9 +167,14 @@ const TERMINAL_TRAVEL_STATUSES: ReadonlySet<TravelBookingStatus> = new Set([
 ])
 
 /** GET /api/utilities/travel/routes */
-export function useTravelRoutes(params: { kind: TravelKind; from?: string; to?: string }) {
+export function useTravelRoutes(params: {
+  kind: TravelKind
+  from?: string
+  to?: string
+  departDate?: string
+}) {
   return useQuery<TravelRoute[], Error>({
-    queryKey: utilitiesKeys.travelRoutes(params.kind, params.from, params.to),
+    queryKey: utilitiesKeys.travelRoutes(params.kind, params.from, params.to, params.departDate),
     queryFn: ({ signal }) => utilitiesApi.getTravelRoutes(params, signal),
     staleTime: 60_000
   })
