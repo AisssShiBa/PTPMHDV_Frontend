@@ -9,7 +9,18 @@ import {
 } from '@finvault/api-client'
 import { api } from '../../lib/api'
 import { errorMessage } from '../../lib/errors'
-import { parseBillLookup, parseUtilityOrder, type BillLookupDto, type UtilityOrderDto } from './utility.schema'
+import {
+  parseBillLookup,
+  parseTravelBooking,
+  parseTravelBookings,
+  parseTravelRoutes,
+  parseUtilityOrder,
+  type BillLookupDto,
+  type TravelBookingDto,
+  type TravelRouteDto,
+  type UtilityOrderDto,
+} from './utility.schema'
+import type { CreateTravelBookingPayload, TravelKind } from './types'
 
 export async function lookupBill(provider: string, customerCode: string): Promise<BillLookupDto> {
   try {
@@ -21,7 +32,10 @@ export async function lookupBill(provider: string, customerCode: string): Promis
   }
 }
 
-export async function createPhoneTopup(payload: { phone: string; amount: string }, idempotencyKey: string): Promise<UtilityOrderDto> {
+export async function createPhoneTopup(
+  payload: { phone: string; amount: string; voucherCode?: string },
+  idempotencyKey: string
+): Promise<UtilityOrderDto> {
   try {
     const response = await api.http.post<ApiResponse<unknown>>('/utilities/topup', payload, { headers: { 'Idempotency-Key': idempotencyKey } })
     return parseUtilityOrder(unwrap(response.data))
@@ -31,10 +45,80 @@ export async function createPhoneTopup(payload: { phone: string; amount: string 
   }
 }
 
-export async function payBill(payload: { provider: string; customerCode: string; amount: string }, idempotencyKey: string): Promise<UtilityOrderDto> {
+export async function payBill(
+  payload: { provider: string; customerCode: string; amount: string; voucherCode?: string },
+  idempotencyKey: string
+): Promise<UtilityOrderDto> {
   try {
     const response = await api.http.post<ApiResponse<unknown>>('/utilities/bills/pay', payload, { headers: { 'Idempotency-Key': idempotencyKey } })
     return parseUtilityOrder(unwrap(response.data))
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) throw normalizeAxiosError(error)
+    throw error
+  }
+}
+
+export async function getTravelRoutes(params: {
+  kind?: TravelKind
+  from?: string
+  to?: string
+  departDate?: string
+}): Promise<TravelRouteDto[]> {
+  try {
+    const response = await api.http.get<ApiResponse<unknown>>('/utilities/travel/routes', { params })
+    return parseTravelRoutes(unwrap(response.data))
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) throw normalizeAxiosError(error)
+    throw error
+  }
+}
+
+export async function getTravelSeats(params: {
+  kind: TravelKind
+  routeCode: string
+  departDate: string
+}): Promise<{ occupiedSeats: string[] }> {
+  try {
+    const response = await api.http.get<ApiResponse<{ occupiedSeats: string[] }>>('/utilities/travel/seats', { params })
+    const data = unwrap(response.data)
+    return { occupiedSeats: Array.isArray(data?.occupiedSeats) ? data.occupiedSeats : [] }
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) throw normalizeAxiosError(error)
+    throw error
+  }
+}
+
+export async function createTravelBooking(
+  payload: CreateTravelBookingPayload,
+  idempotencyKey: string
+): Promise<TravelBookingDto> {
+  try {
+    const response = await api.http.post<ApiResponse<unknown>>('/utilities/travel/bookings', payload, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    })
+    return parseTravelBooking(unwrap(response.data))
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) throw normalizeAxiosError(error)
+    throw error
+  }
+}
+
+export async function listTravelBookings(params?: { kind?: TravelKind; status?: string }): Promise<TravelBookingDto[]> {
+  try {
+    const response = await api.http.get<ApiResponse<unknown>>('/utilities/travel/bookings', { params })
+    return parseTravelBookings(unwrap(response.data))
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) throw normalizeAxiosError(error)
+    throw error
+  }
+}
+
+export async function getTravelBooking(bookingId: string): Promise<TravelBookingDto> {
+  try {
+    const response = await api.http.get<ApiResponse<unknown>>(
+      `/utilities/travel/bookings/${encodeURIComponent(bookingId)}`
+    )
+    return parseTravelBooking(unwrap(response.data))
   } catch (error: unknown) {
     if (axios.isAxiosError(error)) throw normalizeAxiosError(error)
     throw error

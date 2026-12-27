@@ -23,6 +23,8 @@ import {
   Send,
   ShieldAlert,
   Smartphone,
+  Ticket,
+  Train,
 } from 'lucide-react-native'
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import type { FeatureScaffoldModel, ScaffoldNavigation } from '../../lib/featureScaffold'
@@ -45,6 +47,8 @@ type Props = {
   onScan?: () => void
   onHistory?: () => void
   onBill?: () => void
+  onTravel?: () => void
+  onVoucher?: () => void
   onNotifications?: () => void
 } & ScaffoldNavigation
 
@@ -94,6 +98,8 @@ function WalletOverview({
   onScan,
   onHistory,
   onBill,
+  onTravel,
+  onVoucher,
   onItemPress,
   onNotifications,
 }: { model: WalletPreviewModel } & Omit<Props, 'view'>) {
@@ -201,6 +207,20 @@ function WalletOverview({
             caption="Điện, nước, internet"
             icon={ReceiptText}
             onPress={onBill}
+          />
+        </View>
+        <View style={s.utilities}>
+          <Utility
+            label="Đặt vé tàu, xe, phim"
+            caption="Xe buýt, tàu hỏa, rạp phim"
+            icon={Train}
+            onPress={onTravel}
+          />
+          <Utility
+            label="Kho Voucher"
+            caption="Lưu & áp mã giảm giá"
+            icon={Ticket}
+            onPress={onVoucher}
           />
         </View>
 
