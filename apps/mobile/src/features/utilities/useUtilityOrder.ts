@@ -11,18 +11,18 @@ export type UtilityCreatePayload =
     intentId: string
     formAmount: string
     kind: 'topup'
-    payload: { phone: string; amount: string }
+    payload: { phone: string; amount: string; voucherCode?: string }
   }
   | {
     intentId: string
     formAmount: string
     kind: 'bill'
-    payload: { provider: string; customerCode: string; amount: string }
+    payload: { provider: string; customerCode: string; amount: string; voucherCode?: string }
   }
 
 export interface UtilityOrderDeps {
-  createTopup?: (payload: { phone: string; amount: string }, idempotencyKey: string) => Promise<UtilityOrderDto>
-  createBill?: (payload: { provider: string; customerCode: string; amount: string }, idempotencyKey: string) => Promise<UtilityOrderDto>
+  createTopup?: (payload: { phone: string; amount: string; voucherCode?: string }, idempotencyKey: string) => Promise<UtilityOrderDto>
+  createBill?: (payload: { provider: string; customerCode: string; amount: string; voucherCode?: string }, idempotencyKey: string) => Promise<UtilityOrderDto>
   getOrder?: (orderId: string) => Promise<UtilityOrderDto>
   getPayment?: (paymentId: string) => Promise<{ amount: string }>
   verifyPin?: (payload: { pin: string; paymentId: string; amount: string }) => Promise<PinVerifyResponse>

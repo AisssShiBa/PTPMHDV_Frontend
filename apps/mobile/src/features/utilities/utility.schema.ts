@@ -26,7 +26,69 @@ export const utilityOrderSchema = z.object({
   failureReason: z.string().nullable().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  finalAmount: vndString.optional(),
+  voucherCode: z.string().nullable().optional(),
 })
+
+export const travelRouteSchema = z.object({
+  routeCode: z.string().min(1),
+  kind: z.enum(['BUS', 'TRAIN', 'MOVIE']),
+  seatLayout: z.enum(['BUS_DOUBLE_DECKER', 'TRAIN_COACH', 'CINEMA_HALL']),
+  operator: z.string().min(1),
+  from: z.string().min(1),
+  to: z.string().min(1),
+  departTime: z.string().min(1),
+  arriveTime: z.string().min(1),
+  seatOrClass: z.string().min(1),
+  price: vndString,
+})
+
+export const travelBookingSchema = z.object({
+  id: z.string().uuid(),
+  paymentId: z.string().uuid().nullable().optional().transform((v) => v ?? null),
+  bookingCode: z.string().min(1),
+  kind: z.enum(['BUS', 'TRAIN', 'MOVIE']),
+  status: z.enum(['PENDING_PAYMENT', 'CONFIRMED', 'FAILED', 'EXPIRED', 'REFUNDED']),
+  operator: z.string().min(1),
+  routeCode: z.string().min(1),
+  from: z.string().min(1),
+  to: z.string().min(1),
+  departDate: z.string().min(1),
+  departTime: z.string().min(1),
+  arriveTime: z.string().min(1),
+  passengerName: z.string().min(1),
+  passengerPhone: z.string().min(1),
+  seatOrClass: z.string().min(1),
+  seatCount: z.number().int().positive(),
+  amount: vndString,
+  discountAmount: vndString,
+  finalAmount: vndString,
+  voucherCode: z.string().nullable().optional().transform((v) => v ?? null),
+  failureReason: z.string().nullable().optional().transform((v) => v ?? null),
+  bookedAt: z.string().min(1),
+  replayed: z.boolean().optional(),
+})
+
+export type TravelRouteDto = z.infer<typeof travelRouteSchema>
+export type TravelBookingDto = z.infer<typeof travelBookingSchema>
+
+export function parseTravelRoutes(raw: unknown): TravelRouteDto[] {
+  const parsed = z.array(travelRouteSchema).safeParse(raw)
+  if (!parsed.success) throw new ContractError('INVALID_TRAVEL_ROUTES', 'Danh sách chuyến đi không hợp lệ.')
+  return parsed.data
+}
+
+export function parseTravelBooking(raw: unknown): TravelBookingDto {
+  const parsed = travelBookingSchema.safeParse(raw)
+  if (!parsed.success) throw new ContractError('INVALID_TRAVEL_BOOKING', 'Phản hồi đơn đặt vé không hợp lệ.')
+  return parsed.data
+}
+
+export function parseTravelBookings(raw: unknown): TravelBookingDto[] {
+  const parsed = z.array(travelBookingSchema).safeParse(raw)
+  if (!parsed.success) throw new ContractError('INVALID_TRAVEL_BOOKINGS', 'Danh sách vé đã đặt không hợp lệ.')
+  return parsed.data
+}
 
 export const billLookupSchema = z.object({
   provider: z.string().min(1),

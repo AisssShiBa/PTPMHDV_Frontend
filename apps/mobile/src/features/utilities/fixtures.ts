@@ -6,6 +6,18 @@ import type { UtilitiesView, UtilitySnapshot } from './types'
 export const utilitiesFixture: UtilitySnapshot = { orderId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', type: 'TELCO_TOPUP', status: 'PROVIDER_PENDING', amount: '50000', discountAmount: '1500', target: '0987000000', providerCode: null, providerRef: null, paymentId: null, failureReason: null, createdAt: '2026-11-27T03:42:00Z', updatedAt: '2026-11-27T03:42:00Z' }
 
 export const utilitiesPages: Record<UtilitiesView, ScaffoldPage> = {
+  "travel": {
+    "title": "Đặt vé Tàu, Xe & Xem phim",
+    "description": "Đặt vé mô phỏng: chọn tuyến, chọn ghế trực tiếp và áp dụng mã ưu đãi.",
+    "fields": [],
+    "rows": [
+      {
+        "label": "Dịch vụ",
+        "value": "Vé xe buýt, tàu hỏa, xem phim"
+      }
+    ],
+    "action": "Thanh toán và nhập PIN"
+  },
   "phone": {
     "title": "Nạp điện thoại",
     "description": "Nhà mạng mô phỏng. Khung chọn mệnh giá và xác nhận.",

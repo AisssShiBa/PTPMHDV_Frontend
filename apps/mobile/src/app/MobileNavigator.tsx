@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Smartphone,
   Store,
+  Ticket,
   UserRound,
   Wallet,
 } from 'lucide-react-native'
@@ -32,6 +33,7 @@ import { UtilitiesScreen } from '../features/utilities'
 import { DevicesScreen } from '../features/devices/DevicesScreen'
 import { QrScreen, type CameraPermissionState, type QrCameraScannerPort } from '../features/qr'
 import { MerchantScreen } from '../features/merchant'
+import { VouchersScreen } from '../features/voucher'
 import { api, mobileSessionStore } from '../lib/api'
 import { colors, radii, sizes, spacing, typography } from '../theme/tokens'
 import { FeaturePreview } from './FeaturePreview'
@@ -337,6 +339,8 @@ function SignedInWalletTab({ navigation }: SignedInTabProps<'Wallet'>) {
       onScan={() => navigation.navigate('Scan')}
       onHistory={() => navigation.navigate('History')}
       onBill={() => navigation.navigate('Feature', { feature: 'utilities', view: 'bill' })}
+      onTravel={() => navigation.navigate('Feature', { feature: 'utilities', view: 'travel' })}
+      onVoucher={() => navigation.navigate('Feature', { feature: 'voucher', view: 'list' })}
       onNotifications={() => navigation.navigate('Feature', { feature: 'notifications', view: 'list' })}
       actions={[
         { label: 'Chuyển tiền', onPress: () => navigation.navigate('Feature', { feature: 'payment', view: 'transfer' }) },
@@ -450,6 +454,12 @@ function SignedInAccountTab({ navigation }: SignedInTabProps<'Account'>) {
             title="Cổng Merchant / Đăng ký"
             subtitle="Quản lý cửa hàng & mã QR thu tiền"
             onPress={() => navigation.navigate('Feature', { feature: 'merchant', view: 'portal' })}
+          />
+          <AccountMenuRow
+            icon={Ticket}
+            title="Kho Voucher & Ưu đãi"
+            subtitle="Lưu mã giảm giá nạp ĐT, hóa đơn & đặt vé"
+            onPress={() => navigation.navigate('Feature', { feature: 'voucher', view: 'list' })}
             last
           />
         </View>
@@ -555,19 +565,28 @@ function SignedInFeature({ route, navigation }: NativeStackScreenProps<MobileSta
   if (account && target.feature === 'merchant') {
     return <MerchantScreen view={target.view} onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('MainTabs'))} />
   }
+  if (account && target.feature === 'voucher') {
+    return (
+      <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>
+        <VouchersScreen onBack={navigation.goBack} />
+      </ScreenChrome>
+    )
+  }
   if (account && target.feature === 'funding') {
     return <SignedInFundingScreen ownerId={account.userId} view={target.view} navigation={navigation} />
   }
   if (account && target.feature === 'utilities') {
-    const openForm = (view: 'phone' | 'bill') => {
+    const openForm = (view: 'phone' | 'bill' | 'travel') => {
       if (target.view !== view) navigation.replace('Feature', { feature: 'utilities', view })
     }
+    const fullName = [account.lastName, account.firstName].filter(Boolean).join(' ').trim()
     return (
       <ScreenChrome edges={['top', 'left', 'right', 'bottom']}>
         <UtilitiesScreen
           view={target.view}
           ownerId={account.userId}
           accountPhone={account.phone}
+          accountName={fullName || undefined}
           orderId={target.orderId}
           onBack={navigation.goBack}
           onOpenOrderResult={(orderId) => navigation.replace('Feature', { feature: 'utilities', view: 'result', orderId })}
@@ -576,6 +595,7 @@ function SignedInFeature({ route, navigation }: NativeStackScreenProps<MobileSta
           actions={[
             { label: 'Nạp điện thoại', onPress: () => openForm('phone') },
             { label: 'Hóa đơn', onPress: () => openForm('bill') },
+            { label: 'Đặt vé', onPress: () => openForm('travel') },
           ]}
         />
       </ScreenChrome>
