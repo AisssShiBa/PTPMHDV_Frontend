@@ -141,11 +141,13 @@ export function TravelBookingSection({
     }
   }, [])
 
-  const loadMyBookings = useCallback(async () => {
+  const loadMyBookings = useCallback(async (targetKind: TravelKind) => {
     setBookingsLoading(true)
     try {
-      const list = await listTravelBookings()
-      if (mounted.current) setMyBookings(list)
+      const list = await listTravelBookings({ kind: targetKind })
+      if (mounted.current) {
+        setMyBookings(list.filter((item) => item.kind === targetKind))
+      }
     } catch {
       // Non-blocking history list
     } finally {
@@ -155,12 +157,9 @@ export function TravelBookingSection({
 
   useEffect(() => {
     void loadRoutes(kind, fromFilter, toFilter, departDate)
+    void loadMyBookings(kind)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind])
-
-  useEffect(() => {
-    void loadMyBookings()
-  }, [loadMyBookings])
 
   const selectRouteAndProceed = useCallback(async (route: TravelRoute) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(departDate.trim())) {
@@ -243,7 +242,7 @@ export function TravelBookingSection({
     setError('')
     idempotencyKeyRef.current = null
     setStep('route')
-    void loadMyBookings()
+    void loadMyBookings(kind)
   }
 
   const handleCreateBooking = useCallback(async () => {
@@ -313,13 +312,13 @@ export function TravelBookingSection({
       setConfirmedBooking(updated)
       setStep('success')
       idempotencyKeyRef.current = null
-      void loadMyBookings()
+      void loadMyBookings(kind)
     } catch (caught) {
       if (mounted.current) setError(utilityErrorMessage(caught))
     } finally {
       if (mounted.current) setBusy(false)
     }
-  }, [busy, loadMyBookings, ownerId, pendingBooking])
+  }, [busy, kind, loadMyBookings, ownerId, pendingBooking])
 
   const isMovie = kind === 'MOVIE'
   const currentStepIndex = WIZARD_STEPS.findIndex((item) => item.key === step)
@@ -370,9 +369,12 @@ export function TravelBookingSection({
                     disabled={busy}
                     onPress={() => {
                       setKind(item.value)
+                      setFromFilter('')
+                      setToFilter('')
                       setSelectedRoute(null)
                       setSelectedSeats([])
                       setVoucher(null)
+                      setMyBookings([])
                       setError('')
                     }}
                     style={[styles.kindBtn, active && styles.kindBtnActive]}
@@ -473,15 +475,15 @@ export function TravelBookingSection({
 
           <View style={styles.card}>
             <View style={styles.rowBetween}>
-              <Text style={styles.sectionTitle}>Vé của tôi ({myBookings.length})</Text>
-              <Pressable accessibilityRole="button" onPress={() => void loadMyBookings()}>
+              <Text style={styles.sectionTitle}>{travelKindLabel(kind)} của tôi ({myBookings.length})</Text>
+              <Pressable accessibilityRole="button" onPress={() => void loadMyBookings(kind)}>
                 <Search size={16} color={colors.primary} />
               </Pressable>
             </View>
             {bookingsLoading ? (
               <ActivityIndicator color={colors.primary} />
             ) : myBookings.length === 0 ? (
-              <Text style={styles.caption}>Bạn chưa đặt vé nào.</Text>
+              <Text style={styles.caption}>Bạn chưa đặt {travelKindLabel(kind).toLowerCase()} nào.</Text>
             ) : (
               myBookings.slice(0, 6).map((item) => (
                 <View key={item.id} style={styles.ticketItem}>
