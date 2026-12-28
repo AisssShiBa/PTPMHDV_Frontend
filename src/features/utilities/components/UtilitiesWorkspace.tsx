@@ -210,6 +210,7 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   const lastOrderStatusRef = useRef<string | null>(null)
 
   const billLookup = useBillLookup(lookupRequest)
+  const activeBill = billLookup.isError ? undefined : billLookup.data
   const travelRoutes = useTravelRoutes({
     kind: travelKind,
     from: appliedTravelFilter.from || undefined,
@@ -293,7 +294,7 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
       activeTab === 'TOPUP'
         ? topupAmount
         : activeTab === 'BILLS'
-          ? (billLookup.data?.amount ?? '')
+          ? (activeBill?.amount ?? '')
           : travelAmount
     void runVoucherPreview(code, paymentType, amountForPreview)
   }
@@ -318,6 +319,7 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
           customerCode: orderData.target,
           customerName: matchedLookup,
         })
+        queryClient.removeQueries({ queryKey: utilitiesKeys.bills() })
       }
     }
     void queryClient.invalidateQueries({ queryKey: walletKeys.me() })
@@ -440,22 +442,22 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
 
   const handlePayBill = () => {
     setBillError(null)
-    if (!billLookup.data) {
+    if (!activeBill) {
       setBillError('Vui lòng tra cứu hóa đơn trước khi thanh toán.')
       return
     }
     const parsed = billPaySchema.safeParse({
       provider: billProvider,
       customerCode: billCustomerCode,
-      amount: billLookup.data.amount
+      amount: activeBill.amount
     })
     if (!parsed.success) {
       setBillError(parsed.error.issues[0]?.message ?? 'Thông tin hóa đơn chưa hợp lệ.')
       return
     }
     if (
-      billLookup.data.provider !== parsed.data.provider ||
-      billLookup.data.customerCode !== parsed.data.customerCode
+      activeBill.provider !== parsed.data.provider ||
+      activeBill.customerCode !== parsed.data.customerCode
     ) {
       setBillError('Thông tin hóa đơn đã thay đổi. Vui lòng tra cứu lại.')
       return
@@ -470,7 +472,7 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
 
     const payload = buildBillPayPayload(
       {
-        ...billLookup.data,
+        ...activeBill,
         provider: parsed.data.provider,
         customerCode: parsed.data.customerCode
       },
@@ -749,7 +751,7 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
   const currentAmount = isTopup
     ? topupAmount
     : isBills
-      ? (billLookup.data?.amount ?? '')
+      ? (activeBill?.amount ?? '')
       : selectedRoute && selectedSeats.length > 0
         ? (BigInt(selectedRoute.price) * BigInt(selectedSeats.length)).toString()
         : ''
@@ -771,7 +773,7 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
     ? `Nạp điện thoại ${topupPhone || '—'}`
     : isBills
       ? `${billProviderLabel(billProvider)}${
-          billLookup.data ? ` - ${billLookup.data.customerCode}` : ''
+          activeBill ? ` - ${activeBill.customerCode}` : ''
         }`
       : selectedRoute
         ? selectedSeats.length > 0
@@ -931,7 +933,7 @@ function UtilitiesWorkspaceContent({ ownerId, balance }: { ownerId: string; bala
               savedBills={savedBills}
               onQuickSelectBill={handleQuickSelectBill}
               lookup={{
-                data: billLookup.data,
+                data: activeBill,
                 isLoading: billLookup.isLoading,
                 isError: billLookup.isError,
                 error: billLookup.error,

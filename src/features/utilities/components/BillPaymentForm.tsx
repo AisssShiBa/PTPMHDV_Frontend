@@ -265,7 +265,7 @@ export function BillPaymentForm({
             </div>
           )}
 
-          {lookup.data && (
+          {!lookup.isError && lookup.data && (
             <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4 animate-in fade-in-50 duration-200">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-primary/15 pb-2">
                 <div className="flex items-center gap-2">
