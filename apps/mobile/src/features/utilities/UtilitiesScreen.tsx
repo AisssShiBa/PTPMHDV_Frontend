@@ -146,7 +146,6 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, accountName, onO
   const [provider, setProvider] = useState<string>(BILL_PROVIDERS[0].code)
   const [customerCode, setCustomerCode] = useState('')
   const [bill, setBill] = useState<Awaited<ReturnType<typeof lookupBill>> | null>(null)
-  const [billExample, setBillExample] = useState<'no-debt' | 'already-paid' | null>(null)
   const [pendingPayment, setPendingPayment] = useState<PendingUtilityPayment | null>(null)
   const [amountConfirmed, setAmountConfirmed] = useState(false)
   const [pinOpen, setPinOpen] = useState(false)
@@ -183,7 +182,6 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, accountName, onO
     setLookupBusy(true)
     setError('')
     setBill(null)
-    setBillExample(null)
     try {
       const result = await lookupBill(provider, customerCode.trim())
       if (mounted.current) setBill(result)
@@ -344,7 +342,7 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, accountName, onO
         setBusy(false)
       }
     }
-  }, [amountConfirmed, confirmationState, openOrderResult, pendingPayment, pin])
+  }, [amountConfirmed, confirmationState, openOrderResult, ownerId, pendingPayment, pin])
 
   const switchTab = (nextView: 'phone' | 'bill' | 'travel') => {
     if (pendingPayment || busy) return
@@ -501,7 +499,7 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, accountName, onO
                   accessibilityRole="button"
                   accessibilityState={{ selected: provider === item.code, disabled: Boolean(pendingPayment || busy) }}
                   disabled={Boolean(pendingPayment || busy)}
-                  onPress={() => { setProvider(item.code); setBill(null); setBillExample(null); setError(''); resetIntent() }}
+                  onPress={() => { setProvider(item.code); setBill(null); setError(''); resetIntent() }}
                   style={[styles.provider, provider === item.code && styles.selected]}
                 >
                   <Icon size={20} color={colors.primary} />
@@ -524,7 +522,6 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, accountName, onO
                       setProvider(item.provider)
                       setCustomerCode(item.customerCode)
                       setBill(null)
-                      setBillExample(null)
                       setError('')
                       resetIntent()
                     }}
@@ -544,7 +541,7 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, accountName, onO
               accessibilityLabel="Mã khách hàng"
               autoCapitalize="characters"
               editable={!pendingPayment && !busy}
-              onChangeText={(value) => { setCustomerCode(value.toUpperCase()); setBill(null); setBillExample(null); setError(''); resetIntent() }}
+              onChangeText={(value) => { setCustomerCode(value.toUpperCase()); setBill(null); setError(''); resetIntent() }}
               placeholder={provider === 'EVN' ? 'Ví dụ: EVN0001' : provider === 'WATER' ? 'Ví dụ: WATER0001' : 'Ví dụ: NET0001'}
               style={styles.textInput}
               value={customerCode}
@@ -558,7 +555,6 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, accountName, onO
                 const sampleCode = provider === 'EVN' ? 'EVN0001' : provider === 'WATER' ? 'WATER0001' : 'NET0001'
                 setCustomerCode(sampleCode)
                 setBill(null)
-                setBillExample(null)
                 setError('')
                 resetIntent()
               }}

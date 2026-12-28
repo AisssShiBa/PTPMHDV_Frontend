@@ -156,8 +156,10 @@ export function TravelBookingSection({
   }, [])
 
   useEffect(() => {
-    void loadRoutes(kind, fromFilter, toFilter, departDate)
-    void loadMyBookings(kind)
+    void Promise.resolve().then(() => {
+      void loadRoutes(kind, fromFilter, toFilter, departDate)
+      void loadMyBookings(kind)
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind])
 
