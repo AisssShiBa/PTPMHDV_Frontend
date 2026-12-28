@@ -1,4 +1,4 @@
-import { mutationOptions, queryOptions, useMutation } from '@tanstack/react-query'
+import { mutationOptions, queryOptions, useMutation, useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth'
 import { paymentApi } from './payment.api'
 import type { P2pCheckoutDto, P2pQuoteDto } from '../types/payment.types'
@@ -107,4 +107,9 @@ export function useConfirmPayment() {
   const ownerId = useAuthStore(state => state.user?.id) ?? ''
   // Call reset() after completion so the observer releases transactionToken.
   return useMutation(confirmPaymentMutationOptions(ownerId))
+}
+
+export function usePaymentDetail(paymentId: string | null) {
+  const ownerId = useAuthStore(state => state.user?.id) ?? ''
+  return useQuery(paymentStatusQueryOptions(ownerId, paymentId))
 }

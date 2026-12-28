@@ -100,7 +100,15 @@ const errorMessages: Record<string, string> = {
     FORBIDDEN: 'Bạn không có quyền thực hiện chức năng này.',
     QR_EXPIRED: 'Mã QR đăng nhập đã hết hạn hoặc không tồn tại. Vui lòng tạo mã mới.',
     TXN_TOKEN_EXPIRED: 'Mã xác thực giao dịch đã hết hạn (chỉ có hiệu lực trong 60 giây). Vui lòng thử lại.',
-    TXN_TOKEN_INVALID: 'Mã xác thực giao dịch không hợp lệ.'
+    TXN_TOKEN_INVALID: 'Mã xác thực giao dịch không hợp lệ.',
+    VOUCHER_NOT_FOUND: 'Không tìm thấy mã voucher hoặc bạn chưa lưu mã này.',
+    VOUCHER_EXPIRED: 'Mã voucher đã hết hạn hoặc chưa đến thời gian sử dụng.',
+    VOUCHER_OUT_OF_QUOTA: 'Mã voucher đã hết lượt sử dụng.',
+    VOUCHER_ALREADY_CLAIMED: 'Bạn đã lưu đủ giới hạn cho mã voucher này.',
+    VOUCHER_MIN_ORDER_NOT_MET: 'Đơn hàng chưa đạt giá trị tối thiểu để áp dụng voucher.',
+    VOUCHER_NOT_APPLICABLE: 'Mã voucher không áp dụng cho loại giao dịch này hoặc đang tạm dừng.',
+    VOUCHER_IN_USE: 'Mã voucher đang được giữ bởi một giao dịch khác hoặc đã sử dụng.',
+    VOUCHER_CODE_ALREADY_EXISTS: 'Mã voucher này đã tồn tại. Vui lòng chọn mã khác.'
 }
 
 function localizedErrorMessage(error: unknown): string {

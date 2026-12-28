@@ -74,9 +74,7 @@ const selectTopup = (phone: string, denomination = '100000') => {
   const amountButton = screen
     .getAllByRole('button')
     .find(
-      (button) =>
-        button.textContent?.includes('Ưu đãi') &&
-        button.textContent?.includes(amountLabel)
+      (button) => button.textContent?.includes(amountLabel)
     )
   if (!amountButton) throw new Error(`Không tìm thấy mệnh giá ${denomination}`)
   fireEvent.click(amountButton)

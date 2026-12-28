@@ -6,7 +6,7 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   Receipt,
-  Plane,
+  Ticket,
   History,
   UserCheck,
   Store,
@@ -46,7 +46,7 @@ const mainNavItems: NavItem[] = [
   { label: 'Nạp tiền', to: '/app/topup', icon: ArrowDownCircle },
   { label: 'Rút tiền', to: '/app/withdraw', icon: ArrowUpCircle },
   { label: 'Thanh toán & Nạp ĐT', to: '/app/utilities', icon: Receipt },
-  { label: 'Đặt vé xe & Bay', to: '/app/travel', icon: Plane },
+  { label: 'Kho Voucher', to: '/app/vouchers', icon: Ticket },
   { label: 'Lịch sử giao dịch', to: '/app/transactions', icon: History },
   { label: 'Hồ sơ & KYC', to: '/app/profile', icon: UserCheck }
 ]
@@ -54,6 +54,7 @@ const mainNavItems: NavItem[] = [
 export function MainLayout() {
   const { user, signOut } = useAuthStore()
   const wallet = useWalletBalance()
+  const kycTier = wallet.data?.kycTier ?? user?.kycTier ?? 0
   const displayedBalance = wallet.isError ? 'Chưa tải được' : wallet.data ? `${formatVndExact(wallet.data.availableBalance)} ₫` : 'Đang tải…'
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -152,7 +153,7 @@ export function MainLayout() {
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Số dư khả dụng</span>
                 <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-primary/30 text-primary">
-                  Cấp {user?.kycTier ?? 0}
+                  Cấp {kycTier}
                 </Badge>
               </div>
               <p className="mt-1 text-base font-bold text-primary">
@@ -203,7 +204,7 @@ export function MainLayout() {
 
               {/* Chip Cấp KYC */}
               <Badge variant="secondary" className="text-xs font-medium">
-                Cấp {user?.kycTier ?? 0}
+                Cấp {kycTier}
               </Badge>
 
               {/* Chuông thông báo thật (socket + unreadCount từ API) */}

@@ -9,10 +9,12 @@ import {
   TextInput,
   View,
 } from 'react-native'
-import { BadgePercent, Clock3, Droplets, ReceiptText, Search, Smartphone, Wifi, X, Zap } from 'lucide-react-native'
+import { BadgePercent, Clock3, Droplets, ReceiptText, Search, Smartphone, Ticket, Train, Wifi, X, Zap } from 'lucide-react-native'
 import type { ScaffoldNavigation } from '../../lib/featureScaffold'
 import { Button } from '../../components/Button'
 import { PinPad } from '../auth/PinPad'
+import { VoucherPickerModal, type SelectedVoucherInfo } from '../voucher'
+import { TravelBookingSection } from './TravelBookingSection'
 import { PreviewCard, PreviewLayout, PreviewRows } from '../../components/PreviewLayout'
 import { PreviewResult } from '../../components/PreviewResult'
 import { PreviewScenario } from '../../components/PreviewScenario'
@@ -51,20 +53,21 @@ export type UtilitiesScreenProps = {
   origin?: 'telco' | 'bill'
   ownerId?: string
   accountPhone?: string
+  accountName?: string
   orderId?: string
   onOpenOrderResult?: (orderId: string) => void
   onOpenHome?: () => void
   onRetry?: (order: UtilityOrderDto) => void
 } & ScaffoldNavigation
 
-export function UtilitiesScreen({ view, origin, ownerId, accountPhone, orderId, onOpenOrderResult, onOpenHome, onRetry, ...navigation }: UtilitiesScreenProps) {
+export function UtilitiesScreen({ view, origin, ownerId, accountPhone, accountName, orderId, onOpenOrderResult, onOpenHome, onRetry, ...navigation }: UtilitiesScreenProps) {
   if (ownerId && view === 'result') {
     return <LiveUtilityResultScreen ownerId={ownerId} orderId={orderId} onOpenHome={onOpenHome} onRetry={onRetry} {...navigation} />
   }
   if (ownerId && view !== 'result') {
-    return <LiveUtilitiesFormScreen view={view} ownerId={ownerId} accountPhone={accountPhone} onOpenOrderResult={onOpenOrderResult} {...navigation} />
+    return <LiveUtilitiesFormScreen view={view} ownerId={ownerId} accountPhone={accountPhone} accountName={accountName} onOpenOrderResult={onOpenOrderResult} onOpenHome={onOpenHome} {...navigation} />
   }
-  return <PreviewUtilitiesScreen view={view} origin={origin} {...navigation} />
+  return <PreviewUtilitiesScreen view={view === 'travel' ? 'phone' : view} origin={origin} {...navigation} />
 }
 
 function PreviewUtilitiesScreen({ view, origin, ...navigation }: {
@@ -110,16 +113,20 @@ function BillPreviewFrame({ model }: { model: PreviewModel }) {
   </>
 }
 
-function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResult, ...navigation }: {
+function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, accountName, onOpenOrderResult, onOpenHome, ...navigation }: {
   view: Exclude<UtilitiesView, 'result'>
   ownerId: string
   accountPhone?: string
+  accountName?: string
   onOpenOrderResult?: (orderId: string) => void
+  onOpenHome?: () => void
 } & ScaffoldNavigation) {
   const defaultPhone = accountPhone?.trim() ?? ''
   const [phone, setPhone] = useState(defaultPhone)
   const phoneEditedRef = useRef(false)
   const [amount, setAmount] = useState<string>(TOPUP_DENOMINATIONS[0])
+  const [selectedVoucher, setSelectedVoucher] = useState<SelectedVoucherInfo | null>(null)
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
   const [recentPhones, setRecentPhones] = useState<string[]>([])
   const [savedBills, setSavedBills] = useState<MobileSavedBill[]>([])
 
@@ -208,21 +215,25 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
     setError('')
     try {
       const intentId = String(intentSequence.current)
+      const voucherCode = selectedVoucher?.code
       const order = view === 'phone'
         ? await utility.createOrder({
           intentId,
           formAmount,
           kind: 'topup',
-          payload: { phone: normalizedPhone, amount: formAmount },
+          payload: { phone: normalizedPhone, amount: formAmount, ...(voucherCode ? { voucherCode } : {}) },
         })
         : await utility.createOrder({
           intentId,
           formAmount,
           kind: 'bill',
-          payload: { provider, customerCode: bill?.customerCode ?? '', amount: formAmount },
+          payload: { provider, customerCode: bill?.customerCode ?? '', amount: formAmount, ...(voucherCode ? { voucherCode } : {}) },
         })
       if (!order.paymentId) throw new Error('PAYMENT_ID_REQUIRED')
-      const payment = await utility.getPaymentAmount(order, formAmount)
+      const expectedPayAmount = selectedVoucher?.preview.finalAmount
+        ? normalizeVndAmount(selectedVoucher.preview.finalAmount)
+        : formAmount
+      const payment = await utility.getPaymentAmount(order, expectedPayAmount || formAmount)
       if (!payment.amount || !/^[1-9]\d*$/.test(payment.amount)) {
         throw new Error('INVALID_PAYMENT_AMOUNT')
       }
@@ -239,7 +250,7 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
       busyRef.current = false
       if (mounted.current) setBusy(false)
     }
-  }, [amountString, bill, normalizedPhone, pendingPayment, provider, utility, view])
+  }, [amountString, bill, normalizedPhone, pendingPayment, provider, selectedVoucher, utility, view])
 
   const openOrderResult = useCallback((targetOrderId: string) => {
     if (!onOpenOrderResult || openedResultOrder.current === targetOrderId) return
@@ -335,45 +346,58 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
     }
   }, [amountConfirmed, confirmationState, openOrderResult, pendingPayment, pin])
 
-  const switchTab = (nextView: 'phone' | 'bill') => {
+  const switchTab = (nextView: 'phone' | 'bill' | 'travel') => {
     if (pendingPayment || busy) return
-    navigation.actions?.find((action) => action.label === (nextView === 'phone' ? 'Nạp điện thoại' : 'Hóa đơn'))?.onPress()
+    setSelectedVoucher(null)
+    const label = nextView === 'phone' ? 'Nạp điện thoại' : nextView === 'bill' ? 'Hóa đơn' : 'Đặt vé'
+    navigation.actions?.find((action) => action.label === label)?.onPress()
   }
 
-  const title = view === 'phone' ? 'Nạp điện thoại' : 'Thanh toán hóa đơn'
-  const footerAction = pendingPayment
-    ? confirmationState !== 'ready'
-      ? <Button label="Kiểm tra lại kết quả" variant="secondary" loading={busy} loadingLabel="Đang kiểm tra…" disabled={busy} onPress={() => void checkConfirmation()} />
-      : amountConfirmed
-      ? pinOpen
-        ? <Button label="Xác nhận thanh toán" loading={busy} loadingLabel="Đang xác nhận…" disabled={!/^\d{6}$/.test(pin)} onPress={() => void submitPin()} />
-        : <Button label={`Thanh toán ${formatVnd(pendingPayment.paymentAmount)} và nhập PIN`} disabled={busy} onPress={() => { setError(''); setPinOpen(true) }} />
-      : <Button label={`Xác nhận số tiền ${formatVnd(pendingPayment.paymentAmount)}`} disabled={busy} onPress={() => { setAmountConfirmed(true); setError('') }} />
-    : view === 'bill'
-      ? bill
-      ? <Button label={`Thanh toán ${formatVnd(bill.amount)} và nhập PIN`} loading={busy} loadingLabel="Đang tạo đơn…" disabled={busy} onPress={() => void createOrder()} />
-      : <Button label="Tra cứu hóa đơn" loading={lookupBusy} loadingLabel="Đang tra cứu…" disabled={lookupBusy || busy || customerCode.trim().length < 2} onPress={() => void lookup()} />
-    : <Button label="Thanh toán và nhập PIN" loading={busy} loadingLabel="Đang tạo đơn…" disabled={busy || !normalizedPhone || !TOPUP_DENOMINATIONS.some((item) => item === amount)} onPress={() => void createOrder()} />
+  const title = view === 'phone' ? 'Nạp điện thoại' : view === 'bill' ? 'Thanh toán hóa đơn' : 'Đặt vé'
+  const effectiveDisplayAmount = selectedVoucher?.preview.finalAmount
+    ? normalizeVndAmount(selectedVoucher.preview.finalAmount)
+    : amountString
+  const footerAction = view === 'travel'
+    ? null
+    : pendingPayment
+      ? confirmationState !== 'ready'
+        ? <Button label="Kiểm tra lại kết quả" variant="secondary" loading={busy} loadingLabel="Đang kiểm tra…" disabled={busy} onPress={() => void checkConfirmation()} />
+        : amountConfirmed
+          ? pinOpen
+            ? <Button label="Xác nhận thanh toán" loading={busy} loadingLabel="Đang xác nhận…" disabled={!/^\d{6}$/.test(pin)} onPress={() => void submitPin()} />
+            : <Button label={`Thanh toán ${formatVnd(pendingPayment.paymentAmount)} và nhập PIN`} disabled={busy} onPress={() => { setError(''); setPinOpen(true) }} />
+          : <Button label={`Xác nhận số tiền ${formatVnd(pendingPayment.paymentAmount)}`} disabled={busy} onPress={() => { setAmountConfirmed(true); setError('') }} />
+      : view === 'bill'
+        ? bill
+          ? <Button label={`Thanh toán ${formatVnd(effectiveDisplayAmount || bill.amount)} và nhập PIN`} loading={busy} loadingLabel="Đang tạo đơn…" disabled={busy} onPress={() => void createOrder()} />
+          : <Button label="Tra cứu hóa đơn" loading={lookupBusy} loadingLabel="Đang tra cứu…" disabled={lookupBusy || busy || customerCode.trim().length < 2} onPress={() => void lookup()} />
+        : <Button label="Thanh toán và nhập PIN" loading={busy} loadingLabel="Đang tạo đơn…" disabled={busy || !normalizedPhone || !TOPUP_DENOMINATIONS.some((item) => item === amount)} onPress={() => void createOrder()} />
 
   return (
     <Screen
       header={<ScreenHeader title={title} onBack={navigation.onBack} centered={Boolean(navigation.onBack)} />}
       contentContainerStyle={styles.liveContent}
-      footer={<View style={styles.liveFooter}>{footerAction}</View>}
+      footer={footerAction ? <View style={styles.liveFooter}>{footerAction}</View> : undefined}
       testID={`utilities-${view}-live`}
     >
       <View style={styles.tabs}>
         <Pressable accessibilityRole="button" accessibilityState={{ selected: view === 'phone', disabled: Boolean(pendingPayment || busy) }} disabled={Boolean(pendingPayment || busy)} onPress={() => switchTab('phone')} style={[styles.tab, view === 'phone' && styles.activeTab]}>
           <Smartphone size={16} color={view === 'phone' ? colors.primary : colors.textMuted} />
-          <Text style={view === 'phone' ? styles.activeTabText : styles.tabText}>Nạp điện thoại</Text>
+          <Text style={view === 'phone' ? styles.activeTabText : styles.tabText}>Nạp ĐT</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityState={{ selected: view === 'bill', disabled: Boolean(pendingPayment || busy) }} disabled={Boolean(pendingPayment || busy)} onPress={() => switchTab('bill')} style={[styles.tab, view === 'bill' && styles.activeTab]}>
           <ReceiptText size={16} color={view === 'bill' ? colors.primary : colors.textMuted} />
           <Text style={view === 'bill' ? styles.activeTabText : styles.tabText}>Hóa đơn</Text>
         </Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: view === 'travel', disabled: Boolean(pendingPayment || busy) }} disabled={Boolean(pendingPayment || busy)} onPress={() => switchTab('travel')} style={[styles.tab, view === 'travel' && styles.activeTab]}>
+          <Train size={16} color={view === 'travel' ? colors.primary : colors.textMuted} />
+          <Text style={view === 'travel' ? styles.activeTabText : styles.tabText}>Đặt vé</Text>
+        </Pressable>
       </View>
 
-      {view === 'phone' ? (
+      {view === 'travel' ? (
+        <TravelBookingSection ownerId={ownerId} accountPhone={accountPhone} accountName={accountName} onOpenHome={onOpenHome} />
+      ) : view === 'phone' ? (
         <>
           <View style={s.source}>
             <Smartphone size={20} color={colors.primary} />
@@ -433,13 +457,31 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
                   accessibilityRole="button"
                   accessibilityState={{ selected: amount === item, disabled: Boolean(pendingPayment || busy) }}
                   disabled={Boolean(pendingPayment || busy)}
-                  onPress={() => { setAmount(item); setError(''); resetIntent() }}
+                  onPress={() => { setAmount(item); setSelectedVoucher(null); setError(''); resetIntent() }}
                   style={[styles.denomination, amount === item && styles.selected]}
                 >
                   <Text style={amount === item ? styles.activeDenominationText : styles.denominationText}>{formatVnd(item)}</Text>
                 </Pressable>
               ))}
             </View>
+            {!pendingPayment ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => setVoucherModalOpen(true)}
+                style={styles.voucherRow}
+              >
+                <View style={styles.row}>
+                  <Ticket size={17} color={colors.primary} />
+                  <Text style={styles.voucherText}>
+                    {selectedVoucher
+                      ? `Mã ${selectedVoucher.code} · Giảm ${formatVnd(selectedVoucher.preview.discountAmount.replace(/\.00$/, ''))}`
+                      : 'Chọn mã ưu đãi / Voucher'}
+                  </Text>
+                </View>
+                <Text style={styles.voucherAction}>{selectedVoucher ? 'Đổi' : 'Chọn'}</Text>
+              </Pressable>
+            ) : null}
             <View style={styles.note}>
               <BadgePercent size={18} color={colors.primary} />
               <Text style={styles.hint}>Chiết khấu và số tiền thanh toán chỉ hiển thị sau khi máy chủ tạo đơn.</Text>
@@ -528,7 +570,29 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
             </Pressable>
           ) : null}
           {!pendingPayment ? <Button label="Tra cứu hóa đơn" variant="secondary" loading={lookupBusy} loadingLabel="Đang tra cứu…" disabled={lookupBusy || customerCode.trim().length < 2} onPress={() => void lookup()} /> : null}
-          {bill ? <BillLookupSummary bill={bill} /> : null}
+          {bill ? (
+            <>
+              <BillLookupSummary bill={bill} />
+              {!pendingPayment ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={() => setVoucherModalOpen(true)}
+                  style={styles.voucherRow}
+                >
+                  <View style={styles.row}>
+                    <Ticket size={17} color={colors.primary} />
+                    <Text style={styles.voucherText}>
+                      {selectedVoucher
+                        ? `Mã ${selectedVoucher.code} · Giảm ${formatVnd(selectedVoucher.preview.discountAmount.replace(/\.00$/, ''))}`
+                        : 'Chọn mã ưu đãi / Voucher'}
+                    </Text>
+                  </View>
+                  <Text style={styles.voucherAction}>{selectedVoucher ? 'Đổi' : 'Chọn'}</Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : null}
           {pendingPayment ? <OrderPaymentSummary pending={pendingPayment} /> : null}
         </View>
       )}
@@ -546,6 +610,18 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, onOpenOrderResul
         />
       ) : null}
       <Text style={styles.disclaimer}>FinVault — Ví điện tử cá nhân &amp; thanh toán số.</Text>
+
+      {view !== 'travel' ? (
+        <VoucherPickerModal
+          visible={voucherModalOpen}
+          paymentType={view === 'phone' ? 'PHONE_TOPUP' : 'BILL_PAYMENT'}
+          amount={amountString}
+          selectedCode={selectedVoucher?.code ?? null}
+          onSelect={(info) => { setSelectedVoucher(info); resetIntent() }}
+          onClear={() => { setSelectedVoucher(null); resetIntent() }}
+          onClose={() => setVoucherModalOpen(false)}
+        />
+      ) : null}
 
       <Modal visible={pinOpen && Boolean(pendingPayment)} transparent animationType="slide" onRequestClose={() => { if (!busy) { setPinOpen(false); setPin('') } }}>
         <View style={styles.modalBackdrop}>
@@ -607,6 +683,7 @@ function OrderPaymentSummary({ pending }: { pending: PendingUtilityPayment }) {
       <Text style={styles.summaryTitle}>Xác nhận thanh toán</Text>
       <SummaryRow label="Mã đơn tiện ích" value={pending.order.orderId} />
       <SummaryRow label="Mệnh giá / hóa đơn" value={formatVnd(pending.order.amount.replace(/\.00$/, ''))} />
+      {pending.order.voucherCode ? <SummaryRow label="Mã ưu đãi" value={pending.order.voucherCode} /> : null}
       <SummaryRow label="Chiết khấu từ máy chủ" value={formatUtilityDiscount(pending.order)} />
       <SummaryRow label="Số tiền Payment yêu cầu" value={formatVnd(pending.paymentAmount)} strong />
       {pending.mismatch ? (
@@ -740,6 +817,7 @@ function LiveUtilityResultScreen({ ownerId, orderId, onOpenHome, onRetry, ...nav
             <SummaryRow label="Mã giao dịch" value={order.orderId} />
             <SummaryRow label="Loại dịch vụ" value={order.type === 'TELCO_TOPUP' ? 'Nạp điện thoại' : 'Thanh toán hóa đơn'} />
             <SummaryRow label="Giá trị đơn" value={formatVnd(baseAmount)} />
+            {order.voucherCode ? <SummaryRow label="Mã ưu đãi" value={order.voucherCode} /> : null}
             <SummaryRow label="Chiết khấu từ máy chủ" value={discount} />
             <SummaryRow label="Số tiền Payment" value={paymentLoading ? 'Đang tải…' : normalizedPaymentAmount ? formatVnd(normalizedPaymentAmount) : 'Chưa có dữ liệu Payment'} strong />
             <SummaryRow label="Thời gian" value={resultTime} />
@@ -821,4 +899,7 @@ const styles = StyleSheet.create({
   sectionLabel: { ...typography.caption, fontSize: 10, fontFamily: 'BeVietnamPro-SemiBold', color: colors.textMuted },
   tile: { flexBasis: '30%', flexGrow: 1, minHeight: 78, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: radii.control, padding: 9, alignItems: 'center', justifyContent: 'center', gap: 5 },
   tileAmount: { ...typography.label, fontFamily: 'BeVietnamPro-Bold', color: colors.text },
+  voucherRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.primary, borderStyle: 'dashed', borderRadius: radii.control, backgroundColor: colors.primarySoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.sm },
+  voucherText: { ...typography.caption, fontWeight: '600', color: colors.primary, flexShrink: 1 },
+  voucherAction: { ...typography.label, color: colors.primary },
 })

@@ -25,17 +25,21 @@ export interface UtilityOrderView {
   createdAt: string
   updatedAt: string
   replayed?: boolean
+  finalAmount?: string
+  voucherCode?: string | null
 }
 
 export interface TopupPayload {
   phone: string
   amount: string
+  voucherCode?: string
 }
 
 export interface BillPayPayload {
   provider: string
   customerCode: string
   amount: string
+  voucherCode?: string
 }
 
 /** Exact `data` payload of GET /api/utilities/bills/lookup. */
@@ -53,13 +57,74 @@ export interface BillLookupRequest {
   customerCode: string
 }
 
-export type CheckoutKind = 'TOPUP' | 'BILLS'
+export type CheckoutKind = 'TOPUP' | 'BILLS' | 'TRAVEL'
+
+export type TravelKind = 'BUS' | 'TRAIN' | 'MOVIE'
+export type SeatLayoutType = 'BUS_DOUBLE_DECKER' | 'TRAIN_COACH' | 'CINEMA_HALL'
+
+export type TravelBookingStatus =
+  | 'PENDING_PAYMENT'
+  | 'CONFIRMED'
+  | 'FAILED'
+  | 'EXPIRED'
+  | 'REFUNDED'
+
+export interface TravelRoute {
+  routeCode: string
+  kind: TravelKind
+  seatLayout: SeatLayoutType
+  operator: string
+  from: string
+  to: string
+  departTime: string
+  arriveTime: string
+  seatOrClass: string
+  price: string
+}
+
+export interface CreateTravelBookingPayload {
+  kind: TravelKind
+  routeCode: string
+  departDate: string
+  passengerName: string
+  passengerPhone: string
+  selectedSeats?: string[]
+  seatOrClass?: string
+  seatCount: number
+  voucherCode?: string
+}
+
+export interface TravelBookingView {
+  id: string
+  paymentId: string | null
+  bookingCode: string
+  kind: TravelKind
+  status: TravelBookingStatus
+  operator: string
+  routeCode: string
+  from: string
+  to: string
+  departDate: string
+  departTime: string
+  arriveTime: string
+  passengerName: string
+  passengerPhone: string
+  seatOrClass: string
+  seatCount: number
+  amount: string
+  discountAmount: string
+  finalAmount: string
+  voucherCode: string | null
+  failureReason: string | null
+  bookedAt: string
+  replayed?: boolean
+}
 
 export interface CheckoutAttempt {
   kind: CheckoutKind
   intent: string
   key: string
-  payload: TopupPayload | BillPayPayload
+  payload: TopupPayload | BillPayPayload | CreateTravelBookingPayload
 }
 
 export type UtilityNoticeKind = 'info' | 'error' | 'retry'

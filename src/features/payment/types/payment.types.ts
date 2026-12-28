@@ -19,6 +19,10 @@ export interface PaymentRecord {
   senderUserId?: string
   destinationUserId?: string
   amount: string
+  originalAmount?: string | null
+  discountAmount?: string | null
+  voucherCode?: string | null
+  userVoucherId?: string | null
   type?: PaymentType | string
   status: PaymentStatus
   fee?: string

@@ -69,11 +69,11 @@ const server = createServer(async (req, res) => {
       if (path === '/api/users/lookup') {
         const query = new URL(req.url, 'http://localhost').searchParams.get('q')
         lookupQueries.push(query)
-        if (query === 'slow@example.com') { await delay(350); return success({ authUserId: recipientId, maskedName: 'Phản hồi cũ' }) }
-        if (query === 'limit@example.com') { res.setHeader('Retry-After', '2'); return failure(429, 'RATE_LIMIT_EXCEEDED') }
-        if (query === 'unavailable@example.com') return failure(503, 'SERVICE_UNAVAILABLE')
-        if (query === 'server@example.com') return failure(500, 'INTERNAL_SERVER_ERROR')
-        if (!['Binh+wallet@Example.com', '+84 912 345 678'].includes(query)) return failure(404, 'RECIPIENT_NOT_FOUND')
+        if (query === '0900000001') { await delay(350); return success({ authUserId: recipientId, maskedName: 'Phản hồi cũ' }) }
+        if (query === '0900000002') { res.setHeader('Retry-After', '2'); return failure(429, 'RATE_LIMIT_EXCEEDED') }
+        if (query === '0900000003') return failure(503, 'SERVICE_UNAVAILABLE')
+        if (query === '0900000004') return failure(500, 'INTERNAL_SERVER_ERROR')
+        if (!['0912345678'].includes(query)) return failure(404, 'RECIPIENT_NOT_FOUND')
         return success({ authUserId: recipientId, maskedName: 'Nguyễn V. B.' })
       }
       if (path === '/api/wallets/me/ledger') {
@@ -305,42 +305,42 @@ try {
   await until(() => has('#recipient'), 'transfer page')
   const canContinue = () => evaluate('[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Tiếp tục kiểm tra")?.disabled === false')
   assert.equal(await canContinue(), false)
-  await fill('#recipient', 'partial')
+  await fill('#recipient', '123')
   await click('Kiểm tra')
-  await until(() => text('Vui lòng nhập email đầy đủ'), 'invalid query')
+  await until(() => text('Vui lòng nhập số điện thoại hợp lệ'), 'invalid query')
   assert.equal(lookupQueries.length, 0)
-  await fill('#recipient', 'Binh+wallet@Example.com')
+  await fill('#recipient', '0912345678')
   assert.equal(lookupQueries.length, 0, 'typing never consumes lookups')
   await click('Kiểm tra', 2)
-  await until(() => text('Nguyễn V. B.'), 'email lookup')
-  assert.deepEqual(lookupQueries, ['Binh+wallet@Example.com'])
+  await until(() => text('Nguyễn V. B.'), 'phone lookup')
+  assert.deepEqual(lookupQueries, ['0912345678'])
   assert.equal(await text(recipientId), false, 'auth ID is not displayed')
-  await fill('#recipient', 'slow@example.com')
+  await fill('#recipient', '0900000001')
   await click('Kiểm tra')
-  await until(() => lookupQueries.includes('slow@example.com'), 'slow lookup started')
-  await fill('#recipient', '+84 912 345 678')
+  await until(() => lookupQueries.includes('0900000001'), 'slow lookup started')
+  await fill('#recipient', '0912345678')
   await click('Kiểm tra')
   await until(() => text('Nguyễn V. B.'), 'exact phone lookup')
   await delay(450)
   assert.equal(await text('Phản hồi cũ'), false, 'late response cannot replace selection')
   await screenshot('recipient-lookup-mobile')
   assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth'), true)
-  const missingMessage = 'Không tìm thấy người nhận phù hợp. Vui lòng kiểm tra lại email hoặc số điện thoại.'
-  for (const query of ['missing@example.com', user.email]) {
+  const missingMessage = 'Không tìm thấy người nhận phù hợp. Vui lòng kiểm tra lại số điện thoại.'
+  for (const query of ['0999999999', '0901111111']) {
     await fill('#recipient', query)
     await click('Kiểm tra')
     await until(() => text(missingMessage), 'generic not-found response')
     assert.equal(await canContinue(), false)
   }
-  await fill('#recipient', 'unavailable@example.com')
+  await fill('#recipient', '0900000003')
   await click('Kiểm tra')
   await until(() => has('[class*="bg-rose-500"]'), '503 feedback rendered')
   record(!await text('Request failed with status code 503'), 'Lookup SERVICE_UNAVAILABLE/503 exposes raw Axios English instead of a Vietnamese message')
-  await fill('#recipient', 'server@example.com')
+  await fill('#recipient', '0900000004')
   await click('Kiểm tra')
   await until(() => text('Máy chủ đang gặp sự cố. Vui lòng thử lại sau.'), 'lookup server error')
   assert.equal(await canContinue(), false)
-  await fill('#recipient', 'limit@example.com')
+  await fill('#recipient', '0900000002')
   await click('Kiểm tra')
   await until(() => text('Bạn đang thao tác quá nhanh.'), 'lookup rate limit')
   const beforeCooldown = lookupQueries.length
@@ -349,7 +349,7 @@ try {
   await until(() => has('a[href="/app/transfer"]'), 'dashboard navigation')
   await evaluate(`document.querySelector('a[href="/app/transfer"]').click()`)
   await until(() => has('#recipient'), 'reopened transfer page')
-  await fill('#recipient', 'Binh+wallet@Example.com')
+  await fill('#recipient', '0912345678')
   await click('Kiểm tra')
   assert.equal(lookupQueries.length, beforeCooldown, 'navigation cannot reset cooldown')
   await until(() => evaluate('[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Kiểm tra").disabled === false'), 'Retry-After elapsed')

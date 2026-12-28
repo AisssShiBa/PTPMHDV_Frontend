@@ -9,6 +9,7 @@ import type { NotificationsView } from '../features/notifications'
 import type { UtilitiesView } from '../features/utilities'
 import type { QrView } from '../features/qr'
 import type { MerchantView } from '../features/merchant'
+import type { VouchersView } from '../features/voucher'
 
 export type FeatureRoute =
   | { feature: 'auth'; view: PinView; origin?: PinOrigin }
@@ -21,6 +22,7 @@ export type FeatureRoute =
   | { feature: 'travel'; view: 'bus' | 'flight' }
   | { feature: 'qr'; view: QrView }
   | { feature: 'merchant'; view: MerchantView }
+  | { feature: 'voucher'; view: VouchersView }
 
 export type MobileTabParams = {
   Wallet: undefined

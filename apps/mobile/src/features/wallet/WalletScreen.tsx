@@ -17,13 +17,14 @@ import {
   EyeOff,
   HandCoins,
   Lock,
-  Plane,
   Plus,
   QrCode,
   ReceiptText,
   Send,
   ShieldAlert,
   Smartphone,
+  Ticket,
+  Train,
 } from 'lucide-react-native'
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import type { FeatureScaffoldModel, ScaffoldNavigation } from '../../lib/featureScaffold'
@@ -47,6 +48,7 @@ type Props = {
   onHistory?: () => void
   onBill?: () => void
   onTravel?: () => void
+  onVoucher?: () => void
   onNotifications?: () => void
 } & ScaffoldNavigation
 
@@ -97,6 +99,7 @@ function WalletOverview({
   onHistory,
   onBill,
   onTravel,
+  onVoucher,
   onItemPress,
   onNotifications,
 }: { model: WalletPreviewModel } & Omit<Props, 'view'>) {
@@ -190,6 +193,7 @@ function WalletOverview({
 
         <View style={s.section}>
           <Text style={s.sectionTitle}>Tiện ích</Text>
+          <Text style={s.muted}>Dịch vụ giả lập</Text>
         </View>
         <View style={s.utilities}>
           <Utility
@@ -205,22 +209,20 @@ function WalletOverview({
             onPress={onBill}
           />
         </View>
-        {onTravel ? (
-          <Pressable
-            accessibilityRole="button"
+        <View style={s.utilities}>
+          <Utility
+            label="Đặt vé tàu, xe, phim"
+            caption="Xe buýt, tàu hỏa, rạp phim"
+            icon={Train}
             onPress={onTravel}
-            style={[s.utility, { width: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.md }]}
-          >
-            <View style={s.utilityIcon}>
-              <Plane size={21} color={colors.primary} strokeWidth={1.7} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.utilityTitle}>Đặt vé xe &amp; Vé máy bay</Text>
-              <Text style={s.muted}>Chọn chuyến đi và nhận vé điện tử tức thì</Text>
-            </View>
-            <ChevronRight size={18} color={colors.textMuted} />
-          </Pressable>
-        ) : null}
+          />
+          <Utility
+            label="Kho Voucher"
+            caption="Lưu & áp mã giảm giá"
+            icon={Ticket}
+            onPress={onVoucher}
+          />
+        </View>
 
         <View style={s.section}>
           <Text style={s.sectionTitle}>Giao dịch gần đây</Text>
@@ -411,6 +413,7 @@ function Utility({
         <View style={s.utilityIcon}>
           <Icon size={21} color={colors.primary} strokeWidth={1.7} />
         </View>
+        <Text style={s.badge}>Mô phỏng</Text>
       </View>
       <Text style={s.utilityTitle}>{label}</Text>
       <Text style={s.muted}>{caption}</Text>

@@ -20,8 +20,6 @@ export const PHONE_PATTERN = /^(0|\+84)(3|5|7|8|9)\d{8}$/
 export const BILL_PROVIDER_PATTERN = /^[A-Za-z0-9._-]{2,32}$/
 export const BILL_CUSTOMER_CODE_PATTERN = /^[A-Za-z0-9._-]{2,64}$/
 
-export const DISCOUNT_PERCENT = 3n
-
 /** Backend orders are asynchronous; poll until one of the terminal states. */
 export const ORDER_POLL_INTERVAL_MS = 2000
 

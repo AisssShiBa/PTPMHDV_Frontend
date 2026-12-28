@@ -6,6 +6,7 @@ import {
   Store,
   Scale,
   CreditCard,
+  Ticket,
   Shield,
   ArrowLeft,
   LogOut,
@@ -32,7 +33,8 @@ const adminNavItems: AdminNavItem[] = [
   { label: 'Duyệt hồ sơ KYC', to: '/admin/kyc', icon: UserCheck },
   { label: 'Duyệt đối tác Merchant', to: '/admin/merchants', icon: Store },
   { label: 'Đối soát tài chính', to: '/admin/reconciliation', icon: Scale, badge: 'T+1' },
-  { label: 'Quản lý nạp tiền (QR)', to: '/admin/topups', icon: CreditCard }
+  { label: 'Quản lý nạp tiền (QR)', to: '/admin/topups', icon: CreditCard },
+  { label: 'Quản lý Voucher', to: '/admin/vouchers', icon: Ticket }
 ]
 
 export function AdminLayout() {
