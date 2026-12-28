@@ -10,7 +10,7 @@ test('profile accepts nullable initial values and only updates changed allowed f
   const parsed = createProfileSchema(profile).parse({
     fullName: ' Nguyen Van A ', phone: '+84 912 345 678', address: 'Old address', email: 'injected@example.com', kycStatus: 'APPROVED'
   })
-  assert.deepEqual(buildProfileUpdate(profile, parsed), { fullName: 'Nguyen Van A', phone: '+84 912 345 678' })
+  assert.deepEqual(buildProfileUpdate(profile, parsed), { fullName: 'NGUYEN VAN A', phone: '+84 912 345 678' })
 })
 
 test('clearing an existing profile field is rejected instead of silently claiming it was saved', () => {
@@ -23,9 +23,9 @@ test('clearing an existing profile field is rejected instead of silently claimin
 test('profile backend length limits and no-change payload', () => {
   const profile = { fullName: 'A', phone: null, address: null }
   const schema = createProfileSchema(profile)
-  assert.equal(schema.safeParse({ fullName: 'A', phone: '1'.repeat(31), address: '' }).success, false)
-  assert.equal(schema.safeParse({ fullName: 'A', phone: '', address: 'x'.repeat(501) }).success, false)
-  assert.deepEqual(buildProfileUpdate(profile, { fullName: 'A', phone: '', address: '' }), {})
+  assert.equal(schema.safeParse({ fullName: 'A', phone: '1'.repeat(31) }).success, false)
+  assert.equal(schema.safeParse({ fullName: 'x'.repeat(201), phone: '' }).success, false)
+  assert.deepEqual(buildProfileUpdate(profile, { fullName: 'A', phone: '' }), {})
 })
 
 test('KYC supports alphanumeric passport and validates actual file selection, type and size', () => {

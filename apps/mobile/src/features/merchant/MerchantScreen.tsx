@@ -66,7 +66,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
   }, [])
 
   useEffect(() => {
-    void load()
+    void Promise.resolve().then(() => load())
   }, [load])
 
   const handleRegister = async () => {

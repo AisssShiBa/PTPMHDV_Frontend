@@ -44,7 +44,7 @@ export function VouchersScreen({ onBack }: { onBack?: () => void }) {
   }, [])
 
   useEffect(() => {
-    void loadAll()
+    void Promise.resolve().then(() => loadAll())
   }, [loadAll])
 
   const handleClaim = useCallback(async (rawCode: string) => {

@@ -58,8 +58,10 @@ export function VoucherPickerModal({
 
   useEffect(() => {
     if (visible) {
-      setManualCode('')
-      void loadVouchers()
+      void Promise.resolve().then(() => {
+        setManualCode('')
+        void loadVouchers()
+      })
     }
   }, [visible, loadVouchers])
 

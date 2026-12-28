@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { ArrowRight, Eye, EyeOff, Lock, Sparkles, User as UserIcon } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Lock, User as UserIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -45,14 +45,7 @@ function useSignInForm(onApproved: SignInFormProps['onApproved'], initialUsernam
       }
     })
   }
-  const selectDemoAccount = (username: string) => {
-    if (busy || submitting.current) return
-    form.resetField('username', { defaultValue: username })
-    form.resetField('password')
-    setShowPassword(false)
-    form.setFocus('password')
-  }
-  return { form, busy, showPassword, setShowPassword, submit, selectDemoAccount }
+  return { form, busy, showPassword, setShowPassword, submit }
 }
 
 type FormController = ReturnType<typeof useSignInForm>
@@ -116,35 +109,15 @@ function renderPasswordField({ form, busy, showPassword, setShowPassword }: Form
   )
 }
 
-function renderDemoAccounts({ busy, selectDemoAccount }: FormController) {
-  return (
-    <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-      <p className="flex items-center gap-1.5 font-medium text-foreground">
-        <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-primary" />Chọn tài khoản kiểm thử:
-      </p>
-      <div className="grid grid-cols-2 gap-2">
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => selectDemoAccount('annguyen')}
-          className="h-auto min-h-11 justify-start whitespace-normal text-left text-xs">Điền tài khoản khách hàng (annguyen)</Button>
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => selectDemoAccount('admin')}
-          className="h-auto min-h-11 justify-start whitespace-normal text-left text-xs">Điền tài khoản quản trị viên (admin)</Button>
-      </div>
-      <p>Chỉ điền tên đăng nhập. Nhập mật khẩu của tài khoản rồi bấm Đăng nhập.</p>
-    </div>
-  )
-}
-
 export function SignInForm({ initialUsername, onApproved }: SignInFormProps) {
   const controller = useSignInForm(onApproved, initialUsername)
   return (
-    <div className="space-y-5">
-      <form onSubmit={controller.form.handleSubmit(controller.submit)} aria-label="Đăng nhập bằng mật khẩu" aria-busy={controller.busy} className="space-y-4">
-        {renderUsernameField(controller)}
-        {renderPasswordField(controller)}
-        <Button type="submit" size="lg" loading={controller.busy} className="mt-2 w-full font-semibold shadow-md shadow-primary/20">
-          Đăng nhập<ArrowRight aria-hidden="true" className="h-4 w-4" />
-        </Button>
-      </form>
-      {import.meta.env.DEV && renderDemoAccounts(controller)}
-    </div>
+    <form onSubmit={controller.form.handleSubmit(controller.submit)} aria-label="Đăng nhập bằng mật khẩu" aria-busy={controller.busy} className="space-y-4">
+      {renderUsernameField(controller)}
+      {renderPasswordField(controller)}
+      <Button type="submit" size="lg" loading={controller.busy} className="mt-2 w-full font-semibold shadow-md shadow-primary/20">
+        Đăng nhập<ArrowRight aria-hidden="true" className="h-4 w-4" />
+      </Button>
+    </form>
   )
 }

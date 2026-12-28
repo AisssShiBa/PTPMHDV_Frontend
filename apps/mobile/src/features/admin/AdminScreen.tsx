@@ -59,7 +59,7 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
   const [topupList, setTopupList] = useState<AdminTopupItem[]>([])
 
   useEffect(() => {
-    setActiveTab(view)
+    void Promise.resolve().then(() => setActiveTab(view))
   }, [view])
 
   const load = useCallback(async () => {
@@ -86,7 +86,7 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
   }, [activeTab, statusFilter])
 
   useEffect(() => {
-    void load()
+    void Promise.resolve().then(() => load())
   }, [load])
 
   const handleReviewKyc = async (userId: string, status: 'APPROVED' | 'REJECTED') => {
