@@ -6,7 +6,7 @@ export function AuthLayout() {
     <div className="min-h-screen flex flex-col justify-between bg-background text-foreground">
       <div className="flex-1 grid lg:grid-cols-2 min-h-screen">
         {/* Left Column: Branding & Overview */}
-        <div className="hidden lg:flex flex-col justify-between p-12 bg-primary text-primary-foreground relative overflow-hidden">
+        <div className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen flex-col justify-between p-12 bg-primary text-primary-foreground relative overflow-hidden">
           {/* Subtle Background Pattern */}
           <div className="absolute -right-20 -bottom-20 w-96 h-96 rounded-full bg-white/5 blur-3xl pointer-events-none" />
           <div className="absolute -left-20 -top-20 w-96 h-96 rounded-full bg-white/5 blur-3xl pointer-events-none" />
