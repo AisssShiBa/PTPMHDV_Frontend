@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { server } from '@/mocks/server'
-import { PasswordSecurityCard, SignInForm, SignUpForm, VerifyEmailPanel } from '@/features/auth'
+import { PasswordSecurityCard, SignInForm, SignUpForm } from '@/features/auth'
 import { MOCK_AUTH_USER as MOCK_USER } from '@/features/auth/fixtures/auth.fixtures'
 import { useAuthStore } from '@/features/auth/stores/useAuthStore'
 import { errorMessage } from '@/lib/apiResponse'
@@ -191,11 +191,10 @@ describe('Password recovery & change password by PIN', () => {
     expect(errorMessage(makeError('EMAIL_DELIVERY_FAILED'))).toContain('Không thể gửi email xác nhận')
   })
 
-  it('submits SignUpForm, shows check-Gmail state, and VerifyEmailPanel confirms token to create account', async () => {
+  it('submits SignUpForm, prompts for 6-char email code, and verifies code to complete signup', async () => {
     let signUpPayload: Record<string, unknown> | undefined
-    let verifiedToken: string | undefined
+    let verifyPayload: { email?: string; code?: string } | undefined
     const onRegistered = vi.fn()
-    const onGoSignIn = vi.fn()
 
     server.use(
       http.post('*/api/auth/signup', async ({ request }) => {
@@ -205,13 +204,12 @@ describe('Password recovery & change password by PIN', () => {
           data: {
             pendingVerification: true,
             email: 'an.nguyen@gmail.com',
-            expiresInSeconds: 900
+            expiresInSeconds: 600
           }
         })
       }),
       http.post('*/api/auth/signup/verify', async ({ request }) => {
-        const body = (await request.json()) as { token?: string }
-        verifiedToken = body.token
+        verifyPayload = (await request.json()) as { email?: string; code?: string }
         return HttpResponse.json(
           {
             success: true,
@@ -242,23 +240,21 @@ describe('Password recovery & change password by PIN', () => {
         phone: '0912345678'
       })
     )
-    expect(await screen.findByText('Kiểm tra hộp thư Gmail của bạn')).toBeInTheDocument()
+    expect(await screen.findByText('Nhập mã xác nhận từ Gmail')).toBeInTheDocument()
     expect(onRegistered).not.toHaveBeenCalled()
 
-    cleanup()
+    fireEvent.change(screen.getByLabelText('Mã xác nhận email (6 ký tự chữ & số)'), {
+      target: { value: 'a7k9m2' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận & Tạo tài khoản' }))
 
-    renderWithQuery(
-      <VerifyEmailPanel
-        token="abcdef0123456789abcdef0123456789"
-        onGoSignIn={onGoSignIn}
-        onGoSignUp={vi.fn()}
-      />
+    await waitFor(() =>
+      expect(verifyPayload).toEqual({
+        email: 'an.nguyen@gmail.com',
+        code: 'A7K9M2'
+      })
     )
-
-    await waitFor(() => expect(verifiedToken).toBe('abcdef0123456789abcdef0123456789'))
-    expect(await screen.findByText('Tạo tài khoản thành công!')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập ngay' }))
-    expect(onGoSignIn).toHaveBeenCalledWith('annguyen')
+    expect(onRegistered).toHaveBeenCalledWith('annguyen')
   })
 
   it('highlights the exact invalid field in red when server returns field validation or duplicate error on SignUpForm', async () => {
