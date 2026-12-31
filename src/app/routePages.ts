@@ -4,6 +4,7 @@ import { lazy } from 'react'
 export const HomePage = lazy(() => import('@/pages/HomePage'))
 export const SignInPage = lazy(() => import('@/pages/SignInPage'))
 export const SignUpPage = lazy(() => import('@/pages/SignUpPage'))
+export const VerifyEmailPage = lazy(() => import('@/pages/VerifyEmailPage'))
 export const QrLoginPage = lazy(() => import('@/pages/QrLoginPage'))
 
 export const DashboardPage = lazy(() => import('@/pages/DashboardPage'))

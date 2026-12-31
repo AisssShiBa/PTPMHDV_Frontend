@@ -2,28 +2,100 @@ import { useEffect, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { input, output } from 'zod'
-import { ArrowRight, CheckCircle2, Eye, EyeOff, Info, KeyRound, Lock, Mail, Phone, User } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Info, Lock, Mail, MailCheck, Phone, RefreshCw, User } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { errorMessage, isApiAxiosError } from '@/lib/apiResponse'
-import { useSendSignUpCode, useSignUp } from '../api/auth.queries'
-import { GMAIL_REGEX, registerSchema, toRegisterDto } from '../schemas/auth.schema'
+import { errorDetails, errorMessage, isApiAxiosError } from '@/lib/apiResponse'
+import { useSignUp } from '../api/auth.queries'
+import { registerSchema, toRegisterDto } from '../schemas/auth.schema'
+import type { RegisterDto } from '../schemas/auth.schema'
 
 interface SignUpFormProps {
   onRegistered: (username: string) => void
 }
 
+type SignUpFieldName = 'lastName' | 'firstName' | 'phone' | 'email' | 'username' | 'password' | 'confirmPassword'
+
+const SIGNUP_FIELD_NAMES = new Set<SignUpFieldName>([
+  'lastName',
+  'firstName',
+  'phone',
+  'email',
+  'username',
+  'password',
+  'confirmPassword'
+])
+
+const DUPLICATE_FIELD_MESSAGES: Partial<Record<SignUpFieldName, string>> = {
+  phone: 'Số điện thoại này đã được đăng ký.',
+  email: 'Địa chỉ Gmail này đã được đăng ký.',
+  username: 'Tên đăng nhập này đã được sử dụng.'
+}
+
+function isSignUpField(key: string): key is SignUpFieldName {
+  return SIGNUP_FIELD_NAMES.has(key as SignUpFieldName)
+}
+
+function applyServerFieldErrors(
+  error: unknown,
+  setError: (name: SignUpFieldName, err: { type: string; message: string }) => void,
+  setFocus: (name: SignUpFieldName) => void
+): boolean {
+  let matchedFirst: SignUpFieldName | null = null
+  const details = errorDetails<{ fields?: Record<string, string>; field?: string }>(error)
+
+  if (details?.fields && typeof details.fields === 'object') {
+    for (const [key, msg] of Object.entries(details.fields)) {
+      if (isSignUpField(key) && typeof msg === 'string' && msg.trim()) {
+        setError(key, { type: 'server', message: msg })
+        if (!matchedFirst) matchedFirst = key
+      }
+    }
+  }
+
+  if (details?.field && isSignUpField(details.field)) {
+    setError(details.field, {
+      type: 'server',
+      message: DUPLICATE_FIELD_MESSAGES[details.field] || 'Thông tin này chưa hợp lệ.'
+    })
+    if (!matchedFirst) matchedFirst = details.field
+  }
+
+  // Fallback for server messages formatted as "<field>: <message>" or Vietnamese duplicate hints
+  if (!matchedFirst && isApiAxiosError(error)) {
+    const rawMsg = error.response?.data?.error?.message || ''
+    const prefixMatch = rawMsg.match(/^([a-zA-Z]+):\s*(.+)$/)
+    if (prefixMatch && isSignUpField(prefixMatch[1])) {
+      setError(prefixMatch[1], { type: 'server', message: prefixMatch[2] })
+      matchedFirst = prefixMatch[1]
+    } else if (/số điện thoại|\bphone\b/i.test(rawMsg)) {
+      setError('phone', { type: 'server', message: DUPLICATE_FIELD_MESSAGES.phone! })
+      matchedFirst = 'phone'
+    } else if (/gmail|\bemail\b/i.test(rawMsg)) {
+      setError('email', { type: 'server', message: DUPLICATE_FIELD_MESSAGES.email! })
+      matchedFirst = 'email'
+    } else if (/tên đăng nhập|\busername\b/i.test(rawMsg)) {
+      setError('username', { type: 'server', message: DUPLICATE_FIELD_MESSAGES.username! })
+      matchedFirst = 'username'
+    }
+  }
+
+  if (matchedFirst) {
+    setFocus(matchedFirst)
+    return true
+  }
+  return false
+}
+
 function useSignUpForm(onRegistered: SignUpFormProps['onRegistered']) {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [sentEmail, setSentEmail] = useState<string | null>(null)
+  const [pendingDto, setPendingDto] = useState<RegisterDto | null>(null)
   const [cooldownSeconds, setCooldownSeconds] = useState(0)
   const submitting = useRef(false)
-  const sendingCode = useRef(false)
   const mutation = useSignUp()
-  const sendCodeMutation = useSendSignUpCode()
   const form = useForm<input<typeof registerSchema>, unknown, output<typeof registerSchema>>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
@@ -31,7 +103,6 @@ function useSignUpForm(onRegistered: SignUpFormProps['onRegistered']) {
       firstName: '',
       phone: '',
       email: '',
-      emailCode: '',
       username: '',
       password: '',
       confirmPassword: '',
@@ -39,7 +110,6 @@ function useSignUpForm(onRegistered: SignUpFormProps['onRegistered']) {
     }
   })
   const password = useWatch({ control: form.control, name: 'password' }) || ''
-  const email = useWatch({ control: form.control, name: 'email' }) || ''
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return
@@ -49,54 +119,49 @@ function useSignUpForm(onRegistered: SignUpFormProps['onRegistered']) {
     return () => window.clearInterval(timer)
   }, [cooldownSeconds])
 
-  const normalizedEmail = email.trim().toLowerCase()
-  const isEmailValid = GMAIL_REGEX.test(normalizedEmail)
-  const isCodeSentForCurrentEmail = sentEmail !== null && sentEmail === normalizedEmail
-
-  const handleSendEmailCode = async () => {
-    if (sendingCode.current || sendCodeMutation.isPending || cooldownSeconds > 0) return
-    const valid = await form.trigger('email')
-    if (!valid || !isEmailValid) return
-
-    sendingCode.current = true
+  const sendRegistration = async (dto: RegisterDto, isResend = false) => {
+    if (submitting.current) return
+    submitting.current = true
     try {
-      await sendCodeMutation.mutateAsync({ email: normalizedEmail })
-      setSentEmail(normalizedEmail)
-      setCooldownSeconds(60)
-      toast.success('Đã gửi mã xác thực 6 ký tự tới Gmail của bạn!')
+      const result = await mutation.mutateAsync(dto)
+      if ('pendingVerification' in result && result.pendingVerification) {
+        setPendingDto(dto)
+        setCooldownSeconds(60)
+        toast.success(
+          isResend
+            ? 'Đã gửi lại email xác nhận tài khoản!'
+            : 'Đã gửi email xác nhận. Vui lòng mở Gmail và bấm nút Xác nhận tài khoản!'
+        )
+      } else {
+        toast.success('Đăng ký tài khoản FinVault thành công!')
+        onRegistered(dto.username)
+      }
     } catch (error: unknown) {
+      applyServerFieldErrors(error, form.setError, form.setFocus)
       toast.error(errorMessage(isApiAxiosError(error) ? error : undefined))
     } finally {
-      sendingCode.current = false
+      submitting.current = false
+      mutation.reset()
     }
   }
 
   const submit = async (data: output<typeof registerSchema>) => {
-    // React may not render pending before a second submit event arrives.
-    if (submitting.current) return
-    submitting.current = true
-    try {
-      const dto = toRegisterDto(data)
-      await mutation.mutateAsync(dto)
-      toast.success('Đăng ký tài khoản FinVault thành công!')
-      onRegistered(dto.username)
-    } catch (error: unknown) {
-      toast.error(errorMessage(isApiAxiosError(error) ? error : undefined))
-    } finally {
-      submitting.current = false
-      mutation.reset() // Release credentials from the completed mutation.
-    }
+    await sendRegistration(toRegisterDto(data), false)
   }
+
+  const resend = async () => {
+    if (!pendingDto || cooldownSeconds > 0) return
+    await sendRegistration(pendingDto, true)
+  }
+
   return {
     form,
     password,
-    email: normalizedEmail,
-    isEmailValid,
-    isCodeSentForCurrentEmail,
+    pendingDto,
+    setPendingDto,
     cooldownSeconds,
-    sendingEmailCode: sendCodeMutation.isPending,
-    handleSendEmailCode,
     submit,
+    resend,
     busy: mutation.isPending,
     showPassword,
     setShowPassword,
@@ -146,7 +211,7 @@ function renderNameFields(controller: FormController) {
   return (
     <div className="grid grid-cols-2 gap-3 text-left">
       <div className="space-y-1.5">
-        <Label htmlFor="lastName" className="text-xs font-semibold text-foreground">Họ và tên đệm</Label>
+        <Label htmlFor="lastName" className={`text-xs font-semibold ${lastNameError ? 'text-destructive' : 'text-foreground'}`}>Họ và tên đệm</Label>
         <Input
           id="lastName"
           type="text"
@@ -165,7 +230,7 @@ function renderNameFields(controller: FormController) {
         )}
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="firstName" className="text-xs font-semibold text-foreground">Tên</Label>
+        <Label htmlFor="firstName" className={`text-xs font-semibold ${firstNameError ? 'text-destructive' : 'text-foreground'}`}>Tên</Label>
         <Input
           id="firstName"
           type="text"
@@ -191,7 +256,7 @@ function renderPhone(controller: FormController) {
   const error = controller.form.formState.errors.phone
   return (
     <div className="space-y-1.5 text-left">
-      <Label htmlFor="phone" className="text-xs font-semibold text-foreground">Số điện thoại</Label>
+      <Label htmlFor="phone" className={`text-xs font-semibold ${error ? 'text-destructive' : 'text-foreground'}`}>Số điện thoại</Label>
       <div className="relative">
         <Phone aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
@@ -224,94 +289,33 @@ function renderPhone(controller: FormController) {
 
 function renderEmail(controller: FormController) {
   const error = controller.form.formState.errors.email
-  const codeError = controller.form.formState.errors.emailCode
-  const emailCodeReg = controller.form.register('emailCode')
   return (
-    <div className="space-y-3 text-left">
-      <div className="space-y-1.5">
-        <Label htmlFor="email" className="text-xs font-semibold text-foreground">Địa chỉ Gmail</Label>
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Mail aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="email"
-              type="email"
-              placeholder="Ví dụ: an.nguyen@gmail.com"
-              className="pl-10 h-11"
-              disabled={controller.busy}
-              autoComplete="email"
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? 'signup-email-error' : 'signup-email-help'}
-              {...controller.form.register('email')}
-            />
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 shrink-0 px-3.5 text-xs font-semibold"
-            disabled={
-              controller.busy ||
-              controller.sendingEmailCode ||
-              !controller.isEmailValid ||
-              controller.cooldownSeconds > 0
-            }
-            onClick={() => { void controller.handleSendEmailCode() }}
-          >
-            {controller.sendingEmailCode
-              ? 'Đang gửi…'
-              : controller.cooldownSeconds > 0
-                ? `Gửi lại (${controller.cooldownSeconds}s)`
-                : controller.isCodeSentForCurrentEmail
-                  ? 'Gửi lại mã'
-                  : 'Gửi mã'}
-          </Button>
-        </div>
-        {error ? (
-          <p id="signup-email-error" role="alert" className="text-xs text-destructive font-medium mt-1">
-            {error.message}
-          </p>
-        ) : controller.isCodeSentForCurrentEmail ? (
-          <p id="signup-email-help" className="text-[11px] text-emerald-600 flex items-center gap-1 mt-1 font-medium">
-            <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-            <span>Đã gửi mã xác thực 6 ký tự tới {controller.email}. Vui lòng kiểm tra hộp thư.</span>
-          </p>
-        ) : (
-          <p id="signup-email-help" className="text-[11px] text-muted-foreground flex items-center gap-1 mt-1">
-            <Info aria-hidden="true" className="h-3 w-3 text-primary shrink-0" />
-            <span>Chỉ chấp nhận @gmail.com. Bấm &quot;Gửi mã&quot; để nhận mã xác thực email.</span>
-          </p>
-        )}
+    <div className="space-y-1.5 text-left">
+      <Label htmlFor="email" className={`text-xs font-semibold ${error ? 'text-destructive' : 'text-foreground'}`}>Địa chỉ Gmail</Label>
+      <div className="relative">
+        <Mail aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          id="email"
+          type="email"
+          placeholder="Ví dụ: an.nguyen@gmail.com"
+          className="pl-10 h-11"
+          disabled={controller.busy}
+          autoComplete="email"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'signup-email-error' : 'signup-email-help'}
+          {...controller.form.register('email')}
+        />
       </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="emailCode" className="text-xs font-semibold text-foreground">
-          Mã xác thực email (6 ký tự chữ &amp; số)
-        </Label>
-        <div className="relative">
-          <KeyRound aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            id="emailCode"
-            type="text"
-            autoComplete="one-time-code"
-            maxLength={6}
-            placeholder="Ví dụ: A7K9M2"
-            className="pl-10 h-11 font-mono uppercase tracking-[0.25em]"
-            disabled={controller.busy}
-            aria-invalid={Boolean(codeError)}
-            aria-describedby={codeError ? 'signup-emailCode-error' : undefined}
-            {...emailCodeReg}
-            onChange={(event) => {
-              event.target.value = event.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6)
-              void emailCodeReg.onChange(event)
-            }}
-          />
-        </div>
-        {codeError && (
-          <p id="signup-emailCode-error" role="alert" className="text-xs text-destructive font-medium mt-1">
-            {codeError.message}
-          </p>
-        )}
-      </div>
+      {error ? (
+        <p id="signup-email-error" role="alert" className="text-xs text-destructive font-medium mt-1">
+          {error.message}
+        </p>
+      ) : (
+        <p id="signup-email-help" className="text-[11px] text-muted-foreground flex items-center gap-1 mt-1">
+          <Info aria-hidden="true" className="h-3 w-3 text-primary shrink-0" />
+          <span>Chúng tôi sẽ gửi email chứa nút xác nhận tài khoản về Gmail này.</span>
+        </p>
+      )}
     </div>
   )
 }
@@ -320,7 +324,7 @@ function renderUsername(controller: FormController) {
   const error = controller.form.formState.errors.username
   return (
     <div className="space-y-1.5 text-left">
-      <Label htmlFor="username" className="text-xs font-semibold text-foreground">Tên đăng nhập</Label>
+      <Label htmlFor="username" className={`text-xs font-semibold ${error ? 'text-destructive' : 'text-foreground'}`}>Tên đăng nhập</Label>
       <div className="relative">
         <User aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
@@ -352,7 +356,7 @@ function renderPassword(controller: FormController, name: 'password' | 'confirmP
   const error = controller.form.formState.errors[name]
   return (
     <div className="space-y-1.5 text-left">
-      <Label htmlFor={name} className="text-xs font-semibold text-foreground">
+      <Label htmlFor={name} className={`text-xs font-semibold ${error ? 'text-destructive' : 'text-foreground'}`}>
         {confirmation ? 'Nhập lại mật khẩu' : 'Mật khẩu'}
       </Label>
       <div className="relative">
@@ -417,6 +421,54 @@ function renderTerms(controller: FormController) {
 
 export function SignUpForm({ onRegistered }: SignUpFormProps) {
   const controller = useSignUpForm(onRegistered)
+
+  if (controller.pendingDto) {
+    return (
+      <div className="space-y-4 text-center py-2" role="status" aria-live="polite">
+        <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+          <MailCheck aria-hidden="true" className="h-7 w-7" />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-lg font-bold text-foreground">Kiểm tra hộp thư Gmail của bạn</h2>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Chúng tôi đã gửi email xác nhận tới{' '}
+            <span className="font-semibold text-foreground">{controller.pendingDto.email}</span>.
+          </p>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Hãy mở email và bấm nút <strong className="text-foreground">Xác nhận tài khoản</strong> để hoàn tất tạo ví FinVault (liên kết có hiệu lực trong 15 phút).
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={controller.busy || controller.cooldownSeconds > 0}
+            onClick={() => { void controller.resend() }}
+            className="w-full"
+          >
+            <RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />
+            {controller.busy
+              ? 'Đang gửi lại…'
+              : controller.cooldownSeconds > 0
+                ? `Gửi lại email sau (${controller.cooldownSeconds}s)`
+                : 'Gửi lại email xác nhận'}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={controller.busy}
+            onClick={() => controller.setPendingDto(null)}
+            className="w-full text-xs text-muted-foreground"
+          >
+            <ArrowLeft aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+            Quay lại chỉnh sửa thông tin
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <form
       onSubmit={event => { void controller.form.handleSubmit(controller.submit)(event) }}

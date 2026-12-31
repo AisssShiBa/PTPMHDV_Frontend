@@ -7,6 +7,7 @@ export { PinSecurityCard } from './components/PinSecurityCard'
 export { QrLoginPanel } from './components/QrLoginPanel'
 export { SignInForm } from './components/SignInForm'
 export { SignUpForm } from './components/SignUpForm'
+export { VerifyEmailPanel } from './components/VerifyEmailPanel'
 
 export {
   useChangePassword,
@@ -16,9 +17,9 @@ export {
   usePinStatus,
   useQrLoginStatus,
   useResetPassword,
-  useSendSignUpCode,
   useSetupPin,
-  useSignUp
+  useSignUp,
+  useVerifySignUpEmail
 } from './api/auth.queries'
 export {
   changePasswordByPinSchema,

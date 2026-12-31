@@ -13,21 +13,19 @@ export interface SignInPayload {
 export interface SignUpPayload {
   phone: string
   email: string
-  emailCode: string
   password: string
   username: string
   firstName: string
   lastName: string
 }
 
-export interface SendSignUpCodePayload {
+export interface SignUpPendingResponse {
+  pendingVerification: true
   email: string
+  expiresInSeconds?: number
 }
 
-export interface SendSignUpCodeResponse {
-  sent: boolean
-  expiresInSeconds: number
-}
+export type SignUpResult = SignUpPendingResponse | User
 
 export interface QrInitResponse {
   qrId: string
@@ -112,29 +110,32 @@ export const authApi = {
   },
 
   /**
-   * 1b. Gửi mã xác thực 6 ký tự về Gmail trước khi đăng ký
-   * Endpoint: POST /api/auth/signup/send-code
-   */
-  async sendSignUpCode(payload: SendSignUpCodePayload): Promise<SendSignUpCodeResponse> {
-    const res = await api.post<ApiResponse<SendSignUpCodeResponse>>('/auth/signup/send-code', {
-      email: payload.email.trim().toLowerCase()
-    })
-    return unwrap(res.data)
-  },
-
-  /**
-   * 2. Đăng ký tài khoản người dùng mới
+   * 2. Đăng ký tài khoản người dùng mới (gửi email kèm nút Xác nhận tài khoản)
    * Endpoint: POST /api/auth/signup
    */
-  async signUp(payload: SignUpPayload): Promise<User> {
-    const res = await api.post<ApiResponse<{ user: User } | User>>('/auth/signup', {
+  async signUp(payload: SignUpPayload): Promise<SignUpResult> {
+    const res = await api.post<ApiResponse<SignUpPendingResponse | { user: User } | User>>('/auth/signup', {
       phone: payload.phone.trim(),
       email: payload.email.trim().toLowerCase(),
-      emailCode: payload.emailCode.trim().toUpperCase(),
       password: payload.password,
       username: payload.username.trim(),
       firstName: payload.firstName.trim(),
       lastName: payload.lastName.trim()
+    })
+    const data = unwrap(res.data)
+    if (typeof data === 'object' && data !== null && 'pendingVerification' in data && data.pendingVerification) {
+      return data
+    }
+    return (data as { user: User }).user || (data as User)
+  },
+
+  /**
+   * 2b. Xác nhận tài khoản từ nút trong email để hoàn tất tạo tài khoản
+   * Endpoint: POST /api/auth/signup/verify
+   */
+  async verifySignUpEmail(token: string): Promise<User> {
+    const res = await api.post<ApiResponse<{ user: User } | User>>('/auth/signup/verify', {
+      token: token.trim()
     })
     const data = unwrap(res.data)
     return (data as { user: User }).user || (data as User)
@@ -295,8 +296,8 @@ export const authApi = {
  * Gộp authService cũ vào đây làm một điểm gọi duy nhất (Single Source of Truth)
  */
 export const authService = {
-  signUp: (username: string, password: string, email: string, firstName: string, lastName: string, phone: string, emailCode = '') =>
-    authApi.signUp({ username, password, email, emailCode, firstName, lastName, phone }),
+  signUp: (username: string, password: string, email: string, firstName: string, lastName: string, phone: string) =>
+    authApi.signUp({ username, password, email, firstName, lastName, phone }),
   signIn: (username: string, password: string) =>
     authApi.signIn({ username, password }),
   signOut: () => authApi.signOut(),

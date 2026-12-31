@@ -4,7 +4,7 @@ import { AuthLayout } from '@/layouts/AuthLayout'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { RequireAuth, RequireRole, RedirectIfAuthed } from './guards'
 import { RoutePage } from './RoutePage'
-import { TopupResult, HomePage, SignInPage, SignUpPage, QrLoginPage, DashboardPage, TransferPage, TopupPage, WithdrawPage, TransactionsPage, ProfilePage, UtilitiesPage, VouchersPage, NotificationsPage, MerchantPortalPage, MerchantRegisterPage, AdminDashboardPage, AdminKycPage, AdminMerchantsPage, AdminReconciliationPage, AdminTopupPage, AdminVouchersPage, ForbiddenPage, NotFoundPage } from './routePages'
+import { TopupResult, HomePage, SignInPage, SignUpPage, VerifyEmailPage, QrLoginPage, DashboardPage, TransferPage, TopupPage, WithdrawPage, TransactionsPage, ProfilePage, UtilitiesPage, VouchersPage, NotificationsPage, MerchantPortalPage, MerchantRegisterPage, AdminDashboardPage, AdminKycPage, AdminMerchantsPage, AdminReconciliationPage, AdminTopupPage, AdminVouchersPage, ForbiddenPage, NotFoundPage } from './routePages'
 
 export const router = createBrowserRouter([
   // 1. Công khai (Landing Page)
@@ -28,6 +28,12 @@ export const router = createBrowserRouter([
       { path: 'sign-in', element: <RoutePage page={SignInPage} /> },
       { path: 'sign-up', element: <RoutePage page={SignUpPage} /> },
       { path: 'qr-login', element: <RoutePage page={QrLoginPage} /> }
+    ]
+  },
+  {
+    element: <AuthLayout />,
+    children: [
+      { path: 'verify-email', element: <RoutePage page={VerifyEmailPage} /> }
     ]
   },
 

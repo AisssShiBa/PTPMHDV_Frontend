@@ -10,11 +10,10 @@ import type {
   QrInitResponse,
   QrStatusResponse,
   ResetPasswordPayload,
-  SendSignUpCodePayload,
-  SendSignUpCodeResponse,
   SetupPinPayload,
   SignUpPayload
 } from './auth.api'
+import type { User } from '../types/auth.types'
 
 export const authKeys = {
   all: ['auth'] as const,
@@ -37,9 +36,9 @@ export function useSignUp() {
   return useMutation(signUpMutationOptions)
 }
 
-export function useSendSignUpCode() {
-  return useMutation<SendSignUpCodeResponse, Error, SendSignUpCodePayload>({
-    mutationFn: (payload) => authApi.sendSignUpCode(payload),
+export function useVerifySignUpEmail() {
+  return useMutation<User, Error, string>({
+    mutationFn: (token) => authApi.verifySignUpEmail(token),
     networkMode: 'always',
     retry: false,
     gcTime: 0

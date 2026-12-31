@@ -9,7 +9,6 @@ describe('Web auth schemas', () => {
       firstName: 'An',
       phone: '0912345678',
       email: 'An.Nguyen@Gmail.com',
-      emailCode: 'a7k9m2',
       username: 'annguyen',
       password: 'Password123',
       confirmPassword: 'Password123',
@@ -19,7 +18,6 @@ describe('Web auth schemas', () => {
     expect(toRegisterDto(parsed)).toEqual({
       phone: '0912345678',
       email: 'an.nguyen@gmail.com',
-      emailCode: 'A7K9M2',
       username: 'annguyen',
       firstName: 'An',
       lastName: 'Nguyễn Văn',

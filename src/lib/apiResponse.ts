@@ -115,6 +115,7 @@ const errorMessages: Record<string, string> = {
     EMAIL_CODE_INVALID: 'Mã xác thực email không đúng. Vui lòng kiểm tra lại hộp thư.',
     EMAIL_CODE_EXPIRED: 'Mã xác thực email đã hết hạn hoặc chưa được gửi. Vui lòng bấm Gửi mã.',
     EMAIL_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã xác thực quá nhiều lần. Vui lòng gửi lại mã mới.',
+    SIGNUP_TOKEN_EXPIRED: 'Liên kết xác nhận tài khoản đã hết hạn hoặc đã được sử dụng. Vui lòng đăng ký lại.',
     EMAIL_DELIVERY_FAILED: 'Không thể gửi email xác nhận lúc này. Vui lòng thử lại sau.'
 }
 
