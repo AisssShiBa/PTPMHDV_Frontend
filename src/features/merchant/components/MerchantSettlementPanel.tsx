@@ -62,7 +62,8 @@ export function MerchantSettlementPanel({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: merchantKeys.wallet(owner, merchantId) }),
       queryClient.invalidateQueries({ queryKey: merchantKeys.settlements(owner, merchantId) }),
-      queryClient.invalidateQueries({ queryKey: ['wallet'] })
+      queryClient.invalidateQueries({ queryKey: ['wallets'] }),
+      queryClient.invalidateQueries({ queryKey: ['notifications'] })
     ])
   }
 
