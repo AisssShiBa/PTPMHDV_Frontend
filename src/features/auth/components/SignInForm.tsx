@@ -76,6 +76,7 @@ function renderUsernameField({ form, busy }: FormController) {
 
 function renderPasswordField(
   { form, busy, showPassword, setShowPassword }: FormController,
+  canOpenForgot: boolean,
   onOpenForgot: () => void
 ) {
   const error = form.formState.errors.password
@@ -85,9 +86,10 @@ function renderPasswordField(
         <Label htmlFor="password" className="text-xs font-semibold">Mật khẩu</Label>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || !canOpenForgot}
+          title={canOpenForgot ? undefined : 'Vui lòng nhập số điện thoại hoặc tên đăng nhập trước'}
           onClick={onOpenForgot}
-          className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
+          className="text-xs font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
         >
           Quên mật khẩu?
         </button>
@@ -126,11 +128,13 @@ function renderPasswordField(
 export function SignInForm({ initialUsername, onApproved }: SignInFormProps) {
   const controller = useSignInForm(onApproved, initialUsername)
   const [forgotOpen, setForgotOpen] = useState(false)
+  const usernameValue = controller.form.watch('username')
+  const canOpenForgot = (usernameValue ?? '').trim().length > 0
   return (
     <>
       <form onSubmit={controller.form.handleSubmit(controller.submit)} aria-label="Đăng nhập bằng mật khẩu" aria-busy={controller.busy} className="space-y-4">
         {renderUsernameField(controller)}
-        {renderPasswordField(controller, () => setForgotOpen(true))}
+        {renderPasswordField(controller, canOpenForgot, () => setForgotOpen(true))}
         <Button type="submit" size="lg" loading={controller.busy} className="mt-2 w-full font-semibold shadow-md shadow-primary/20">
           Đăng nhập<ArrowRight aria-hidden="true" className="h-4 w-4" />
         </Button>

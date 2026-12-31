@@ -62,7 +62,15 @@ describe('Password recovery & change password by PIN', () => {
 
     renderWithQuery(<SignInForm onApproved={vi.fn()} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Quên mật khẩu?' }))
+    const forgotBtn = screen.getByRole('button', { name: 'Quên mật khẩu?' })
+    expect(forgotBtn).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Số điện thoại hoặc Tên đăng nhập'), {
+      target: { value: '0912345678' }
+    })
+    expect(forgotBtn).toBeEnabled()
+
+    fireEvent.click(forgotBtn)
     expect(await screen.findByLabelText('Địa chỉ email')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Địa chỉ email'), {
