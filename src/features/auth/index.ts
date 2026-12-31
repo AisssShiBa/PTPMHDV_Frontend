@@ -16,6 +16,7 @@ export {
   usePinStatus,
   useQrLoginStatus,
   useResetPassword,
+  useSendSignUpCode,
   useSetupPin,
   useSignUp
 } from './api/auth.queries'

@@ -63,6 +63,13 @@ export const registerSchema = z
       .min(1, 'Vui lòng nhập địa chỉ Gmail')
       .email('Địa chỉ Gmail không đúng định dạng')
       .regex(GMAIL_REGEX, 'Chỉ chấp nhận địa chỉ @gmail.com'),
+    emailCode: z
+      .string()
+      .trim()
+      .transform((val) => val.toUpperCase())
+      .refine((val) => /^[A-Za-z0-9]{6}$/.test(val), {
+        message: 'Vui lòng nhập đúng mã xác thực email gồm 6 ký tự chữ và số'
+      }),
     username: z
       .string()
       .trim()
@@ -95,6 +102,7 @@ export type RegisterInput = z.infer<typeof registerSchema>
 export interface RegisterDto {
   phone: string
   email: string
+  emailCode: string
   username: string
   firstName: string
   lastName: string
@@ -108,6 +116,7 @@ export function toRegisterDto(input: RegisterInput): RegisterDto {
   return {
     phone: input.phone.trim(),
     email: input.email.trim().toLowerCase(),
+    emailCode: input.emailCode.trim().toUpperCase(),
     username: input.username.trim(),
     firstName: input.firstName.trim(),
     lastName: input.lastName.trim(),

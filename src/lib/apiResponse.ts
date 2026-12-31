@@ -112,6 +112,9 @@ const errorMessages: Record<string, string> = {
     RESET_CODE_INVALID: 'Mã xác nhận không đúng. Vui lòng kiểm tra lại email.',
     RESET_CODE_EXPIRED: 'Mã xác nhận đã hết hạn hoặc không tồn tại. Vui lòng yêu cầu mã mới.',
     RESET_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã xác nhận quá nhiều lần. Vui lòng yêu cầu mã mới.',
+    EMAIL_CODE_INVALID: 'Mã xác thực email không đúng. Vui lòng kiểm tra lại hộp thư.',
+    EMAIL_CODE_EXPIRED: 'Mã xác thực email đã hết hạn hoặc chưa được gửi. Vui lòng bấm Gửi mã.',
+    EMAIL_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã xác thực quá nhiều lần. Vui lòng gửi lại mã mới.',
     EMAIL_DELIVERY_FAILED: 'Không thể gửi email xác nhận lúc này. Vui lòng thử lại sau.'
 }
 

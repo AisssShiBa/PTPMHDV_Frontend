@@ -10,6 +10,8 @@ import type {
   QrInitResponse,
   QrStatusResponse,
   ResetPasswordPayload,
+  SendSignUpCodePayload,
+  SendSignUpCodeResponse,
   SetupPinPayload,
   SignUpPayload
 } from './auth.api'
@@ -33,6 +35,15 @@ export const signUpMutationOptions = mutationOptions({
 
 export function useSignUp() {
   return useMutation(signUpMutationOptions)
+}
+
+export function useSendSignUpCode() {
+  return useMutation<SendSignUpCodeResponse, Error, SendSignUpCodePayload>({
+    mutationFn: (payload) => authApi.sendSignUpCode(payload),
+    networkMode: 'always',
+    retry: false,
+    gcTime: 0
+  })
 }
 
 function validQrSession(session: QrInitResponse | null): session is QrInitResponse {

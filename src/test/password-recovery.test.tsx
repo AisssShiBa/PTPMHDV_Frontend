@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { server } from '@/mocks/server'
-import { PasswordSecurityCard, SignInForm } from '@/features/auth'
+import { PasswordSecurityCard, SignInForm, SignUpForm } from '@/features/auth'
 import { MOCK_AUTH_USER as MOCK_USER } from '@/features/auth/fixtures/auth.fixtures'
 import { useAuthStore } from '@/features/auth/stores/useAuthStore'
 import { errorMessage } from '@/lib/apiResponse'
@@ -184,6 +184,68 @@ describe('Password recovery & change password by PIN', () => {
     expect(errorMessage(makeError('RESET_CODE_INVALID'))).toContain('Mã xác nhận không đúng')
     expect(errorMessage(makeError('RESET_CODE_EXPIRED'))).toContain('Mã xác nhận đã hết hạn')
     expect(errorMessage(makeError('RESET_CODE_TOO_MANY_ATTEMPTS'))).toContain('nhập sai mã xác nhận quá nhiều lần')
+    expect(errorMessage(makeError('EMAIL_CODE_INVALID'))).toContain('Mã xác thực email không đúng')
+    expect(errorMessage(makeError('EMAIL_CODE_EXPIRED'))).toContain('Mã xác thực email đã hết hạn')
+    expect(errorMessage(makeError('EMAIL_CODE_TOO_MANY_ATTEMPTS'))).toContain('nhập sai mã xác thực quá nhiều lần')
     expect(errorMessage(makeError('EMAIL_DELIVERY_FAILED'))).toContain('Không thể gửi email xác nhận')
+  })
+
+  it('sends email verification code and submits emailCode on SignUpForm', async () => {
+    let sentCodeEmail: string | undefined
+    let signUpPayload: Record<string, unknown> | undefined
+    const onRegistered = vi.fn()
+
+    server.use(
+      http.post('*/api/auth/signup/send-code', async ({ request }) => {
+        const body = (await request.json()) as { email?: string }
+        sentCodeEmail = body.email
+        return HttpResponse.json({
+          success: true,
+          data: { sent: true, expiresInSeconds: 600 }
+        })
+      }),
+      http.post('*/api/auth/signup', async ({ request }) => {
+        signUpPayload = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(
+          {
+            success: true,
+            data: {
+              user: { ...MOCK_USER, username: 'annguyen', email: 'an.nguyen@gmail.com' }
+            }
+          },
+          { status: 201 }
+        )
+      })
+    )
+
+    renderWithQuery(<SignUpForm onRegistered={onRegistered} />)
+
+    const sendBtn = screen.getByRole('button', { name: 'Gửi mã' })
+    expect(sendBtn).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Họ và tên đệm'), { target: { value: 'Nguyễn Văn' } })
+    fireEvent.change(screen.getByLabelText('Tên'), { target: { value: 'An' } })
+    fireEvent.change(screen.getByLabelText('Số điện thoại'), { target: { value: '0912345678' } })
+    fireEvent.change(screen.getByLabelText('Địa chỉ Gmail'), { target: { value: 'An.Nguyen@gmail.com' } })
+    expect(sendBtn).toBeEnabled()
+
+    fireEvent.click(sendBtn)
+    await waitFor(() => expect(sentCodeEmail).toBe('an.nguyen@gmail.com'))
+
+    fireEvent.change(screen.getByLabelText('Mã xác thực email (6 ký tự chữ & số)'), { target: { value: 'a7k9m2' } })
+    fireEvent.change(screen.getByLabelText('Tên đăng nhập'), { target: { value: 'annguyen' } })
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Password123' } })
+    fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu'), { target: { value: 'Password123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản ví' }))
+
+    await waitFor(() =>
+      expect(signUpPayload).toMatchObject({
+        email: 'an.nguyen@gmail.com',
+        emailCode: 'A7K9M2',
+        username: 'annguyen',
+        phone: '0912345678'
+      })
+    )
+    expect(onRegistered).toHaveBeenCalledWith('annguyen')
   })
 })

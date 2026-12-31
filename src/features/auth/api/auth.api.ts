@@ -13,10 +13,20 @@ export interface SignInPayload {
 export interface SignUpPayload {
   phone: string
   email: string
+  emailCode: string
   password: string
   username: string
   firstName: string
   lastName: string
+}
+
+export interface SendSignUpCodePayload {
+  email: string
+}
+
+export interface SendSignUpCodeResponse {
+  sent: boolean
+  expiresInSeconds: number
 }
 
 export interface QrInitResponse {
@@ -102,6 +112,17 @@ export const authApi = {
   },
 
   /**
+   * 1b. Gửi mã xác thực 6 ký tự về Gmail trước khi đăng ký
+   * Endpoint: POST /api/auth/signup/send-code
+   */
+  async sendSignUpCode(payload: SendSignUpCodePayload): Promise<SendSignUpCodeResponse> {
+    const res = await api.post<ApiResponse<SendSignUpCodeResponse>>('/auth/signup/send-code', {
+      email: payload.email.trim().toLowerCase()
+    })
+    return unwrap(res.data)
+  },
+
+  /**
    * 2. Đăng ký tài khoản người dùng mới
    * Endpoint: POST /api/auth/signup
    */
@@ -109,6 +130,7 @@ export const authApi = {
     const res = await api.post<ApiResponse<{ user: User } | User>>('/auth/signup', {
       phone: payload.phone.trim(),
       email: payload.email.trim().toLowerCase(),
+      emailCode: payload.emailCode.trim().toUpperCase(),
       password: payload.password,
       username: payload.username.trim(),
       firstName: payload.firstName.trim(),
@@ -273,8 +295,8 @@ export const authApi = {
  * Gộp authService cũ vào đây làm một điểm gọi duy nhất (Single Source of Truth)
  */
 export const authService = {
-  signUp: (username: string, password: string, email: string, firstName: string, lastName: string, phone: string) =>
-    authApi.signUp({ username, password, email, firstName, lastName, phone }),
+  signUp: (username: string, password: string, email: string, firstName: string, lastName: string, phone: string, emailCode = '') =>
+    authApi.signUp({ username, password, email, emailCode, firstName, lastName, phone }),
   signIn: (username: string, password: string) =>
     authApi.signIn({ username, password }),
   signOut: () => authApi.signOut(),
