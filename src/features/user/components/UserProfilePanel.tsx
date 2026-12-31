@@ -1,5 +1,5 @@
 import { BadgeCheck, RefreshCw, ShieldCheck } from 'lucide-react'
-import { PinSecurityCard, useAuthStore } from '@/features/auth'
+import { PasswordSecurityCard, PinSecurityCard, useAuthStore } from '@/features/auth'
 import { QueryBoundary } from '@/components/common/QueryBoundary'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -60,6 +60,7 @@ function AccountProfile({ authUserId }: { authUserId: string }) {
             <CardContent><ProfileForm key={data.authUserId} profile={data} onSaved={(saved) => { void profile.replace(saved) }} /></CardContent>
           </Card>
           <PinSecurityCard />
+          <PasswordSecurityCard />
         </div>
         <Card className="h-fit lg:col-span-2">
           <CardHeader>

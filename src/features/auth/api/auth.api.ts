@@ -65,6 +65,28 @@ export interface ChangePinPayload {
   confirmNewPin: string
 }
 
+export interface ForgotPasswordPayload {
+  email: string
+}
+
+export interface ForgotPasswordResponse {
+  sent: boolean
+  expiresInSeconds: number
+}
+
+export interface ResetPasswordPayload {
+  email: string
+  code: string
+  newPassword: string
+  confirmNewPassword: string
+}
+
+export interface ChangePasswordByPinPayload {
+  pin: string
+  newPassword: string
+  confirmNewPassword: string
+}
+
 export const authApi = {
   /**
    * 1. Đăng nhập hệ thống bằng số điện thoại hoặc tên đăng nhập
@@ -209,6 +231,40 @@ export const authApi = {
    */
   async changePin(payload: ChangePinPayload): Promise<{ success: boolean }> {
     const res = await api.post<ApiResponse<{ success: boolean }>>('/auth/pin/change', payload)
+    return unwrap(res.data)
+  },
+
+  /**
+   * 13. Yêu cầu gửi mã xác nhận 6 ký tự về email để đặt lại mật khẩu
+   * Endpoint: POST /api/auth/forgot-password
+   */
+  async forgotPassword(payload: ForgotPasswordPayload): Promise<ForgotPasswordResponse> {
+    const res = await api.post<ApiResponse<ForgotPasswordResponse>>('/auth/forgot-password', {
+      email: payload.email.trim().toLowerCase()
+    })
+    return unwrap(res.data)
+  },
+
+  /**
+   * 14. Đặt lại mật khẩu bằng mã xác nhận 6 ký tự gửi qua email
+   * Endpoint: POST /api/auth/reset-password
+   */
+  async resetPassword(payload: ResetPasswordPayload): Promise<{ reset: boolean }> {
+    const res = await api.post<ApiResponse<{ reset: boolean }>>('/auth/reset-password', {
+      email: payload.email.trim().toLowerCase(),
+      code: payload.code.trim().toUpperCase(),
+      newPassword: payload.newPassword,
+      confirmNewPassword: payload.confirmNewPassword
+    })
+    return unwrap(res.data)
+  },
+
+  /**
+   * 15. Đổi mật khẩu tài khoản bằng mã PIN giao dịch 6 chữ số
+   * Endpoint: POST /api/auth/change-password
+   */
+  async changePassword(payload: ChangePasswordByPinPayload): Promise<{ changed: boolean }> {
+    const res = await api.post<ApiResponse<{ changed: boolean }>>('/auth/change-password', payload)
     return unwrap(res.data)
   }
 }

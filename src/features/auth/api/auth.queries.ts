@@ -2,7 +2,17 @@ import { mutationOptions, queryOptions, useMutation, useQuery, useQueryClient } 
 import axios from 'axios'
 import { errorCode } from '@/lib/apiResponse'
 import { authApi } from './auth.api'
-import type { ChangePinPayload, QrInitResponse, QrStatusResponse, SetupPinPayload, SignUpPayload } from './auth.api'
+import type {
+  ChangePasswordByPinPayload,
+  ChangePinPayload,
+  ForgotPasswordPayload,
+  ForgotPasswordResponse,
+  QrInitResponse,
+  QrStatusResponse,
+  ResetPasswordPayload,
+  SetupPinPayload,
+  SignUpPayload
+} from './auth.api'
 
 export const authKeys = {
   all: ['auth'] as const,
@@ -119,6 +129,36 @@ export function useChangePin(userId: string | undefined) {
     mutationFn: (payload) => authApi.changePin(payload),
     retry: false,
     onSuccess: () =>
+      userId ? queryClient.invalidateQueries({ queryKey: authKeys.pinStatus(userId) }) : undefined
+  })
+}
+
+export function useForgotPassword() {
+  return useMutation<ForgotPasswordResponse, Error, ForgotPasswordPayload>({
+    mutationFn: (payload) => authApi.forgotPassword(payload),
+    networkMode: 'always',
+    retry: false,
+    gcTime: 0
+  })
+}
+
+export function useResetPassword() {
+  return useMutation<{ reset: boolean }, Error, ResetPasswordPayload>({
+    mutationFn: (payload) => authApi.resetPassword(payload),
+    networkMode: 'always',
+    retry: false,
+    gcTime: 0
+  })
+}
+
+export function useChangePassword(userId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation<{ changed: boolean }, Error, ChangePasswordByPinPayload>({
+    mutationFn: (payload) => authApi.changePassword(payload),
+    networkMode: 'always',
+    retry: false,
+    gcTime: 0,
+    onSettled: () =>
       userId ? queryClient.invalidateQueries({ queryKey: authKeys.pinStatus(userId) }) : undefined
   })
 }

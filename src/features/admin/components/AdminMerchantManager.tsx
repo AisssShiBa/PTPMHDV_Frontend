@@ -188,47 +188,39 @@ export function AdminMerchantManager() {
                   {data.content.map((item) => {
                     const isSelected = item.id === selectedId
                     return (
-                      <div
+                      <button
                         key={item.id}
-                        className={`rounded-xl border p-4 transition-colors ${
-                          isSelected ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/30'
+                        type="button"
+                        onClick={() => {
+                          setSelectedId(item.id)
+                          setAction(null)
+                          setFormError('')
+                        }}
+                        aria-pressed={isSelected}
+                        className={`w-full text-left rounded-xl border p-4 transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                            : 'border-border hover:border-primary/40 hover:bg-muted/30'
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-semibold text-sm text-foreground">
-                                {item.businessName}
-                              </span>
-                              {statusBadge(item.status)}
-                            </div>
-                            <p className="text-xs text-muted-foreground font-mono truncate">
-                              ID: {item.id}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              MST: {item.taxId || 'Chưa cung cấp'} • STK: {item.bankAccount || 'Chưa cung cấp'}
-                            </p>
-                            <p className="text-[11px] text-muted-foreground">
-                              Đăng ký: {formatDateTime(item.createdAt)}
-                            </p>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-sm text-foreground">
+                              {item.businessName}
+                            </span>
+                            {statusBadge(item.status)}
                           </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={isSelected ? 'default' : 'outline'}
-                              onClick={() => {
-                                setSelectedId(item.id)
-                                setAction(null)
-                                setFormError('')
-                              }}
-                            >
-                              Chi tiết
-                            </Button>
-                          </div>
+                          <p className="text-xs text-muted-foreground font-mono truncate">
+                            ID: {item.id}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            MST: {item.taxId || 'Chưa cung cấp'} • STK: {item.bankAccount || 'Chưa cung cấp'}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Đăng ký: {formatDateTime(item.createdAt)}
+                          </p>
                         </div>
-                      </div>
+                      </button>
                     )
                   })}
 

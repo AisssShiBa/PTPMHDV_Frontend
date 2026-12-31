@@ -175,3 +175,79 @@ export const changePinSchema = z
   })
 
 export type ChangePinInput = z.infer<typeof changePinSchema>
+
+/**
+ * Regex mã xác nhận đặt lại mật khẩu: Đúng 6 ký tự gồm chữ cái và số
+ */
+export const RESET_CODE_REGEX = /^[A-Za-z0-9]{6}$/
+
+/**
+ * 6. Forgot Password Schema
+ * Yêu cầu gửi mã xác nhận 6 ký tự về email
+ */
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Vui lòng nhập địa chỉ email')
+    .email('Địa chỉ email không đúng định dạng')
+})
+
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>
+
+/**
+ * 7. Reset Password Schema
+ * Đặt lại mật khẩu bằng mã xác nhận 6 ký tự gửi qua email
+ */
+export const resetPasswordSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .min(1, 'Vui lòng nhập địa chỉ email')
+      .email('Địa chỉ email không đúng định dạng'),
+    code: z
+      .string()
+      .trim()
+      .transform((val) => val.toUpperCase())
+      .refine((val) => RESET_CODE_REGEX.test(val), {
+        message: 'Mã xác nhận phải gồm đúng 6 ký tự chữ và số'
+      }),
+    newPassword: z
+      .string()
+      .min(6, 'Mật khẩu mới phải có ít nhất 6 ký tự')
+      .max(128, 'Mật khẩu mới tối đa 128 ký tự'),
+    confirmNewPassword: z
+      .string()
+      .min(1, 'Vui lòng xác nhận mật khẩu mới')
+  })
+  .refine((data) => data.newPassword === data.confirmNewPassword, {
+    message: 'Mật khẩu xác nhận không trùng khớp',
+    path: ['confirmNewPassword']
+  })
+
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>
+
+/**
+ * 8. Change Password by PIN Schema
+ * Đổi mật khẩu trên trang hồ sơ chỉ cần mã PIN giao dịch 6 số
+ */
+export const changePasswordByPinSchema = z
+  .object({
+    pin: z
+      .string()
+      .regex(PIN_REGEX, 'Mã PIN giao dịch phải gồm đúng 6 chữ số'),
+    newPassword: z
+      .string()
+      .min(6, 'Mật khẩu mới phải có ít nhất 6 ký tự')
+      .max(128, 'Mật khẩu mới tối đa 128 ký tự'),
+    confirmNewPassword: z
+      .string()
+      .min(1, 'Vui lòng xác nhận mật khẩu mới')
+  })
+  .refine((data) => data.newPassword === data.confirmNewPassword, {
+    message: 'Mật khẩu xác nhận không trùng khớp',
+    path: ['confirmNewPassword']
+  })
+
+export type ChangePasswordByPinInput = z.infer<typeof changePasswordByPinSchema>
