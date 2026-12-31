@@ -9,6 +9,8 @@ export const merchantKeys = {
     ['merchant', owner, merchantId, 'outlets'] as const,
   wallet: (owner: string, merchantId: string) =>
     ['merchant', owner, merchantId, 'wallet'] as const,
+  settlements: (owner: string, merchantId: string) =>
+    ['merchant', owner, merchantId, 'settlements'] as const,
 }
 export const merchantQueries = {
   outlets: (owner: string, merchantId: string, page: number) =>
@@ -24,6 +26,15 @@ export const merchantQueries = {
     queryOptions({
       queryKey: merchantKeys.wallet(owner, merchantId),
       queryFn: ({ signal }) => merchantApi.getWallet(merchantId, signal),
+      enabled: Boolean(owner && merchantId),
+      gcTime: 0,
+      retry: false,
+      staleTime: 0,
+    }),
+  settlements: (owner: string, merchantId: string) =>
+    queryOptions({
+      queryKey: merchantKeys.settlements(owner, merchantId),
+      queryFn: ({ signal }) => merchantApi.getSettlements(merchantId, signal),
       enabled: Boolean(owner && merchantId),
       gcTime: 0,
       retry: false,

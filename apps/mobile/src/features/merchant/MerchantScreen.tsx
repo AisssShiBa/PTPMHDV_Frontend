@@ -10,6 +10,7 @@ import {
   extractMerchantError,
   mobileMerchantApi,
   type MerchantRecord,
+  type MerchantSettlementSummary,
   type MerchantWallet,
   type Outlet,
 } from './merchant.api'
@@ -34,7 +35,13 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
   const [merchant, setMerchant] = useState<MerchantRecord | null>(null)
   const [wallet, setWallet] = useState<MerchantWallet | null>(null)
   const [outlets, setOutlets] = useState<Outlet[]>([])
+  const [settlements, setSettlements] = useState<MerchantSettlementSummary | null>(null)
   const [showCreateOutlet, setShowCreateOutlet] = useState(false)
+  const [showWithdraw, setShowWithdraw] = useState(false)
+  const [withdrawDest, setWithdrawDest] = useState<'PERSONAL_WALLET' | 'BANK_ACCOUNT'>('PERSONAL_WALLET')
+  const [withdrawAmount, setWithdrawAmount] = useState('')
+  const [withdrawPin, setWithdrawPin] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
   const [qrData, setQrData] = useState<{ token: string; outletName: string; outletCode: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -55,15 +62,18 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
       const me = await mobileMerchantApi.getMyMerchant()
       setMerchant(me)
       if (me && me.status === 'APPROVED') {
-        const [w, o] = await Promise.all([
+        const [w, o, st] = await Promise.all([
           mobileMerchantApi.getWallet(me.id).catch(() => null),
           mobileMerchantApi.listOutlets(me.id).catch(() => ({ content: [] })),
+          mobileMerchantApi.getSettlements(me.id).catch(() => null),
         ])
         setWallet(w)
         setOutlets(o.content ?? [])
+        setSettlements(st)
       } else {
         setWallet(null)
         setOutlets([])
+        setSettlements(null)
       }
     } catch (e) {
       setError(extractMerchantError(e, 'Không thể tải thông tin Merchant'))
@@ -122,6 +132,74 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
     }
   }
 
+  const handleWithdraw = async () => {
+    if (!merchant) return
+    const cleanAmount = withdrawAmount.trim()
+    if (!/^[1-9]\d{0,11}$/.test(cleanAmount) || BigInt(cleanAmount) < 10_000n) {
+      setError('Số tiền rút tối thiểu là 10.000 ₫')
+      return
+    }
+    if (!/^\d{6}$/.test(withdrawPin)) {
+      setError('Mã PIN giao dịch phải gồm đúng 6 chữ số')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await mobileMerchantApi.withdrawFunds(merchant.id, {
+        amount: cleanAmount,
+        destinationType: withdrawDest,
+        pin: withdrawPin,
+      })
+      setShowWithdraw(false)
+      setWithdrawAmount('')
+      setWithdrawPin('')
+      setNotice(`Đã rút ${Number(res.settlement.netAmount).toLocaleString('vi-VN')} ₫ tới ${res.settlement.destination}`)
+      await load()
+    } catch (e) {
+      setError(extractMerchantError(e, 'Rút tiền từ ví Merchant thất bại'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleToggleAutoSettle = async () => {
+    if (!merchant || !settlements) return
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const updated = await mobileMerchantApi.updateSettlementConfig(merchant.id, {
+        autoSettleEnabled: !settlements.autoSettleEnabled,
+      })
+      setSettlements(updated)
+      setNotice(updated.autoSettleEnabled ? 'Đã bật đối soát tự động (T+1)' : 'Đã tắt đối soát tự động (T+1)')
+    } catch (e) {
+      setError(extractMerchantError(e, 'Không cập nhật được cấu hình T+1'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleRunTPlusOne = async () => {
+    if (!merchant) return
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await mobileMerchantApi.runTPlusOne(merchant.id)
+      if (res.settlement) {
+        setNotice(`Đã đối soát T+1 ${Number(res.settlement.netAmount).toLocaleString('vi-VN')} ₫ về ${res.settlement.destination}`)
+      }
+      await load()
+    } catch (e) {
+      setError(extractMerchantError(e, 'Không thể chạy đối soát T+1'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const handleShowQr = async (outlet: Outlet) => {
     if (!merchant) return
     setBusy(true)
@@ -166,6 +244,12 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
         </Text>
       ) : null}
 
+      {notice ? (
+        <Text style={[styles.body, { color: colors.primary, fontWeight: '600' }]}>
+          {notice}
+        </Text>
+      ) : null}
+
       {!loading && !merchant ? (
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Thông tin đăng ký Merchant</Text>
@@ -192,9 +276,117 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
               <View style={styles.card}>
                 <Text style={styles.sectionTitle}>Ví Merchant</Text>
                 <Text style={styles.balance}>
-                  {wallet ? `${Number(wallet.balance).toLocaleString('vi-VN')} ${wallet.currency || 'VND'}` : 'Chưa có dữ liệu'}
+                  {wallet ? `${Number(wallet.availableBalance ?? wallet.balance).toLocaleString('vi-VN')} ${wallet.currency || 'VND'}` : 'Chưa có dữ liệu'}
                 </Text>
+                <Button
+                  label="Rút tiền nhanh (Instant Settlement)"
+                  disabled={busy}
+                  onPress={() => {
+                    setError(null)
+                    setWithdrawPin('')
+                    const avail = String(wallet?.availableBalance ?? wallet?.balance ?? '0').replace(/\.0+$/, '')
+                    setWithdrawAmount(/^[1-9]\d*$/.test(avail) ? avail : '')
+                    setShowWithdraw(true)
+                  }}
+                />
               </View>
+
+              <View style={styles.card}>
+                <Text style={styles.sectionTitle}>Đối soát tự động (T+1)</Text>
+                <Text style={styles.muted}>
+                  Cuối ngày ({String(settlements?.autoSettleHour ?? 23).padStart(2, '0')}:59) tự chuyển toàn bộ doanh thu về STK ngân hàng liên kết ({settlements?.bankAccount || merchant.bankAccount || 'Chưa liên kết'}).
+                </Text>
+                <Button
+                  label={settlements?.autoSettleEnabled !== false ? 'Đối soát T+1: Đang bật (Bấm để tắt)' : 'Đối soát T+1: Đang tắt (Bấm để bật)'}
+                  variant="secondary"
+                  disabled={busy}
+                  onPress={() => void handleToggleAutoSettle()}
+                />
+                <Button
+                  label="Chạy đối soát T+1 ngay (Mô phỏng)"
+                  variant="secondary"
+                  loading={busy}
+                  onPress={() => void handleRunTPlusOne()}
+                />
+                {settlements && settlements.history.length > 0 ? (
+                  <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
+                    <Text style={styles.bold}>Lịch sử rút &amp; đối soát gần đây</Text>
+                    {settlements.history.slice(0, 5).map((item) => (
+                      <View key={item.id} style={styles.rowItem}>
+                        <View style={styles.rowInfo}>
+                          <Text style={styles.bold}>
+                            {item.mode === 'INSTANT_WALLET'
+                              ? 'Rút về ví cá nhân'
+                              : item.mode === 'INSTANT_BANK'
+                                ? 'Rút về ngân hàng'
+                                : 'Đối soát T+1'}
+                          </Text>
+                          <Text style={styles.muted}>{item.destination}</Text>
+                        </View>
+                        <Text style={styles.bold}>
+                          -{Number(item.netAmount).toLocaleString('vi-VN')} ₫
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+
+              <Modal
+                visible={showWithdraw}
+                animationType="slide"
+                onRequestClose={() => { if (!busy) setShowWithdraw(false) }}
+              >
+                <Screen
+                  header={
+                    <ScreenHeader
+                      title="Rút tiền Ví Merchant"
+                      onBack={() => { if (!busy) setShowWithdraw(false) }}
+                      badge={false}
+                    />
+                  }
+                >
+                  <View style={styles.card}>
+                    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+                    <Text style={styles.bold}>Chọn đích nhận tiền</Text>
+                    <Button
+                      label={withdrawDest === 'PERSONAL_WALLET' ? '✓ Ví cá nhân FinVault (Tức thì · 0đ)' : 'Ví cá nhân FinVault (Tức thì · 0đ)'}
+                      variant={withdrawDest === 'PERSONAL_WALLET' ? 'primary' : 'secondary'}
+                      onPress={() => setWithdrawDest('PERSONAL_WALLET')}
+                    />
+                    <Button
+                      label={withdrawDest === 'BANK_ACCOUNT' ? '✓ Tài khoản ngân hàng (Napas 24/7)' : 'Tài khoản ngân hàng (Napas 24/7)'}
+                      variant={withdrawDest === 'BANK_ACCOUNT' ? 'primary' : 'secondary'}
+                      onPress={() => setWithdrawDest('BANK_ACCOUNT')}
+                    />
+                    <TextField
+                      label="Số tiền muốn rút (VND)"
+                      keyboardType="number-pad"
+                      value={withdrawAmount}
+                      onChangeText={(val) => setWithdrawAmount(val.replace(/\D/g, '').slice(0, 12))}
+                      placeholder="Tối thiểu 10.000"
+                      disabled={busy}
+                    />
+                    <TextField
+                      label="Mã PIN giao dịch (6 chữ số)"
+                      keyboardType="number-pad"
+                      maxLength={6}
+                      password
+                      value={withdrawPin}
+                      onChangeText={(val) => setWithdrawPin(val.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Nhập 6 chữ số mã PIN"
+                      disabled={busy}
+                    />
+                    <Button
+                      label="Xác nhận rút tiền"
+                      loading={busy}
+                      loadingLabel="Đang xử lý…"
+                      onPress={() => void handleWithdraw()}
+                    />
+                    <Button label="Hủy" variant="secondary" disabled={busy} onPress={() => setShowWithdraw(false)} />
+                  </View>
+                </Screen>
+              </Modal>
 
               <View style={styles.card}>
                 <View style={styles.sectionHeader}>

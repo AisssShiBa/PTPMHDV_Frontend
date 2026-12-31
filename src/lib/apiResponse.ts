@@ -116,6 +116,8 @@ const errorMessages: Record<string, string> = {
     EMAIL_CODE_EXPIRED: 'Mã xác thực email đã hết hạn hoặc chưa được gửi. Vui lòng bấm Gửi mã.',
     EMAIL_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã xác thực quá nhiều lần. Vui lòng gửi lại mã mới.',
     SIGNUP_TOKEN_EXPIRED: 'Liên kết xác nhận tài khoản đã hết hạn hoặc đã được sử dụng. Vui lòng đăng ký lại.',
+    BANK_ACCOUNT_REQUIRED: 'Vui lòng cập nhật số tài khoản ngân hàng liên kết trước khi rút về ngân hàng.',
+    NOTHING_TO_SETTLE: 'Ví Merchant hiện chưa có số dư khả dụng để đối soát.',
     EMAIL_DELIVERY_FAILED: 'Không thể gửi email xác nhận lúc này. Vui lòng thử lại sau.'
 }
 

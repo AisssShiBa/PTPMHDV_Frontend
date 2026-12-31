@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import api from '@/lib/axios'
+import { unwrap } from '@/lib/apiResponse'
+import type { ApiResponse } from '@/lib/apiResponse'
 import { MerchantError } from './merchant.errors'
 import {
   outletInputSchema,
@@ -27,6 +29,38 @@ async function read<T>(
   if (!parsed.success) throw new MerchantError('MERCHANT_INVALID_RESPONSE')
   return parsed.data.data
 }
+export type MerchantSettlementMode = 'INSTANT_WALLET' | 'INSTANT_BANK' | 'AUTO_T_PLUS_1'
+
+export interface MerchantSettlementRecord {
+  id: string
+  merchantId: string
+  mode: MerchantSettlementMode
+  grossAmount: string
+  feeAmount: string
+  netAmount: string
+  destination: string
+  status: 'COMPLETED' | 'FAILED'
+  walletTransactionId: string | null
+  referenceId: string
+  note: string | null
+  createdAt: string
+}
+
+export interface MerchantSettlementSummary {
+  merchantId: string
+  autoSettleEnabled: boolean
+  autoSettleHour: number
+  mdrRateBps: number
+  bankAccount: string | null
+  history: MerchantSettlementRecord[]
+}
+
+export interface MerchantWithdrawPayload {
+  amount: string
+  destinationType: 'PERSONAL_WALLET' | 'BANK_ACCOUNT'
+  pin: string
+}
+
 export const merchantApi = {
   async listOutlets(merchantId: string, page: number, signal?: AbortSignal) {
     const result = await read(
@@ -108,5 +142,43 @@ export const merchantApi = {
     if (result.keyId !== keyId)
       throw new MerchantError('MERCHANT_INVALID_RESPONSE')
     return result
+  },
+  async getSettlements(merchantId: string, signal?: AbortSignal): Promise<MerchantSettlementSummary> {
+    const res = await api.get<ApiResponse<MerchantSettlementSummary>>(
+      `/merchants/${id(merchantId)}/settlements`,
+      { signal, headers: { 'Cache-Control': 'no-store' } },
+    )
+    return unwrap(res.data)
+  },
+  async updateSettlementConfig(
+    merchantId: string,
+    payload: { autoSettleEnabled?: boolean; autoSettleHour?: number; bankAccount?: string | null },
+  ): Promise<MerchantSettlementSummary> {
+    const res = await api.patch<ApiResponse<MerchantSettlementSummary>>(
+      `/merchants/${id(merchantId)}/settlements/config`,
+      payload,
+    )
+    return unwrap(res.data)
+  },
+  async withdrawFunds(
+    merchantId: string,
+    payload: MerchantWithdrawPayload,
+  ): Promise<{ settlement: MerchantSettlementRecord }> {
+    const res = await api.post<ApiResponse<{ settlement: MerchantSettlementRecord }>>(
+      `/merchants/${id(merchantId)}/settlements/withdraw`,
+      payload,
+      { fundingNoReplay: true },
+    )
+    return unwrap(res.data)
+  },
+  async runTPlusOne(
+    merchantId: string,
+  ): Promise<{ settled: boolean; settlement?: MerchantSettlementRecord }> {
+    const res = await api.post<ApiResponse<{ settled: boolean; settlement?: MerchantSettlementRecord }>>(
+      `/merchants/${id(merchantId)}/settlements/run-t1`,
+      {},
+      { fundingNoReplay: true },
+    )
+    return unwrap(res.data)
   },
 }

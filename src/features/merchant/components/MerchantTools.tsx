@@ -3,6 +3,7 @@ import { CheckCircle2, QrCode, Smartphone, Store } from 'lucide-react'
 import { merchantQueries } from '../api/merchant.queries'
 import { OutletList } from './OutletList'
 import { MerchantWalletCard } from './MerchantWalletCard'
+import { MerchantSettlementPanel } from './MerchantSettlementPanel'
 import type { MerchantRecord } from '../types/merchant.types'
 
 export function MerchantTools({
@@ -29,6 +30,12 @@ export function MerchantTools({
         owner={owner}
         merchantId={merchant.id}
         businessName={merchant.businessName}
+      />
+
+      <MerchantSettlementPanel
+        owner={owner}
+        merchantId={merchant.id}
+        defaultBankAccount={merchant.bankAccount}
       />
 
       <section
