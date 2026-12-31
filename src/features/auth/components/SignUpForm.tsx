@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { input, output } from 'zod'
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Info, Lock, Mail, MailCheck, Phone, RefreshCw, User } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Info, KeyRound, Lock, Mail, MailCheck, Phone, RefreshCw, User } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { errorDetails, errorMessage, isApiAxiosError } from '@/lib/apiResponse'
-import { useSignUp } from '../api/auth.queries'
-import { registerSchema, toRegisterDto } from '../schemas/auth.schema'
+import { useSignUp, useVerifySignUpEmail } from '../api/auth.queries'
+import { RESET_CODE_REGEX, registerSchema, toRegisterDto } from '../schemas/auth.schema'
 import type { RegisterDto } from '../schemas/auth.schema'
 
 interface SignUpFormProps {
@@ -93,9 +93,13 @@ function useSignUpForm(onRegistered: SignUpFormProps['onRegistered']) {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [pendingDto, setPendingDto] = useState<RegisterDto | null>(null)
+  const [verifyCode, setVerifyCode] = useState('')
+  const [verifyError, setVerifyError] = useState('')
   const [cooldownSeconds, setCooldownSeconds] = useState(0)
   const submitting = useRef(false)
+  const verifying = useRef(false)
   const mutation = useSignUp()
+  const verifyMutation = useVerifySignUpEmail()
   const form = useForm<input<typeof registerSchema>, unknown, output<typeof registerSchema>>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
@@ -126,11 +130,13 @@ function useSignUpForm(onRegistered: SignUpFormProps['onRegistered']) {
       const result = await mutation.mutateAsync(dto)
       if ('pendingVerification' in result && result.pendingVerification) {
         setPendingDto(dto)
+        setVerifyCode('')
+        setVerifyError('')
         setCooldownSeconds(60)
         toast.success(
           isResend
-            ? 'Đã gửi lại email xác nhận tài khoản!'
-            : 'Đã gửi email xác nhận. Vui lòng mở Gmail và bấm nút Xác nhận tài khoản!'
+            ? 'Đã gửi lại mã xác nhận 6 ký tự tới Gmail của bạn!'
+            : 'Đã gửi mã xác nhận 6 ký tự tới Gmail. Vui lòng kiểm tra hộp thư!'
         )
       } else {
         toast.success('Đăng ký tài khoản FinVault thành công!')
@@ -154,14 +160,48 @@ function useSignUpForm(onRegistered: SignUpFormProps['onRegistered']) {
     await sendRegistration(pendingDto, true)
   }
 
+  const submitVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!pendingDto || verifying.current || verifyMutation.isPending) return
+
+    const normalizedCode = verifyCode.trim().toUpperCase()
+    if (!RESET_CODE_REGEX.test(normalizedCode)) {
+      setVerifyError('Mã xác nhận phải gồm đúng 6 ký tự chữ và số.')
+      return
+    }
+
+    setVerifyError('')
+    verifying.current = true
+    try {
+      await verifyMutation.mutateAsync({
+        email: pendingDto.email,
+        code: normalizedCode
+      })
+      toast.success('Đăng ký tài khoản FinVault thành công!')
+      onRegistered(pendingDto.username)
+    } catch (error: unknown) {
+      const msg = errorMessage(isApiAxiosError(error) ? error : undefined)
+      setVerifyError(msg)
+      toast.error(msg)
+    } finally {
+      verifying.current = false
+    }
+  }
+
   return {
     form,
     password,
     pendingDto,
     setPendingDto,
+    verifyCode,
+    setVerifyCode,
+    verifyError,
+    setVerifyError,
     cooldownSeconds,
     submit,
     resend,
+    submitVerifyCode,
+    verifyingCode: verifyMutation.isPending,
     busy: mutation.isPending,
     showPassword,
     setShowPassword,
@@ -313,7 +353,7 @@ function renderEmail(controller: FormController) {
       ) : (
         <p id="signup-email-help" className="text-[11px] text-muted-foreground flex items-center gap-1 mt-1">
           <Info aria-hidden="true" className="h-3 w-3 text-primary shrink-0" />
-          <span>Chúng tôi sẽ gửi email chứa nút xác nhận tài khoản về Gmail này.</span>
+          <span>Sau khi bấm đăng ký, hệ thống sẽ gửi mã xác nhận 6 ký tự về Gmail này.</span>
         </p>
       )}
     </div>
@@ -424,26 +464,72 @@ export function SignUpForm({ onRegistered }: SignUpFormProps) {
 
   if (controller.pendingDto) {
     return (
-      <div className="space-y-4 text-center py-2" role="status" aria-live="polite">
-        <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-          <MailCheck aria-hidden="true" className="h-7 w-7" />
-        </div>
-        <div className="space-y-1.5">
-          <h2 className="text-lg font-bold text-foreground">Kiểm tra hộp thư Gmail của bạn</h2>
+      <form
+        key="signup-verify-step"
+        onSubmit={(e) => { void controller.submitVerifyCode(e) }}
+        aria-label="Xác nhận email đăng ký"
+        className="space-y-4 py-1"
+      >
+        <div className="space-y-2 text-center">
+          <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+            <MailCheck aria-hidden="true" className="h-7 w-7" />
+          </div>
+          <h2 className="text-lg font-bold text-foreground">Nhập mã xác nhận từ Gmail</h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Chúng tôi đã gửi email xác nhận tới{' '}
+            Chúng tôi đã gửi mã xác nhận 6 ký tự tới{' '}
             <span className="font-semibold text-foreground">{controller.pendingDto.email}</span>.
-          </p>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Hãy mở email và bấm nút <strong className="text-foreground">Xác nhận tài khoản</strong> để hoàn tất tạo ví FinVault (liên kết có hiệu lực trong 15 phút).
           </p>
         </div>
 
-        <div className="flex flex-col gap-2 pt-2">
+        <div className="space-y-1.5 text-left">
+          <Label
+            htmlFor="signup-verify-code"
+            className={`text-xs font-semibold ${controller.verifyError ? 'text-destructive' : 'text-foreground'}`}
+          >
+            Mã xác nhận email (6 ký tự chữ &amp; số)
+          </Label>
+          <div className="relative">
+            <KeyRound aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              id="signup-verify-code"
+              type="text"
+              autoComplete="one-time-code"
+              maxLength={6}
+              placeholder="Ví dụ: A7K9M2"
+              className="pl-10 h-11 font-mono uppercase tracking-[0.25em]"
+              disabled={controller.verifyingCode || controller.busy}
+              aria-invalid={Boolean(controller.verifyError)}
+              aria-describedby={controller.verifyError ? 'signup-verify-code-error' : undefined}
+              value={controller.verifyCode}
+              onChange={(e) => {
+                controller.setVerifyCode(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6))
+                if (controller.verifyError) controller.setVerifyError('')
+              }}
+            />
+          </div>
+          {controller.verifyError && (
+            <p id="signup-verify-code-error" role="alert" className="text-xs text-destructive font-medium mt-1">
+              {controller.verifyError}
+            </p>
+          )}
+        </div>
+
+        <Button
+          type="submit"
+          size="lg"
+          loading={controller.verifyingCode}
+          disabled={controller.busy}
+          className="w-full font-semibold shadow-md shadow-primary/20"
+        >
+          <span>Xác nhận &amp; Tạo tài khoản</span>
+          <ArrowRight aria-hidden="true" className="ml-2 h-4 w-4" />
+        </Button>
+
+        <div className="flex flex-col gap-2 pt-1">
           <Button
             type="button"
             variant="outline"
-            disabled={controller.busy || controller.cooldownSeconds > 0}
+            disabled={controller.busy || controller.verifyingCode || controller.cooldownSeconds > 0}
             onClick={() => { void controller.resend() }}
             className="w-full"
           >
@@ -451,26 +537,31 @@ export function SignUpForm({ onRegistered }: SignUpFormProps) {
             {controller.busy
               ? 'Đang gửi lại…'
               : controller.cooldownSeconds > 0
-                ? `Gửi lại email sau (${controller.cooldownSeconds}s)`
-                : 'Gửi lại email xác nhận'}
+                ? `Gửi lại mã sau (${controller.cooldownSeconds}s)`
+                : 'Gửi lại mã xác nhận'}
           </Button>
           <Button
             type="button"
             variant="ghost"
-            disabled={controller.busy}
-            onClick={() => controller.setPendingDto(null)}
+            disabled={controller.busy || controller.verifyingCode}
+            onClick={() => {
+              controller.setPendingDto(null)
+              controller.setVerifyCode('')
+              controller.setVerifyError('')
+            }}
             className="w-full text-xs text-muted-foreground"
           >
             <ArrowLeft aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
             Quay lại chỉnh sửa thông tin
           </Button>
         </div>
-      </div>
+      </form>
     )
   }
 
   return (
     <form
+      key="signup-info-step"
       onSubmit={event => { void controller.form.handleSubmit(controller.submit)(event) }}
       aria-label="Đăng ký tài khoản"
       aria-busy={controller.busy}

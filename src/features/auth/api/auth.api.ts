@@ -25,6 +25,11 @@ export interface SignUpPendingResponse {
   expiresInSeconds?: number
 }
 
+export interface VerifySignUpEmailPayload {
+  email: string
+  code: string
+}
+
 export type SignUpResult = SignUpPendingResponse | User
 
 export interface QrInitResponse {
@@ -130,12 +135,13 @@ export const authApi = {
   },
 
   /**
-   * 2b. Xác nhận tài khoản từ nút trong email để hoàn tất tạo tài khoản
+   * 2b. Xác nhận mã 6 ký tự từ email để hoàn tất tạo tài khoản
    * Endpoint: POST /api/auth/signup/verify
    */
-  async verifySignUpEmail(token: string): Promise<User> {
+  async verifySignUpEmail(payload: VerifySignUpEmailPayload): Promise<User> {
     const res = await api.post<ApiResponse<{ user: User } | User>>('/auth/signup/verify', {
-      token: token.trim()
+      email: payload.email.trim().toLowerCase(),
+      code: payload.code.trim().toUpperCase()
     })
     const data = unwrap(res.data)
     return (data as { user: User }).user || (data as User)
