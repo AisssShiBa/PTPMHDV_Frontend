@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native'
 import { Button } from '../../components/Button'
+import { QrCodeSvg } from '../../components/QrCodeSvg'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { TextField } from '../../components/TextField'
@@ -8,7 +9,6 @@ import { colors, radii, spacing, typography } from '../../theme/tokens'
 import {
   extractMerchantError,
   mobileMerchantApi,
-  type CreatedApiKey,
   type MerchantRecord,
   type MerchantWallet,
   type Outlet,
@@ -21,14 +21,21 @@ type Props = {
   onBack?: () => void
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  APPROVED: 'Đã phê duyệt',
+  PENDING: 'Chờ duyệt',
+  REJECTED: 'Bị từ chối',
+  SUSPENDED: 'Tạm ngưng',
+}
+
 export function MerchantScreen({ view = 'portal', onBack }: Props) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [merchant, setMerchant] = useState<MerchantRecord | null>(null)
   const [wallet, setWallet] = useState<MerchantWallet | null>(null)
   const [outlets, setOutlets] = useState<Outlet[]>([])
-  const [createdKey, setCreatedKey] = useState<CreatedApiKey | null>(null)
-  const [qrText, setQrText] = useState<string | null>(null)
+  const [showCreateOutlet, setShowCreateOutlet] = useState(false)
+  const [qrData, setQrData] = useState<{ token: string; outletName: string; outletCode: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
   // Register form state (matches backend merchant-service: businessName, taxId, bankAccount)
@@ -106,6 +113,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
       setOutletName('')
       setOutletCode('')
       setOutletAddress('')
+      setShowCreateOutlet(false)
       await load()
     } catch (e) {
       setError(extractMerchantError(e, 'Tạo điểm bán thất bại'))
@@ -114,27 +122,26 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
     }
   }
 
-  const handleCreateApiKey = async () => {
+  const handleShowQr = async (outlet: Outlet) => {
     if (!merchant) return
     setBusy(true)
     setError(null)
     try {
-      const key = await mobileMerchantApi.createApiKey(merchant.id)
-      setCreatedKey(key)
-    } catch (e) {
-      setError(extractMerchantError(e, 'Tạo API Key thất bại'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handleShowQr = async (outletId: string) => {
-    if (!merchant) return
-    setBusy(true)
-    setError(null)
-    try {
-      const qr = await mobileMerchantApi.getOutletQr(merchant.id, outletId)
-      setQrText(qr.qrPayload || qr.qrString || JSON.stringify(qr))
+      const qr = (await mobileMerchantApi.getOutletQr(merchant.id, outlet.id)) as {
+        token?: string
+        qrPayload?: string
+        qrString?: string
+      }
+      const token = qr.token || qr.qrPayload || qr.qrString || ''
+      if (!token) {
+        setError('Không lấy được dữ liệu mã QR hợp lệ')
+        return
+      }
+      setQrData({
+        token,
+        outletName: outlet.name,
+        outletCode: outlet.code,
+      })
     } catch (e) {
       setError(extractMerchantError(e, 'Không lấy được mã QR'))
     } finally {
@@ -173,7 +180,9 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
         <>
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>{merchant.businessName}</Text>
-            <Text style={styles.body}>Trạng thái: <Text style={styles.bold}>{merchant.status}</Text></Text>
+            <Text style={styles.body}>
+              Trạng thái: <Text style={styles.bold}>{STATUS_LABELS[merchant.status] || merchant.status}</Text>
+            </Text>
             {merchant.taxId ? <Text style={styles.muted}>MST: {merchant.taxId}</Text> : null}
             {merchant.bankAccount ? <Text style={styles.muted}>TK ngân hàng: {merchant.bankAccount}</Text> : null}
           </View>
@@ -188,40 +197,88 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
               </View>
 
               <View style={styles.card}>
-                <Text style={styles.sectionTitle}>Điểm bán (Outlets: {outlets.length})</Text>
-                {outlets.map((o, idx) => (
-                  <View key={o.id || `outlet-${idx}`} style={styles.rowItem}>
-                    <View style={styles.rowInfo}>
-                      <Text style={styles.bold}>{o.name}</Text>
-                      <Text style={styles.muted}>Mã: {o.code}</Text>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>Điểm bán ({outlets.length})</Text>
+                </View>
+                {outlets.length === 0 ? (
+                  <Text style={styles.muted}>Chưa có điểm bán nào. Bấm nút bên dưới để thêm điểm bán.</Text>
+                ) : (
+                  outlets.map((o, idx) => (
+                    <View key={o.id || `outlet-${idx}`} style={styles.rowItem}>
+                      <View style={styles.rowInfo}>
+                        <Text style={styles.bold}>{o.name}</Text>
+                        <Text style={styles.muted}>Mã: {o.code}</Text>
+                      </View>
+                      <Button label="Xem QR" variant="secondary" disabled={busy} onPress={() => void handleShowQr(o)} />
                     </View>
-                    <Button label="QR" variant="secondary" disabled={busy} onPress={() => void handleShowQr(o.id)} />
-                  </View>
-                ))}
-                {qrText ? (
-                  <View style={styles.qrBox}>
-                    <Text style={styles.bold}>Mã QR Outlet:</Text>
-                    <Text selectable style={styles.mono}>{qrText}</Text>
-                  </View>
-                ) : null}
-
-                <Text style={[styles.sectionTitle, { marginTop: spacing.md }]}>Thêm điểm bán mới</Text>
-                <TextField label="Tên điểm bán *" value={outletName} onChangeText={setOutletName} placeholder="VD: Chi nhánh Q1" />
-                <TextField label="Mã điểm bán *" value={outletCode} onChangeText={setOutletCode} placeholder="VD: CN_Q1" />
-                <TextField label="Địa chỉ" value={outletAddress} onChangeText={setOutletAddress} placeholder="Tùy chọn" />
-                <Button label="Tạo điểm bán" variant="secondary" loading={busy} onPress={() => void handleCreateOutlet()} />
+                  ))
+                )}
+                <Button
+                  label="+ Thêm điểm bán"
+                  disabled={busy}
+                  onPress={() => {
+                    setError(null)
+                    setShowCreateOutlet(true)
+                  }}
+                />
               </View>
 
-              <View style={styles.card}>
-                <Text style={styles.sectionTitle}>API Keys</Text>
-                <Button label="Tạo API Key mới" variant="secondary" loading={busy} onPress={() => void handleCreateApiKey()} />
-                {createdKey ? (
-                  <View style={styles.qrBox}>
-                    <Text style={styles.bold}>Key mới (chỉ hiện 1 lần):</Text>
-                    <Text selectable style={styles.mono}>{createdKey.key}</Text>
+              <Modal
+                visible={showCreateOutlet}
+                animationType="slide"
+                onRequestClose={() => { if (!busy) setShowCreateOutlet(false) }}
+              >
+                <Screen
+                  header={
+                    <ScreenHeader
+                      title="Thêm điểm bán mới"
+                      onBack={() => { if (!busy) setShowCreateOutlet(false) }}
+                      badge={false}
+                    />
+                  }
+                >
+                  <View style={styles.card}>
+                    {error ? (
+                      <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
+                    ) : null}
+                    <TextField label="Tên điểm bán *" value={outletName} onChangeText={setOutletName} placeholder="VD: Chi nhánh Q1" disabled={busy} />
+                    <TextField label="Mã điểm bán *" value={outletCode} onChangeText={setOutletCode} placeholder="VD: CN_Q1" disabled={busy} />
+                    <TextField label="Địa chỉ" value={outletAddress} onChangeText={setOutletAddress} placeholder="Tùy chọn" disabled={busy} />
+                    <Button label="Tạo điểm bán" loading={busy} loadingLabel="Đang tạo…" onPress={() => void handleCreateOutlet()} />
+                    <Button label="Hủy" variant="secondary" disabled={busy} onPress={() => setShowCreateOutlet(false)} />
                   </View>
-                ) : null}
-              </View>
+                </Screen>
+              </Modal>
+
+              <Modal
+                visible={Boolean(qrData)}
+                animationType="slide"
+                onRequestClose={() => setQrData(null)}
+              >
+                <Screen
+                  header={
+                    <ScreenHeader
+                      title="Mã QR điểm bán"
+                      onBack={() => setQrData(null)}
+                      badge={false}
+                    />
+                  }
+                >
+                  {qrData ? (
+                    <View style={styles.qrPreview}>
+                      <Text style={styles.sectionTitle}>{merchant.businessName}</Text>
+                      <Text style={styles.bold}>{qrData.outletName} · {qrData.outletCode}</Text>
+                      <View style={styles.qrFrame}>
+                        <QrCodeSvg value={qrData.token} size={230} />
+                      </View>
+                      <Text style={[styles.muted, { textAlign: 'center' }]}>
+                        Khách hàng mở App FinVault → Quét QR để thanh toán trực tiếp cho điểm bán này.
+                      </Text>
+                      <Button label="Đóng" variant="secondary" onPress={() => setQrData(null)} />
+                    </View>
+                  ) : null}
+                </Screen>
+              </Modal>
             </>
           ) : (
             <View style={styles.card}>
@@ -248,6 +305,11 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.sm,
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   sectionTitle: { ...typography.sectionTitle, color: colors.text },
   body: { ...typography.body, color: colors.text },
   muted: { ...typography.caption, color: colors.textMuted },
@@ -268,6 +330,20 @@ const styles = StyleSheet.create({
     borderRadius: radii.control,
     padding: spacing.sm,
     gap: 4,
+  },
+  qrPreview: {
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    borderRadius: radii.card,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  qrFrame: {
+    backgroundColor: '#FFFFFF',
+    borderColor: colors.border,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    padding: spacing.md,
   },
   mono: { fontFamily: 'monospace', fontSize: 12, color: colors.text },
 })
