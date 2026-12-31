@@ -21,12 +21,37 @@ export function confirmWebQrLogin(payload: QrLoginConfirmation, signal?: AbortSi
   return api.auth.confirmQrLogin(payload, signal)
 }
 
+export type SignUpResponse = {
+  pendingVerification?: boolean
+  email?: string
+  expiresInSeconds?: number
+}
+
 export const authApi = {
   async signIn(payload: SignInPayload): Promise<MobileSession> {
     return persistSession(await api.auth.signIn<MobileSession>(payload))
   },
-  async signUp(payload: RegistrationPayload): Promise<void> {
-    await api.auth.signUp(payload)
+  async signUp(payload: RegistrationPayload): Promise<SignUpResponse> {
+    const res = await api.auth.signUp<SignUpResponse>(payload)
+    return res ?? {}
+  },
+  async forgotPassword(email: string): Promise<{ sent: boolean; expiresInSeconds: number }> {
+    return api.auth.forgotPassword({ email })
+  },
+  async resetPassword(payload: {
+    email: string
+    code: string
+    newPassword: string
+    confirmNewPassword: string
+  }): Promise<{ reset: boolean }> {
+    return api.auth.resetPassword(payload)
+  },
+  async changePassword(payload: {
+    pin: string
+    newPassword: string
+    confirmNewPassword: string
+  }): Promise<{ changed: boolean }> {
+    return api.auth.changePassword(payload)
   },
   async signOut(): Promise<void> {
     try {

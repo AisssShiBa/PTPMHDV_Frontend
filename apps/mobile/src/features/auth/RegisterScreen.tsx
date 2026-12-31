@@ -14,10 +14,44 @@ import {
   type RegistrationValues,
 } from './registration'
 
+import type { SignUpResponse } from './auth.api'
+
 type RegisterScreenProps = {
-  onSubmit: (payload: RegistrationPayload) => Promise<void>
+  onSubmit: (payload: RegistrationPayload) => Promise<SignUpResponse | void>
   onBack: (username?: string) => void
   formatError: (error: unknown) => string
+}
+
+const DUPLICATE_FIELD_MESSAGES: Partial<Record<keyof RegistrationValues, string>> = {
+  phone: 'Số điện thoại này đã được đăng ký.',
+  email: 'Địa chỉ Gmail này đã được đăng ký.',
+  username: 'Tên đăng nhập này đã được sử dụng.',
+}
+
+function extractServerFieldErrors(error: unknown): Partial<Record<keyof RegistrationValues, string>> {
+  const result: Partial<Record<keyof RegistrationValues, string>> = {}
+  if (!(error instanceof ApiError)) return result
+
+  const details = error.details as { fields?: Record<string, string>; field?: string } | undefined
+  if (details?.fields && typeof details.fields === 'object') {
+    for (const [k, msg] of Object.entries(details.fields)) {
+      if (k in emptyRegistrationValues && typeof msg === 'string' && msg.trim()) {
+        result[k as keyof RegistrationValues] = msg
+      }
+    }
+  }
+  if (details?.field && details.field in emptyRegistrationValues) {
+    const key = details.field as keyof RegistrationValues
+    result[key] = DUPLICATE_FIELD_MESSAGES[key] || 'Thông tin này chưa hợp lệ.'
+  }
+
+  if (Object.keys(result).length === 0) {
+    const rawMsg = error.message || ''
+    if (/số điện thoại|\bphone\b/i.test(rawMsg)) result.phone = DUPLICATE_FIELD_MESSAGES.phone
+    else if (/gmail|\bemail\b/i.test(rawMsg)) result.email = DUPLICATE_FIELD_MESSAGES.email
+    else if (/tên đăng nhập|\busername\b/i.test(rawMsg)) result.username = DUPLICATE_FIELD_MESSAGES.username
+  }
+  return result
 }
 
 export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreenProps) {
@@ -25,10 +59,14 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
   const [attempted, setAttempted] = useState(false)
   const [pending, setPending] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [serverErrors, setServerErrors] = useState<Partial<Record<keyof RegistrationValues, string>>>({})
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null)
+  const [lastPayload, setLastPayload] = useState<RegistrationPayload | null>(null)
   const [registeredUsername, setRegisteredUsername] = useState<string | null>(null)
   const pendingRef = useRef(false)
   const activeRef = useRef(true)
-  const errors = attempted ? validateRegistration(values) : {}
+  const clientErrors = attempted ? validateRegistration(values) : {}
+  const errors = { ...clientErrors, ...serverErrors }
 
   useEffect(() => {
     activeRef.current = true
@@ -46,27 +84,36 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
   const update = (field: keyof RegistrationValues, value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
     setErrorMessage('')
+    setServerErrors((current) => {
+      if (!current[field]) return current
+      const next = { ...current }
+      delete next[field]
+      return next
+    })
   }
 
-  const submit = async () => {
+  const sendPayload = async (payload: RegistrationPayload) => {
     if (pendingRef.current) return
-    setAttempted(true)
-    setErrorMessage('')
-    if (Object.keys(validateRegistration(values)).length) return
-
     pendingRef.current = true
     setPending(true)
     Keyboard.dismiss()
-    const payload = registrationPayload(values)
     try {
-      await onSubmit(payload)
+      const result = await onSubmit(payload)
       if (activeRef.current) {
-        setValues({ ...emptyRegistrationValues })
-        setAttempted(false)
-        setRegisteredUsername(payload.username)
+        if (result && result.pendingVerification) {
+          setPendingEmail(result.email || payload.email)
+          setLastPayload(payload)
+          setErrorMessage('')
+        } else {
+          setValues({ ...emptyRegistrationValues })
+          setAttempted(false)
+          setRegisteredUsername(payload.username)
+        }
       }
     } catch (error) {
       if (activeRef.current) {
+        const mapped = extractServerFieldErrors(error)
+        if (Object.keys(mapped).length > 0) setServerErrors(mapped)
         if (error instanceof ApiError && error.code === 'DUPLICATE_RESOURCE') {
           setErrorMessage(
             error.message?.trim() ||
@@ -82,6 +129,15 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
       pendingRef.current = false
       if (activeRef.current) setPending(false)
     }
+  }
+
+  const submit = async () => {
+    if (pendingRef.current) return
+    setAttempted(true)
+    setErrorMessage('')
+    setServerErrors({})
+    if (Object.keys(validateRegistration(values)).length) return
+    await sendPayload(registrationPayload(values))
   }
 
   return (
@@ -103,7 +159,29 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
           </View>
         </View>
 
-        {registeredUsername !== null ? (
+        {pendingEmail !== null ? (
+          <View style={styles.success}>
+            <Text accessibilityRole="header" style={styles.title}>Kiểm tra hộp thư Gmail</Text>
+            <Text accessibilityLiveRegion="polite" style={styles.body}>
+              Chúng tôi đã gửi email xác nhận tới {pendingEmail}. Vui lòng mở Gmail và bấm nút "Xác nhận tài khoản" để hoàn tất tạo ví FinVault (liên kết có hiệu lực trong 15 phút).
+            </Text>
+            {lastPayload ? (
+              <Button
+                label="Gửi lại email xác nhận"
+                variant="secondary"
+                loading={pending}
+                loadingLabel="Đang gửi lại…"
+                onPress={() => void sendPayload(lastPayload)}
+              />
+            ) : null}
+            <Button
+              label="Đến màn đăng nhập"
+              disabled={pending}
+              onPress={() => onBack(lastPayload?.username)}
+              testID="register-pending-login"
+            />
+          </View>
+        ) : registeredUsername !== null ? (
           <View style={styles.success}>
             <Text accessibilityRole="header" style={styles.title}>Đăng ký thành công!</Text>
             <Text accessibilityLiveRegion="polite" style={styles.body}>

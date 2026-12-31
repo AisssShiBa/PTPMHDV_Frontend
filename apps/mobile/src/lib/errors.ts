@@ -18,6 +18,15 @@ const messages: Record<string, string> = {
   QR_ALREADY_PROCESSED: 'Mã QR đã được xử lý. Hãy kiểm tra cửa sổ Web hoặc tạo mã mới.',
   QR_CANCELLED: 'Đã hủy xác nhận đăng nhập.',
   QR_RESPONSE_INVALID: 'Chưa xác định kết quả. Hãy kiểm tra cửa sổ Web trước khi thử lại.',
+  INVALID_PIN: 'Mã PIN giao dịch không đúng. Vui lòng nhập lại.',
+  PIN_INVALID: 'Mã PIN giao dịch không đúng. Vui lòng nhập lại.',
+  PIN_LOCKED: 'Mã PIN đã bị tạm khóa do nhập sai nhiều lần. Vui lòng thử lại sau.',
+  PIN_NOT_SETUP: 'Bạn chưa thiết lập mã PIN giao dịch. Vui lòng cài đặt mã PIN trước.',
+  RESET_CODE_INVALID: 'Mã xác nhận không đúng. Vui lòng kiểm tra lại email.',
+  RESET_CODE_EXPIRED: 'Mã xác nhận đã hết hạn hoặc không tồn tại. Vui lòng yêu cầu mã mới.',
+  RESET_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã xác nhận quá nhiều lần. Vui lòng yêu cầu mã mới.',
+  SIGNUP_TOKEN_EXPIRED: 'Liên kết xác nhận tài khoản đã hết hạn hoặc đã được sử dụng. Vui lòng đăng ký lại.',
+  EMAIL_DELIVERY_FAILED: 'Không thể gửi email xác nhận lúc này. Vui lòng thử lại sau.',
 }
 
 export function errorMessage(error: unknown): string {

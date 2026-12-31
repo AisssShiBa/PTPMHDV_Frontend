@@ -57,7 +57,7 @@ export function TextField({
 
   return (
     <View style={[styles.container, containerStyle]}>
-      <Text style={[styles.label, blocked && styles.disabledText]}>{label}</Text>
+      <Text style={[styles.label, !!error && styles.errorText, blocked && styles.disabledText]}>{label}</Text>
       <View
         style={[
           styles.control,
@@ -146,6 +146,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   invalid: {
+    backgroundColor: colors.errorBackground,
     borderColor: colors.error,
   },
   disabled: {

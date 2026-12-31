@@ -9,15 +9,19 @@ import {
   FileImage,
   IdCard,
   KeyRound,
+  Lock,
   LogOut,
   MonitorSmartphone,
   ShieldCheck
 } from 'lucide-react-native'
 import { api as sharedApi, mobileSessionStore } from '../../lib/api'
+import { errorMessage as describeError } from '../../lib/errors'
 import type { ScaffoldNavigation } from '../../lib/featureScaffold'
 import { Button } from '../../components/Button'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
+import { TextField } from '../../components/TextField'
+import { authApi } from '../auth/auth.api'
 import { PreviewCard, PreviewFields, PreviewLayout } from '../../components/PreviewLayout'
 import { PreviewScenario } from '../../components/PreviewScenario'
 import { featureStyles as s } from '../../theme/featureStyles'
@@ -175,7 +179,57 @@ function LiveProfileScreen({
   }, [authUserId, fetchProfile])
 
   const [editingProfile, setEditingProfile] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
+  const [pwdPin, setPwdPin] = useState('')
+  const [pwdNew, setPwdNew] = useState('')
+  const [pwdConfirm, setPwdConfirm] = useState('')
+  const [pwdBusy, setPwdBusy] = useState(false)
+  const [pwdError, setPwdError] = useState('')
+  const [pwdSuccess, setPwdSuccess] = useState('')
   const [confirmLogout, setConfirmLogout] = useState(false)
+
+  const closeChangePassword = () => {
+    setChangingPassword(false)
+    setPwdPin('')
+    setPwdNew('')
+    setPwdConfirm('')
+    setPwdError('')
+    setPwdSuccess('')
+  }
+
+  const handleChangePassword = async () => {
+    if (pwdBusy) return
+    if (!/^\d{6}$/.test(pwdPin)) {
+      setPwdError('Mã PIN giao dịch phải gồm đúng 6 chữ số.')
+      return
+    }
+    if (pwdNew.length < 6) {
+      setPwdError('Mật khẩu mới phải có ít nhất 6 ký tự.')
+      return
+    }
+    if (pwdNew !== pwdConfirm) {
+      setPwdError('Mật khẩu xác nhận không trùng khớp.')
+      return
+    }
+    setPwdError('')
+    setPwdSuccess('')
+    setPwdBusy(true)
+    try {
+      await authApi.changePassword({
+        pin: pwdPin,
+        newPassword: pwdNew,
+        confirmNewPassword: pwdConfirm,
+      })
+      setPwdPin('')
+      setPwdNew('')
+      setPwdConfirm('')
+      setPwdSuccess('Đã đổi mật khẩu đăng nhập thành công!')
+    } catch (error) {
+      setPwdError(describeError(error))
+    } finally {
+      setPwdBusy(false)
+    }
+  }
   const ownerChanged = state.ownerKey !== authUserId
   const loading = state.loading || ownerChanged
   const profile = ownerChanged ? null : state.profile
@@ -346,6 +400,27 @@ function LiveProfileScreen({
                   </Pressable>
                 )
               })}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setPwdError('')
+                  setPwdSuccess('')
+                  setChangingPassword(true)
+                }}
+                style={({ pressed }) => [s.menu, pressed && s.pressed]}
+                testID="profile-change-password-menu"
+              >
+                <View style={s.row}>
+                  <View style={local.menuIcon}>
+                    <Lock size={19} color={colors.primary} />
+                  </View>
+                  <Text style={s.body}>Đổi mật khẩu</Text>
+                </View>
+                <View style={liveStyles.menuRight}>
+                  <Text style={s.badge}>Mã PIN 6 số</Text>
+                  <ChevronRight size={15} color={colors.textMuted} />
+                </View>
+              </Pressable>
             </View>
           ) : null}
 
@@ -381,6 +456,75 @@ function LiveProfileScreen({
                 onSaved={(updated) => setState((prev) => ({ ...prev, profile: updated }))}
                 profile={profile}
               />
+            </Screen>
+          </Modal>
+
+          {/* Change Password by PIN Modal */}
+          <Modal
+            visible={changingPassword}
+            animationType="slide"
+            onRequestClose={() => { if (!pwdBusy) closeChangePassword() }}
+          >
+            <Screen
+              header={
+                <ScreenHeader
+                  title="Đổi mật khẩu"
+                  onBack={() => { if (!pwdBusy) closeChangePassword() }}
+                  badge={false}
+                />
+              }
+            >
+              <View style={s.card}>
+                <Text style={s.body}>
+                  Xác thực bằng mã PIN giao dịch 6 chữ số để đặt mật khẩu đăng nhập mới.
+                </Text>
+                {pwdError ? (
+                  <Text accessibilityRole="alert" style={{ color: colors.error, ...typography.label }}>
+                    {pwdError}
+                  </Text>
+                ) : null}
+                {pwdSuccess ? (
+                  <Text style={{ color: colors.primary, ...typography.label }}>
+                    {pwdSuccess}
+                  </Text>
+                ) : null}
+                <TextField
+                  label="Mã PIN giao dịch (6 chữ số)"
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  placeholder="Nhập 6 chữ số mã PIN"
+                  password
+                  value={pwdPin}
+                  onChangeText={(val) => setPwdPin(val.replace(/\D/g, '').slice(0, 6))}
+                  disabled={pwdBusy}
+                  testID="change-password-pin-input"
+                />
+                <TextField
+                  label="Mật khẩu mới"
+                  placeholder="Ít nhất 6 ký tự"
+                  password
+                  value={pwdNew}
+                  onChangeText={setPwdNew}
+                  disabled={pwdBusy}
+                  testID="change-password-new-input"
+                />
+                <TextField
+                  label="Xác nhận mật khẩu mới"
+                  placeholder="Nhập lại mật khẩu mới"
+                  password
+                  value={pwdConfirm}
+                  onChangeText={setPwdConfirm}
+                  disabled={pwdBusy}
+                  testID="change-password-confirm-input"
+                />
+                <Button
+                  label="Lưu mật khẩu mới"
+                  loading={pwdBusy}
+                  loadingLabel="Đang lưu…"
+                  onPress={() => void handleChangePassword()}
+                  testID="change-password-submit"
+                />
+              </View>
             </Screen>
           </Modal>
 
