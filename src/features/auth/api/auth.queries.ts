@@ -11,8 +11,7 @@ import type {
   QrStatusResponse,
   ResetPasswordPayload,
   SetupPinPayload,
-  SignUpPayload,
-  VerifySignUpEmailPayload
+  SignUpPayload
 } from './auth.api'
 import type { User } from '../types/auth.types'
 
@@ -38,8 +37,8 @@ export function useSignUp() {
 }
 
 export function useVerifySignUpEmail() {
-  return useMutation<User, Error, VerifySignUpEmailPayload>({
-    mutationFn: (payload) => authApi.verifySignUpEmail(payload),
+  return useMutation<User, Error, string>({
+    mutationFn: (token) => authApi.verifySignUpEmail(token),
     networkMode: 'always',
     retry: false,
     gcTime: 0
