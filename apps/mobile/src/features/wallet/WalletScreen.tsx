@@ -31,6 +31,7 @@ import type { FeatureScaffoldModel, ScaffoldNavigation } from '../../lib/feature
 import { Screen } from '../../components/Screen'
 import { Button } from '../../components/Button'
 import { PreviewInspector } from '../../components/PreviewInspector'
+import { MyQrModal } from '../qr/MyQrModal'
 import { colors, radii, spacing, typography } from '../../theme/tokens'
 import { formatVnd } from '../../lib/money'
 import { useWalletPreview, type WalletPreviewModel, type WalletPreviewOptions } from './useWalletPreview'
@@ -105,6 +106,7 @@ function WalletOverview({
 }: { model: WalletPreviewModel } & Omit<Props, 'view'>) {
   const history = useWalletPreview('history', undefined, dataSource)
   const [inspect, setInspect] = useState(false)
+  const [myQrOpen, setMyQrOpen] = useState(false)
   const action = (label: string) => actions?.find((item) => item.label === label)?.onPress
   const isPreview = model.source !== 'api'
   const name = isPreview ? undefined : accountName?.trim()
@@ -181,11 +183,12 @@ function WalletOverview({
           />
         }
       >
-        <BalanceCard model={model} accountPhone={accountPhone} />
+        <BalanceCard model={model} accountPhone={accountPhone} onOpenMyQr={() => setMyQrOpen(true)} />
         <LimitsCard model={model} />
 
         <View style={s.shortcuts}>
           <Shortcut label="Quét QR" icon={QrCode} onPress={onScan} />
+          <Shortcut label="QR của tôi" icon={QrCode} onPress={() => setMyQrOpen(true)} />
           <Shortcut label="Chuyển" icon={Send} onPress={action('Chuyển tiền')} />
           <Shortcut label="Nạp tiền" icon={Plus} onPress={action('Nạp tiền')} />
           <Shortcut label="Rút" icon={HandCoins} onPress={action('Rút tiền')} />
@@ -235,11 +238,25 @@ function WalletOverview({
 
         <Text style={s.footer}>FinVault · Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật.</Text>
       </ScrollView>
+      <MyQrModal
+        visible={myQrOpen}
+        onClose={() => setMyQrOpen(false)}
+        fullName={name}
+        recipient={accountPhone}
+      />
     </Screen>
   )
 }
 
-function BalanceCard({ model, accountPhone }: { model: WalletPreviewModel; accountPhone?: string }) {
+function BalanceCard({
+  model,
+  accountPhone,
+  onOpenMyQr,
+}: {
+  model: WalletPreviewModel
+  accountPhone?: string
+  onOpenMyQr?: () => void
+}) {
   const [hidden, setHidden] = useState(false)
   const [available, held, kyc] = model.page.rows ?? []
   const isLocked = model.wallet?.status === 'LOCKED'
@@ -312,7 +329,13 @@ function BalanceCard({ model, accountPhone }: { model: WalletPreviewModel; accou
             <Text style={s.lockedText}>Ví bị khóa</Text>
           </View>
         ) : (
-          <Text style={s.study}>{accountPhone?.trim() ? `STK: ${accountPhone.trim()}` : 'Ví chính'}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mở mã QR của tôi"
+            onPress={onOpenMyQr}
+          >
+            <Text style={s.study}>{accountPhone?.trim() ? `STK: ${accountPhone.trim()}` : 'Ví chính'}</Text>
+          </Pressable>
         )}
       </View>
 

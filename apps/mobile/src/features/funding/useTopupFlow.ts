@@ -165,7 +165,10 @@ export function useTopupFlow({
       setErrorMessage(parsed.message)
       return false
     }
-    const approvedUrl = approvedVnpayUrl ?? process.env.EXPO_PUBLIC_VNPAY_PAYMENT_URL
+    const approvedUrl =
+      approvedVnpayUrl ??
+      process.env.EXPO_PUBLIC_VNPAY_PAYMENT_URL ??
+      'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'
     if (!approvedUrl?.trim()) {
       setErrorMessage('Môi trường này chưa cấu hình cổng thanh toán VNPAY.')
       return false

@@ -12,6 +12,7 @@ import {
   Lock,
   LogOut,
   MonitorSmartphone,
+  QrCode,
   ShieldCheck
 } from 'lucide-react-native'
 import { api as sharedApi, mobileSessionStore } from '../../lib/api'
@@ -22,6 +23,7 @@ import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { TextField } from '../../components/TextField'
 import { authApi } from '../auth/auth.api'
+import { MyQrModal } from '../qr/MyQrModal'
 import { PreviewCard, PreviewFields, PreviewLayout } from '../../components/PreviewLayout'
 import { PreviewScenario } from '../../components/PreviewScenario'
 import { featureStyles as s } from '../../theme/featureStyles'
@@ -179,6 +181,7 @@ function LiveProfileScreen({
   }, [authUserId, fetchProfile])
 
   const [editingProfile, setEditingProfile] = useState(false)
+  const [myQrOpen, setMyQrOpen] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [pwdPin, setPwdPin] = useState('')
   const [pwdNew, setPwdNew] = useState('')
@@ -402,6 +405,23 @@ function LiveProfileScreen({
               })}
               <Pressable
                 accessibilityRole="button"
+                onPress={() => setMyQrOpen(true)}
+                style={({ pressed }) => [s.menu, pressed && s.pressed]}
+                testID="profile-my-qr-menu"
+              >
+                <View style={s.row}>
+                  <View style={local.menuIcon}>
+                    <QrCode size={19} color={colors.primary} />
+                  </View>
+                  <Text style={s.body}>Mã QR của tôi</Text>
+                </View>
+                <View style={liveStyles.menuRight}>
+                  <Text style={s.badge}>Nhận tiền</Text>
+                  <ChevronRight size={15} color={colors.textMuted} />
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
                 onPress={() => {
                   setPwdError('')
                   setPwdSuccess('')
@@ -458,6 +478,13 @@ function LiveProfileScreen({
               />
             </Screen>
           </Modal>
+
+          <MyQrModal
+            visible={myQrOpen}
+            onClose={() => setMyQrOpen(false)}
+            fullName={profile.fullName ?? undefined}
+            recipient={profile.phone || profile.email}
+          />
 
           {/* Change Password by PIN Modal */}
           <Modal
