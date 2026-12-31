@@ -184,6 +184,9 @@ export function SignInScreen({
             value={password}
           />
           <View style={styles.forgotRow}>
+            {!canOpenForgot && !submitting ? (
+              <Text style={styles.forgotHint}>Nhập SĐT hoặc tên đăng nhập để dùng Quên mật khẩu</Text>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Quên mật khẩu"
@@ -470,8 +473,17 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   forgotRow: {
-    alignItems: 'flex-end',
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
     marginTop: -spacing.sm,
+  },
+  forgotHint: {
+    ...typography.caption,
+    color: colors.textMuted,
+    flex: 1,
+    fontSize: 11,
   },
   forgotLink: {
     justifyContent: 'center',

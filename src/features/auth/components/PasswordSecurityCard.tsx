@@ -127,13 +127,18 @@ export function PasswordSecurityCard() {
               <Label htmlFor="change-password-pin">Mã PIN giao dịch (6 chữ số)</Label>
               <Input
                 id="change-password-pin"
-                type="password"
+                type="text"
+                name="finvault-change-password-pin"
+                autoComplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
                 inputMode="numeric"
                 maxLength={6}
                 value={pin}
                 onChange={(e) => setPin(onlyDigits(e.target.value))}
                 placeholder="Nhập 6 chữ số mã PIN"
                 disabled={changePassword.isPending}
+                style={{ WebkitTextSecurity: 'disc' } as React.CSSProperties}
               />
             </div>
 

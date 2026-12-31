@@ -368,7 +368,11 @@ export function MerchantSettlementPanel({
                 </Label>
                 <Input
                   id="merchant-withdraw-pin"
-                  type="password"
+                  type="text"
+                  name="finvault-merchant-withdraw-pin"
+                  autoComplete="off"
+                  data-lpignore="true"
+                  data-1p-ignore="true"
                   inputMode="numeric"
                   maxLength={6}
                   autoFocus
@@ -376,6 +380,7 @@ export function MerchantSettlementPanel({
                   value={pin}
                   onChange={(e) => setPin(onlyDigits(e.target.value, 6))}
                   disabled={withdrawMutation.isPending}
+                  style={{ WebkitTextSecurity: 'disc' } as React.CSSProperties}
                 />
               </div>
 

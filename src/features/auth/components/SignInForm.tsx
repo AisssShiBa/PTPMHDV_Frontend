@@ -121,6 +121,11 @@ function renderPasswordField(
         </Button>
       </div>
       {error && <p id="signin-password-error" role="alert" className="text-xs font-medium text-destructive">{error.message}</p>}
+      {!canOpenForgot && !error && (
+        <p className="text-[11px] text-muted-foreground">
+          Nhập số điện thoại hoặc tên đăng nhập để mở Quên mật khẩu.
+        </p>
+      )}
     </div>
   )
 }

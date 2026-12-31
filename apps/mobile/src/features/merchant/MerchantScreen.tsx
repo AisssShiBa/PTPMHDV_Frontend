@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { Button } from '../../components/Button'
 import { QrCodeSvg } from '../../components/QrCodeSvg'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { TextField } from '../../components/TextField'
+import { mobileSessionStore } from '../../lib/api'
+import { syncWalletAfterOrder } from '../wallet'
 import { colors, radii, spacing, typography } from '../../theme/tokens'
 import {
   extractMerchantError,
@@ -189,6 +192,14 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
       setWithdrawAmount('')
       setWithdrawPin('')
       setNotice(`Đã rút ${Number(res.settlement.netAmount).toLocaleString('vi-VN')} ₫ tới ${res.settlement.destination}`)
+      if (withdrawDest === 'PERSONAL_WALLET') {
+        const ownerId = mobileSessionStore.getUserId()
+        if (ownerId) {
+          void syncWalletAfterOrder(ownerId, { reason: 'merchant' }, {
+            walletDeps: { getOwnerId: mobileSessionStore.getUserId },
+          })
+        }
+      }
       await load()
     } catch (e) {
       setError(extractMerchantError(e, 'Rút tiền từ ví Merchant thất bại'))
@@ -270,13 +281,26 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
 
           {merchant.status === 'APPROVED' ? (
             <>
-              <View style={styles.card}>
-                <Text style={styles.sectionTitle}>Ví Merchant</Text>
-                <Text style={styles.balance}>
+              <View style={styles.walletCard}>
+                <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                  <Svg width="100%" height="100%" viewBox="0 0 400 200" preserveAspectRatio="none">
+                    <Defs>
+                      <LinearGradient id="merchantWalletGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <Stop offset="0" stopColor={colors.primary} />
+                        <Stop offset="1" stopColor={colors.accent} />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect width={400} height={200} fill="url(#merchantWalletGrad)" />
+                    <Circle cx={380} cy={190} r={70} fill={colors.surface} opacity={0.08} />
+                    <Circle cx={310} cy={0} r={55} fill={colors.surface} opacity={0.08} />
+                  </Svg>
+                </View>
+                <Text style={styles.walletCardTitle}>Ví doanh nghiệp (MERCHANT)</Text>
+                <Text style={styles.walletCardBalance}>
                   {wallet ? `${Number(wallet.availableBalance ?? wallet.balance).toLocaleString('vi-VN')} ${wallet.currency || 'VND'}` : 'Chưa có dữ liệu'}
                 </Text>
-                <Button
-                  label="Rút tiền nhanh"
+                <Pressable
+                  accessibilityRole="button"
                   disabled={busy}
                   onPress={() => {
                     setError(null)
@@ -287,26 +311,30 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
                     setWithdrawAmount(/^[1-9]\d*$/.test(avail) ? avail : '')
                     setShowWithdraw(true)
                   }}
-                />
-                {settlements && settlements.history.length > 0 ? (
-                  <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
-                    <Text style={styles.bold}>Lịch sử rút tiền gần đây</Text>
-                    {settlements.history.slice(0, 5).map((item) => (
-                      <View key={item.id} style={styles.rowItem}>
-                        <View style={styles.rowInfo}>
-                          <Text style={styles.bold}>
-                            {item.mode === 'INSTANT_WALLET' ? 'Rút về ví cá nhân' : 'Rút về ngân hàng'}
-                          </Text>
-                          <Text style={styles.muted}>{item.destination}</Text>
-                        </View>
-                        <Text style={styles.bold}>
-                          -{Number(item.netAmount).toLocaleString('vi-VN')} ₫
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
+                  style={({ pressed }) => [styles.walletActionBtn, pressed && { opacity: 0.85 }]}
+                >
+                  <Text style={styles.walletActionText}>Rút tiền nhanh</Text>
+                </Pressable>
               </View>
+
+              {settlements && settlements.history.length > 0 ? (
+                <View style={styles.card}>
+                  <Text style={styles.sectionTitle}>Lịch sử rút tiền gần đây</Text>
+                  {settlements.history.slice(0, 5).map((item) => (
+                    <View key={item.id} style={styles.rowItem}>
+                      <View style={styles.rowInfo}>
+                        <Text style={styles.bold}>
+                          {item.mode === 'INSTANT_WALLET' ? 'Rút về ví cá nhân' : 'Rút về ngân hàng'}
+                        </Text>
+                        <Text style={styles.muted}>{item.destination}</Text>
+                      </View>
+                      <Text style={styles.bold}>
+                        -{Number(item.netAmount).toLocaleString('vi-VN')} ₫
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
 
               <Modal
                 visible={showWithdraw}
@@ -558,6 +586,38 @@ const styles = StyleSheet.create({
   muted: { ...typography.caption, color: colors.textMuted },
   bold: { fontWeight: '600', color: colors.text },
   balance: { fontSize: 22, fontWeight: '700', color: colors.primary },
+  walletCard: {
+    borderRadius: radii.card,
+    overflow: 'hidden',
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  walletCardTitle: {
+    ...typography.caption,
+    color: colors.primaryForeground,
+    opacity: 0.9,
+    fontWeight: '600',
+  },
+  walletCardBalance: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: colors.primaryForeground,
+  },
+  walletActionBtn: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderColor: 'rgba(255,255,255,0.35)',
+    borderWidth: 1,
+    borderRadius: radii.control,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  walletActionText: {
+    ...typography.label,
+    color: colors.primaryForeground,
+    fontWeight: '700',
+  },
   error: { ...typography.caption, color: colors.error },
   rowItem: {
     flexDirection: 'row',
