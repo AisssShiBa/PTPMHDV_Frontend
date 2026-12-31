@@ -58,6 +58,8 @@ export interface MerchantSettlementSummary {
 export interface MerchantWithdrawPayload {
   amount: string
   destinationType: 'PERSONAL_WALLET' | 'BANK_ACCOUNT'
+  bankName?: string
+  bankAccount?: string
   pin: string
 }
 

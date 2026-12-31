@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { errorMessage } from '@/lib/apiResponse'
 import { formatDateTime, formatVnd } from '@/lib/format'
+import { VIETNAM_BANKS } from '@/features/funding'
 import {
   merchantApi,
   type MerchantSettlementMode,
@@ -53,6 +54,8 @@ export function MerchantSettlementPanel({
 
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [destinationType, setDestinationType] = useState<'PERSONAL_WALLET' | 'BANK_ACCOUNT'>('PERSONAL_WALLET')
+  const [selectedBank, setSelectedBank] = useState('Vietcombank')
+  const [withdrawBankAccount, setWithdrawBankAccount] = useState('')
   const [amount, setAmount] = useState('')
   const [pin, setPin] = useState('')
   const [formError, setFormError] = useState('')
@@ -132,15 +135,28 @@ export function MerchantSettlementPanel({
       setFormError('Số tiền rút vượt quá số dư khả dụng của ví Merchant.')
       return
     }
-    if (destinationType === 'BANK_ACCOUNT' && !bankAccount) {
-      setFormError('Vui lòng liên kết số tài khoản ngân hàng trước khi rút về ngân hàng.')
-      return
+    if (destinationType === 'BANK_ACCOUNT') {
+      if (!selectedBank) {
+        setFormError('Vui lòng chọn ngân hàng nhận tiền.')
+        return
+      }
+      if (withdrawBankAccount.trim().length < 6) {
+        setFormError('Vui lòng nhập số tài khoản ngân hàng (tối thiểu 6 ký tự).')
+        return
+      }
     }
     if (!/^\d{6}$/.test(pin)) {
       setFormError('Mã PIN giao dịch phải gồm đúng 6 chữ số.')
       return
     }
-    withdrawMutation.mutate({ amount: cleanAmount, destinationType, pin })
+    withdrawMutation.mutate({
+      amount: cleanAmount,
+      destinationType,
+      ...(destinationType === 'BANK_ACCOUNT'
+        ? { bankName: selectedBank, bankAccount: withdrawBankAccount.trim() }
+        : {}),
+      pin
+    })
   }
 
   return (
@@ -173,6 +189,7 @@ export function MerchantSettlementPanel({
             onClick={() => {
               setFormError('')
               setPin('')
+              setWithdrawBankAccount(bankAccount ?? '')
               setAmount(availableBigInt > 0n ? availableBigInt.toString() : '')
               setWithdrawOpen(true)
             }}
@@ -342,11 +359,47 @@ export function MerchantSettlementPanel({
                   }`}
                 >
                   <Building2 className="mb-1.5 h-4 w-4 text-emerald-600" />
-                  <p className="font-semibold text-foreground">Ngân hàng liên kết</p>
-                  <p className="truncate text-[11px]">{bankAccount || 'Chưa liên kết STK'}</p>
+                  <p className="font-semibold text-foreground">Ngân hàng (Napas 24/7)</p>
+                  <p className="truncate text-[11px]">Chọn ngân hàng &amp; STK</p>
                 </button>
               </div>
             </div>
+
+            {destinationType === 'BANK_ACCOUNT' && (
+              <div className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="merchant-withdraw-bank" className="text-xs font-semibold">
+                    Chọn ngân hàng
+                  </Label>
+                  <select
+                    id="merchant-withdraw-bank"
+                    value={selectedBank}
+                    onChange={(e) => setSelectedBank(e.target.value)}
+                    disabled={withdrawMutation.isPending}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  >
+                    {VIETNAM_BANKS.map((bank) => (
+                      <option key={bank.bin} value={bank.shortName}>
+                        {bank.shortName} — {bank.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="merchant-withdraw-stk" className="text-xs font-semibold">
+                    Số tài khoản ngân hàng
+                  </Label>
+                  <Input
+                    id="merchant-withdraw-stk"
+                    inputMode="numeric"
+                    placeholder="Nhập số tài khoản nhận tiền"
+                    value={withdrawBankAccount}
+                    onChange={(e) => setWithdrawBankAccount(e.target.value.replace(/\s+/g, ''))}
+                    disabled={withdrawMutation.isPending}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">

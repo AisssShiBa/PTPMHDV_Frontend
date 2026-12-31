@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Button } from '../../components/Button'
 import { QrCodeSvg } from '../../components/QrCodeSvg'
 import { Screen } from '../../components/Screen'
@@ -29,6 +29,21 @@ const STATUS_LABELS: Record<string, string> = {
   SUSPENDED: 'Tạm ngưng',
 }
 
+const MOBILE_BANKS = [
+  'Vietcombank',
+  'MB Bank',
+  'Techcombank',
+  'BIDV',
+  'VietinBank',
+  'ACB',
+  'VPBank',
+  'TPBank',
+  'Agribank',
+  'Sacombank',
+  'HDBank',
+  'Nam A Bank',
+] as const
+
 export function MerchantScreen({ view = 'portal', onBack }: Props) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -39,6 +54,8 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
   const [showCreateOutlet, setShowCreateOutlet] = useState(false)
   const [showWithdraw, setShowWithdraw] = useState(false)
   const [withdrawDest, setWithdrawDest] = useState<'PERSONAL_WALLET' | 'BANK_ACCOUNT'>('PERSONAL_WALLET')
+  const [withdrawBankName, setWithdrawBankName] = useState<string>('Vietcombank')
+  const [withdrawBankAccount, setWithdrawBankAccount] = useState('')
   const [withdrawAmount, setWithdrawAmount] = useState('')
   const [withdrawPin, setWithdrawPin] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
@@ -139,6 +156,10 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
       setError('Số tiền rút tối thiểu là 10.000 ₫')
       return
     }
+    if (withdrawDest === 'BANK_ACCOUNT' && withdrawBankAccount.trim().length < 6) {
+      setError('Vui lòng nhập số tài khoản ngân hàng (tối thiểu 6 ký tự)')
+      return
+    }
     if (!/^\d{6}$/.test(withdrawPin)) {
       setError('Mã PIN giao dịch phải gồm đúng 6 chữ số')
       return
@@ -150,6 +171,9 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
       const res = await mobileMerchantApi.withdrawFunds(merchant.id, {
         amount: cleanAmount,
         destinationType: withdrawDest,
+        ...(withdrawDest === 'BANK_ACCOUNT'
+          ? { bankName: withdrawBankName, bankAccount: withdrawBankAccount.trim() }
+          : {}),
         pin: withdrawPin,
       })
       setShowWithdraw(false)
@@ -284,6 +308,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
                   onPress={() => {
                     setError(null)
                     setWithdrawPin('')
+                    setWithdrawBankAccount(settlements?.bankAccount || merchant.bankAccount || '')
                     const avail = String(wallet?.availableBalance ?? wallet?.balance ?? '0').replace(/\.0+$/, '')
                     setWithdrawAmount(/^[1-9]\d*$/.test(avail) ? avail : '')
                     setShowWithdraw(true)
@@ -359,6 +384,38 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
                       variant={withdrawDest === 'BANK_ACCOUNT' ? 'primary' : 'secondary'}
                       onPress={() => setWithdrawDest('BANK_ACCOUNT')}
                     />
+                    {withdrawDest === 'BANK_ACCOUNT' ? (
+                      <View style={{ gap: spacing.xs }}>
+                        <Text style={styles.bold}>Chọn ngân hàng</Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
+                          {MOBILE_BANKS.map((bank) => {
+                            const active = withdrawBankName === bank
+                            return (
+                              <Pressable
+                                key={bank}
+                                onPress={() => setWithdrawBankName(bank)}
+                                style={[
+                                  styles.bankChip,
+                                  active && styles.bankChipActive,
+                                ]}
+                              >
+                                <Text style={[styles.bankChipText, active && styles.bankChipTextActive]}>
+                                  {bank}
+                                </Text>
+                              </Pressable>
+                            )
+                          })}
+                        </ScrollView>
+                        <TextField
+                          label="Số tài khoản ngân hàng"
+                          keyboardType="number-pad"
+                          value={withdrawBankAccount}
+                          onChangeText={(val) => setWithdrawBankAccount(val.replace(/\s+/g, ''))}
+                          placeholder="Nhập số tài khoản nhận tiền"
+                          disabled={busy}
+                        />
+                      </View>
+                    ) : null}
                     <TextField
                       label="Số tiền muốn rút (VND)"
                       keyboardType="number-pad"
@@ -536,6 +593,26 @@ const styles = StyleSheet.create({
     borderRadius: radii.card,
     borderWidth: 1,
     padding: spacing.md,
+  },
+  bankChip: {
+    borderColor: colors.border,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    backgroundColor: colors.background,
+  },
+  bankChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  bankChipText: {
+    ...typography.caption,
+    color: colors.text,
+    fontWeight: '600',
+  },
+  bankChipTextActive: {
+    color: '#FFFFFF',
   },
   mono: { fontFamily: 'monospace', fontSize: 12, color: colors.text },
 })

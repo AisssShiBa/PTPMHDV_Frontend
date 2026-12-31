@@ -163,7 +163,13 @@ export const mobileMerchantApi = {
 
   async withdrawFunds(
     merchantId: string,
-    payload: { amount: string; destinationType: 'PERSONAL_WALLET' | 'BANK_ACCOUNT'; pin: string },
+    payload: {
+      amount: string
+      destinationType: 'PERSONAL_WALLET' | 'BANK_ACCOUNT'
+      bankName?: string
+      bankAccount?: string
+      pin: string
+    },
   ): Promise<{ settlement: MerchantSettlementRecord; wallet: MerchantWallet }> {
     const res = await api.http.post<ApiEnvelope<{ settlement: MerchantSettlementRecord; wallet: MerchantWallet }>>(
       `/merchants/${encodeURIComponent(merchantId)}/settlements/withdraw`,
