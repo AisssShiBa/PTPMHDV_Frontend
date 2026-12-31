@@ -150,7 +150,7 @@ export async function confirmUtilityPayment(input: {
   confirmPayment: (paymentId, transactionToken) => api.payments.confirm(paymentId, transactionToken),
 }): Promise<UtilityPaymentReconciliation> {
   if (!/^\d{6}$/.test(input.pin)) throw new Error('INVALID_PIN_FORMAT')
-  if (!/^[1-9]\d*$/.test(input.amount)) throw new Error('INVALID_PAYMENT_AMOUNT')
+  if (!/^(?:0|[1-9]\d*)$/.test(input.amount)) throw new Error('INVALID_PAYMENT_AMOUNT')
   const verified = await deps.verifyPin({
     pin: input.pin,
     paymentId: input.paymentId,

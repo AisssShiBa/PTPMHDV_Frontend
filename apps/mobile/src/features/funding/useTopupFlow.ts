@@ -127,13 +127,15 @@ export function useTopupFlow({
     }
   }, [api, clearPollTimer, onApproved])
 
+  const isRecordTerminal = Boolean(record && isTopupTerminal(record.status))
+
   // Poll only while app is in foreground and topupId is non-terminal.
   useEffect(() => {
     if (!topupId || !isForeground) {
       clearPollTimer()
       return
     }
-    if (record && isTopupTerminal(record.status)) {
+    if (isRecordTerminal) {
       clearPollTimer()
       return
     }
@@ -156,7 +158,7 @@ export function useTopupFlow({
       cancelled = true
       clearPollTimer()
     }
-  }, [clearPollTimer, fetchTopupStatus, isForeground, phase, pollIntervalMs, record, topupId])
+  }, [clearPollTimer, fetchTopupStatus, isForeground, isRecordTerminal, phase, pollIntervalMs, topupId])
 
   const startTopup = useCallback(async (rawAmount: string): Promise<boolean> => {
     setErrorMessage('')

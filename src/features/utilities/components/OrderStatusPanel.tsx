@@ -72,6 +72,22 @@ const panelDescription = (status: UtilityOrderView['status']): string => {
   return 'FinVault đang tự động cập nhật trạng thái đơn hàng từ nhà cung cấp.'
 }
 
+function resolveFinalAmount(order: Pick<UtilityOrderView, 'amount' | 'discountAmount' | 'finalAmount'>): string {
+  if (order.finalAmount && /^\d+$/.test(order.finalAmount.replace(/\.00$/, ''))) {
+    return order.finalAmount.replace(/\.00$/, '')
+  }
+  const base = order.amount.replace(/\.00$/, '')
+  const discount = (order.discountAmount ?? '0').replace(/\.00$/, '')
+  if (/^\d+$/.test(base) && /^\d+$/.test(discount)) {
+    const baseBig = BigInt(base)
+    const discountBig = BigInt(discount)
+    if (discountBig > 0n) {
+      return (baseBig > discountBig ? baseBig - discountBig : 0n).toString()
+    }
+  }
+  return base
+}
+
 export function OrderStatusPanel({
   order,
   onReset,
@@ -82,6 +98,10 @@ export function OrderStatusPanel({
   const failure = failureReasonMessage(order.failureReason)
   const isFailure = order.status === 'FAILED' || order.status === 'REFUND_FAILED'
   const waitingForProvider = order.status === 'PROVIDER_PENDING' && slowPolling
+  const effectiveFinalAmount = resolveFinalAmount(order)
+  const hasDiscount =
+    Boolean(order.voucherCode) ||
+    effectiveFinalAmount !== order.amount.replace(/\.00$/, '')
 
   return (
     <div className="mx-auto max-w-2xl animate-in zoom-in-95 duration-200">
@@ -145,12 +165,10 @@ export function OrderStatusPanel({
 
           <div className="rounded-2xl border border-border bg-muted/40 px-4 py-3 text-center">
             <span className="block text-xs text-muted-foreground">
-              {order.voucherCode || (order.finalAmount && order.finalAmount !== order.amount)
-                ? 'Số tiền thực trả'
-                : 'Số tiền giao dịch'}
+              {hasDiscount ? 'Số tiền thực trả' : 'Số tiền giao dịch'}
             </span>
             <span className="mt-0.5 block text-3xl font-extrabold text-primary">
-              {formatVnd(order.finalAmount ?? order.amount)}
+              {formatVnd(effectiveFinalAmount)}
             </span>
           </div>
 
@@ -207,7 +225,7 @@ export function OrderStatusPanel({
                 </span>
               </div>
             )}
-            {order.voucherCode || (order.finalAmount && order.finalAmount !== order.amount) ? (
+            {hasDiscount ? (
               <>
                 {order.voucherCode && (
                   <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5">
@@ -230,7 +248,7 @@ export function OrderStatusPanel({
                 <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-2.5">
                   <span className="text-muted-foreground">Thực trả</span>
                   <span className="font-bold text-primary">
-                    {formatVnd(order.finalAmount ?? order.amount)}
+                    {formatVnd(effectiveFinalAmount)}
                   </span>
                 </div>
               </>
