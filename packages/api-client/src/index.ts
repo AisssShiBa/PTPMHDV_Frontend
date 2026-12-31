@@ -118,6 +118,9 @@ const localizedMessages: Record<string, string> = {
   RESET_CODE_INVALID: 'Mã xác nhận không đúng. Vui lòng kiểm tra lại email.',
   RESET_CODE_EXPIRED: 'Mã xác nhận đã hết hạn hoặc không tồn tại. Vui lòng yêu cầu mã mới.',
   RESET_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã xác nhận quá nhiều lần. Vui lòng yêu cầu mã mới.',
+  EMAIL_CODE_INVALID: 'Mã OTP xác nhận không đúng. Vui lòng kiểm tra lại Gmail.',
+  EMAIL_CODE_EXPIRED: 'Mã OTP đã hết hạn hoặc chưa được gửi. Vui lòng gửi lại mã mới.',
+  EMAIL_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã OTP quá nhiều lần. Vui lòng gửi lại mã mới.',
   SIGNUP_TOKEN_EXPIRED: 'Liên kết xác nhận tài khoản đã hết hạn hoặc đã được sử dụng. Vui lòng đăng ký lại.',
   EMAIL_DELIVERY_FAILED: 'Không thể gửi email xác nhận lúc này. Vui lòng thử lại sau.',
   TRANSACTION_TOKEN_EXPIRED: 'Phiên xác thực giao dịch đã hết hạn. Vui lòng nhập lại mã PIN.',
@@ -553,6 +556,25 @@ export function createApiClient({
     async signUp<T = unknown>(payload: Record<string, unknown>): Promise<T> {
       try {
         const response = await http.post<ApiResponse<T>>('/auth/signup', payload)
+        return unwrap(response.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async verifySignUpEmail<T = unknown>(
+      payload: { email: string; code: string },
+      signal?: AbortSignal
+    ): Promise<T> {
+      try {
+        const response = await http.post<ApiResponse<T>>(
+          '/auth/signup/verify',
+          {
+            email: payload.email.trim().toLowerCase(),
+            code: payload.code.trim().toUpperCase()
+          },
+          { signal }
+        )
         return unwrap(response.data)
       } catch (err) {
         if (axios.isAxiosError(err)) throw normalizeAxiosError(err)

@@ -14,7 +14,7 @@ import {
   type RegistrationValues,
 } from './registration'
 
-import type { SignUpResponse } from './auth.api'
+import { authApi, type SignUpResponse } from './auth.api'
 
 type RegisterScreenProps = {
   onSubmit: (payload: RegistrationPayload) => Promise<SignUpResponse | void>
@@ -62,8 +62,12 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
   const [serverErrors, setServerErrors] = useState<Partial<Record<keyof RegistrationValues, string>>>({})
   const [pendingEmail, setPendingEmail] = useState<string | null>(null)
   const [lastPayload, setLastPayload] = useState<RegistrationPayload | null>(null)
+  const [otpCode, setOtpCode] = useState('')
+  const [otpError, setOtpError] = useState('')
+  const [verifyingOtp, setVerifyingOtp] = useState(false)
   const [registeredUsername, setRegisteredUsername] = useState<string | null>(null)
   const pendingRef = useRef(false)
+  const verifyingRef = useRef(false)
   const activeRef = useRef(true)
   const clientErrors = attempted ? validateRegistration(values) : {}
   const errors = { ...clientErrors, ...serverErrors }
@@ -103,6 +107,8 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
         if (result && result.pendingVerification) {
           setPendingEmail(result.email || payload.email)
           setLastPayload(payload)
+          setOtpCode('')
+          setOtpError('')
           setErrorMessage('')
         } else {
           setValues({ ...emptyRegistrationValues })
@@ -128,6 +134,38 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
     } finally {
       pendingRef.current = false
       if (activeRef.current) setPending(false)
+    }
+  }
+
+  const submitOtp = async () => {
+    if (verifyingRef.current || !pendingEmail) return
+    const normalizedCode = otpCode.trim().toUpperCase()
+    if (!/^[A-Za-z0-9]{6}$/.test(normalizedCode)) {
+      setOtpError('Mã OTP phải gồm đúng 6 ký tự chữ và số.')
+      return
+    }
+    verifyingRef.current = true
+    setVerifyingOtp(true)
+    setOtpError('')
+    Keyboard.dismiss()
+    try {
+      await authApi.verifySignUpEmail({ email: pendingEmail, code: normalizedCode })
+      if (activeRef.current) {
+        const doneUsername = lastPayload?.username ?? ''
+        setValues({ ...emptyRegistrationValues })
+        setAttempted(false)
+        setPendingEmail(null)
+        setLastPayload(null)
+        setOtpCode('')
+        setRegisteredUsername(doneUsername)
+      }
+    } catch (error) {
+      if (activeRef.current) {
+        setOtpError(formatError(error))
+      }
+    } finally {
+      verifyingRef.current = false
+      if (activeRef.current) setVerifyingOtp(false)
     }
   }
 
@@ -160,25 +198,64 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
         </View>
 
         {pendingEmail !== null ? (
-          <View style={styles.success}>
-            <Text accessibilityRole="header" style={styles.title}>Kiểm tra hộp thư Gmail</Text>
-            <Text accessibilityLiveRegion="polite" style={styles.body}>
-              Chúng tôi đã gửi email xác nhận tới {pendingEmail}. Vui lòng mở Gmail và bấm nút "Xác nhận tài khoản" để hoàn tất tạo ví FinVault (liên kết có hiệu lực trong 15 phút).
-            </Text>
+          <View style={styles.form}>
+            <View style={styles.heading}>
+              <Text accessibilityRole="header" style={styles.title}>Nhập mã OTP từ Gmail</Text>
+              <Text accessibilityLiveRegion="polite" style={styles.body}>
+                Chúng tôi đã gửi mã OTP gồm 6 ký tự (chữ và số) tới {pendingEmail}. Nhập mã bên dưới để hoàn tất tạo tài khoản.
+              </Text>
+            </View>
+            {otpError ? (
+              <View style={styles.errorBanner}>
+                <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.errorText}>
+                  {otpError}
+                </Text>
+              </View>
+            ) : null}
+            <TextField
+              label="Mã OTP (6 ký tự chữ & số)"
+              value={otpCode}
+              onChangeText={(value) => {
+                setOtpCode(value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6))
+                if (otpError) setOtpError('')
+              }}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={6}
+              placeholder="Ví dụ: A7K9M2"
+              disabled={verifyingOtp || pending}
+              error={otpError || undefined}
+              returnKeyType="go"
+              onSubmitEditing={() => void submitOtp()}
+              testID="register-otp-input"
+            />
+            <Button
+              label="Xác nhận & Tạo tài khoản"
+              loading={verifyingOtp}
+              loadingLabel="Đang xác nhận…"
+              disabled={pending}
+              onPress={() => void submitOtp()}
+              testID="register-otp-submit"
+            />
             {lastPayload ? (
               <Button
-                label="Gửi lại email xác nhận"
+                label="Gửi lại mã OTP"
                 variant="secondary"
                 loading={pending}
                 loadingLabel="Đang gửi lại…"
+                disabled={verifyingOtp}
                 onPress={() => void sendPayload(lastPayload)}
               />
             ) : null}
             <Button
-              label="Đến màn đăng nhập"
-              disabled={pending}
-              onPress={() => onBack(lastPayload?.username)}
-              testID="register-pending-login"
+              label="Quay lại chỉnh sửa thông tin"
+              variant="secondary"
+              disabled={pending || verifyingOtp}
+              onPress={() => {
+                setPendingEmail(null)
+                setOtpCode('')
+                setOtpError('')
+              }}
             />
           </View>
         ) : registeredUsername !== null ? (

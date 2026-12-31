@@ -25,6 +25,9 @@ const messages: Record<string, string> = {
   RESET_CODE_INVALID: 'Mã xác nhận không đúng. Vui lòng kiểm tra lại email.',
   RESET_CODE_EXPIRED: 'Mã xác nhận đã hết hạn hoặc không tồn tại. Vui lòng yêu cầu mã mới.',
   RESET_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã xác nhận quá nhiều lần. Vui lòng yêu cầu mã mới.',
+  EMAIL_CODE_INVALID: 'Mã OTP xác nhận không đúng. Vui lòng kiểm tra lại Gmail.',
+  EMAIL_CODE_EXPIRED: 'Mã OTP đã hết hạn hoặc chưa được gửi. Vui lòng gửi lại mã mới.',
+  EMAIL_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã OTP quá nhiều lần. Vui lòng gửi lại mã mới.',
   SIGNUP_TOKEN_EXPIRED: 'Liên kết xác nhận tài khoản đã hết hạn hoặc đã được sử dụng. Vui lòng đăng ký lại.',
   EMAIL_DELIVERY_FAILED: 'Không thể gửi email xác nhận lúc này. Vui lòng thử lại sau.',
 }

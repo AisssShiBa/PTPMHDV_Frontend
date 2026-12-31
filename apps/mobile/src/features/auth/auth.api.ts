@@ -35,6 +35,9 @@ export const authApi = {
     const res = await api.auth.signUp<SignUpResponse>(payload)
     return res ?? {}
   },
+  async verifySignUpEmail(payload: { email: string; code: string }): Promise<void> {
+    await api.auth.verifySignUpEmail(payload)
+  },
   async forgotPassword(email: string): Promise<{ sent: boolean; expiresInSeconds: number }> {
     return api.auth.forgotPassword({ email })
   },
