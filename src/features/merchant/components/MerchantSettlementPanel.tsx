@@ -51,6 +51,7 @@ export function MerchantSettlementPanel({
   const settlementsQuery = useQuery(merchantQueries.settlements(owner, merchantId))
 
   const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [withdrawStep, setWithdrawStep] = useState<'form' | 'pin'>('form')
   const [destinationType, setDestinationType] = useState<'PERSONAL_WALLET' | 'BANK_ACCOUNT'>('PERSONAL_WALLET')
   const [selectedBank, setSelectedBank] = useState('Vietcombank')
   const [withdrawBankAccount, setWithdrawBankAccount] = useState('')
@@ -72,6 +73,7 @@ export function MerchantSettlementPanel({
     onSuccess: async (res) => {
       toast.success(`Đã rút ${formatVnd(res.settlement.netAmount)} tới ${res.settlement.destination}`)
       setWithdrawOpen(false)
+      setWithdrawStep('form')
       setAmount('')
       setPin('')
       setFormError('')
@@ -88,7 +90,7 @@ export function MerchantSettlementPanel({
   const bankAccount = summary?.bankAccount ?? defaultBankAccount ?? null
   const history = summary?.history ?? []
 
-  const handleWithdrawSubmit = (e: React.FormEvent) => {
+  const handleContinueToPin = (e: React.FormEvent) => {
     e.preventDefault()
     setFormError('')
     const cleanAmount = amount.trim()
@@ -110,12 +112,19 @@ export function MerchantSettlementPanel({
         return
       }
     }
+    setPin('')
+    setWithdrawStep('pin')
+  }
+
+  const handleConfirmPinSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setFormError('')
     if (!/^\d{6}$/.test(pin)) {
       setFormError('Mã PIN giao dịch phải gồm đúng 6 chữ số.')
       return
     }
     withdrawMutation.mutate({
-      amount: cleanAmount,
+      amount: amount.trim(),
       destinationType,
       ...(destinationType === 'BANK_ACCOUNT'
         ? { bankName: selectedBank, bankAccount: withdrawBankAccount.trim() }
@@ -154,6 +163,7 @@ export function MerchantSettlementPanel({
             onClick={() => {
               setFormError('')
               setPin('')
+              setWithdrawStep('form')
               setWithdrawBankAccount(bankAccount ?? '')
               setAmount(availableBigInt > 0n ? availableBigInt.toString() : '')
               setWithdrawOpen(true)
@@ -198,143 +208,202 @@ export function MerchantSettlementPanel({
         </div>
       )}
 
-      {/* Modal Rút tiền */}
-      <Dialog open={withdrawOpen} onOpenChange={setWithdrawOpen}>
+      {/* Modal Rút tiền (Bước 1: Thông tin -> Bước 2: Nhập PIN xác nhận) */}
+      <Dialog
+        open={withdrawOpen}
+        onOpenChange={(next) => {
+          if (!withdrawMutation.isPending) {
+            setWithdrawOpen(next)
+            if (!next) {
+              setWithdrawStep('form')
+              setPin('')
+              setFormError('')
+            }
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Rút tiền từ Ví Merchant</DialogTitle>
+            <DialogTitle>
+              {withdrawStep === 'form' ? 'Rút tiền từ Ví Merchant' : 'Xác thực mã PIN giao dịch'}
+            </DialogTitle>
             <DialogDescription>
-              Số dư khả dụng: <strong>{formatVnd(availableStr)}</strong>. Xác thực bằng mã PIN giao dịch 6 chữ số.
+              {withdrawStep === 'form' ? (
+                <>Số dư khả dụng: <strong>{formatVnd(availableStr)}</strong>. Chọn đích nhận và nhập số tiền muốn rút.</>
+              ) : (
+                'Nhập mã PIN giao dịch 6 chữ số để xác nhận chuyển tiền.'
+              )}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleWithdrawSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label className="text-xs font-semibold">Chọn đích nhận tiền</Label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDestinationType('PERSONAL_WALLET')}
-                  className={`rounded-xl border p-3 text-left text-xs transition-colors cursor-pointer ${
-                    destinationType === 'PERSONAL_WALLET'
-                      ? 'border-primary bg-primary/10 text-foreground'
-                      : 'border-border bg-background text-muted-foreground hover:border-primary/40'
-                  }`}
-                >
-                  <Wallet className="mb-1.5 h-4 w-4 text-primary" />
-                  <p className="font-semibold text-foreground">Ví cá nhân FinVault</p>
-                  <p className="text-[11px]">Tức thì · Miễn phí</p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDestinationType('BANK_ACCOUNT')}
-                  className={`rounded-xl border p-3 text-left text-xs transition-colors cursor-pointer ${
-                    destinationType === 'BANK_ACCOUNT'
-                      ? 'border-primary bg-primary/10 text-foreground'
-                      : 'border-border bg-background text-muted-foreground hover:border-primary/40'
-                  }`}
-                >
-                  <Building2 className="mb-1.5 h-4 w-4 text-emerald-600" />
-                  <p className="font-semibold text-foreground">Ngân hàng (Napas 24/7)</p>
-                  <p className="truncate text-[11px]">Chọn ngân hàng &amp; STK</p>
-                </button>
-              </div>
-            </div>
 
-            {destinationType === 'BANK_ACCOUNT' && (
-              <div className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="merchant-withdraw-bank" className="text-xs font-semibold">
-                    Chọn ngân hàng
-                  </Label>
-                  <select
-                    id="merchant-withdraw-bank"
-                    value={selectedBank}
-                    onChange={(e) => setSelectedBank(e.target.value)}
-                    disabled={withdrawMutation.isPending}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          {withdrawStep === 'form' ? (
+            <form onSubmit={handleContinueToPin} className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold">Chọn đích nhận tiền</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDestinationType('PERSONAL_WALLET')}
+                    className={`rounded-xl border p-3 text-left text-xs transition-colors cursor-pointer ${
+                      destinationType === 'PERSONAL_WALLET'
+                        ? 'border-primary bg-primary/10 text-foreground'
+                        : 'border-border bg-background text-muted-foreground hover:border-primary/40'
+                    }`}
                   >
-                    {VIETNAM_BANKS.map((bank) => (
-                      <option key={bank.bin} value={bank.shortName}>
-                        {bank.shortName} — {bank.name}
-                      </option>
-                    ))}
-                  </select>
+                    <Wallet className="mb-1.5 h-4 w-4 text-primary" />
+                    <p className="font-semibold text-foreground">Ví cá nhân FinVault</p>
+                    <p className="text-[11px]">Tức thì · Miễn phí</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDestinationType('BANK_ACCOUNT')}
+                    className={`rounded-xl border p-3 text-left text-xs transition-colors cursor-pointer ${
+                      destinationType === 'BANK_ACCOUNT'
+                        ? 'border-primary bg-primary/10 text-foreground'
+                        : 'border-border bg-background text-muted-foreground hover:border-primary/40'
+                    }`}
+                  >
+                    <Building2 className="mb-1.5 h-4 w-4 text-emerald-600" />
+                    <p className="font-semibold text-foreground">Ngân hàng (Napas 24/7)</p>
+                    <p className="truncate text-[11px]">Chọn ngân hàng &amp; STK</p>
+                  </button>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="merchant-withdraw-stk" className="text-xs font-semibold">
-                    Số tài khoản ngân hàng
+              </div>
+
+              {destinationType === 'BANK_ACCOUNT' && (
+                <div className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="merchant-withdraw-bank" className="text-xs font-semibold">
+                      Chọn ngân hàng
+                    </Label>
+                    <select
+                      id="merchant-withdraw-bank"
+                      value={selectedBank}
+                      onChange={(e) => setSelectedBank(e.target.value)}
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    >
+                      {VIETNAM_BANKS.map((bank) => (
+                        <option key={bank.bin} value={bank.shortName}>
+                          {bank.shortName} — {bank.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="merchant-withdraw-stk" className="text-xs font-semibold">
+                      Số tài khoản ngân hàng
+                    </Label>
+                    <Input
+                      id="merchant-withdraw-stk"
+                      inputMode="numeric"
+                      placeholder="Nhập số tài khoản nhận tiền"
+                      value={withdrawBankAccount}
+                      onChange={(e) => setWithdrawBankAccount(e.target.value.replace(/\s+/g, ''))}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="merchant-withdraw-amount" className="text-xs font-semibold">
+                    Số tiền muốn rút (VND)
                   </Label>
-                  <Input
-                    id="merchant-withdraw-stk"
-                    inputMode="numeric"
-                    placeholder="Nhập số tài khoản nhận tiền"
-                    value={withdrawBankAccount}
-                    onChange={(e) => setWithdrawBankAccount(e.target.value.replace(/\s+/g, ''))}
-                    disabled={withdrawMutation.isPending}
-                  />
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-primary hover:underline"
+                    onClick={() => setAmount(availableBigInt.toString())}
+                  >
+                    Rút toàn bộ
+                  </button>
+                </div>
+                <Input
+                  id="merchant-withdraw-amount"
+                  inputMode="numeric"
+                  placeholder="Tối thiểu 10.000"
+                  value={amount}
+                  onChange={(e) => setAmount(onlyDigits(e.target.value, 12))}
+                />
+              </div>
+
+              {formError && (
+                <p role="alert" className="text-xs font-medium text-destructive">
+                  {formError}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
+                <Button type="button" variant="ghost" onClick={() => setWithdrawOpen(false)}>
+                  Hủy
+                </Button>
+                <Button type="submit">
+                  Rút tiền
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleConfirmPinSubmit} className="space-y-4">
+              <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5 text-xs space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Đích nhận</span>
+                  <span className="font-semibold text-foreground">
+                    {destinationType === 'PERSONAL_WALLET'
+                      ? 'Ví cá nhân FinVault'
+                      : `${selectedBank} · ${withdrawBankAccount.trim()}`}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Số tiền rút</span>
+                  <span className="text-sm font-bold text-primary">{formatVnd(amount)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Phí giao dịch</span>
+                  <span className="font-medium text-emerald-600">0 ₫</span>
                 </div>
               </div>
-            )}
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="merchant-withdraw-amount" className="text-xs font-semibold">
-                  Số tiền muốn rút (VND)
+              <div className="space-y-1.5">
+                <Label htmlFor="merchant-withdraw-pin" className="text-xs font-semibold">
+                  Mã PIN giao dịch (6 chữ số)
                 </Label>
-                <button
-                  type="button"
-                  className="text-xs font-medium text-primary hover:underline"
-                  onClick={() => setAmount(availableBigInt.toString())}
-                >
-                  Rút toàn bộ
-                </button>
+                <Input
+                  id="merchant-withdraw-pin"
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  autoFocus
+                  placeholder="Nhập 6 chữ số mã PIN"
+                  value={pin}
+                  onChange={(e) => setPin(onlyDigits(e.target.value, 6))}
+                  disabled={withdrawMutation.isPending}
+                />
               </div>
-              <Input
-                id="merchant-withdraw-amount"
-                inputMode="numeric"
-                placeholder="Tối thiểu 10.000"
-                value={amount}
-                onChange={(e) => setAmount(onlyDigits(e.target.value, 12))}
-                disabled={withdrawMutation.isPending}
-              />
-            </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="merchant-withdraw-pin" className="text-xs font-semibold">
-                Mã PIN giao dịch (6 chữ số)
-              </Label>
-              <Input
-                id="merchant-withdraw-pin"
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                placeholder="Nhập 6 chữ số mã PIN"
-                value={pin}
-                onChange={(e) => setPin(onlyDigits(e.target.value, 6))}
-                disabled={withdrawMutation.isPending}
-              />
-            </div>
+              {formError && (
+                <p role="alert" className="text-xs font-medium text-destructive">
+                  {formError}
+                </p>
+              )}
 
-            {formError && (
-              <p role="alert" className="text-xs font-medium text-destructive">
-                {formError}
-              </p>
-            )}
-
-            <div className="flex justify-end gap-2 pt-1">
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={withdrawMutation.isPending}
-                onClick={() => setWithdrawOpen(false)}
-              >
-                Hủy
-              </Button>
-              <Button type="submit" loading={withdrawMutation.isPending}>
-                Xác nhận rút tiền
-              </Button>
-            </div>
-          </form>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={withdrawMutation.isPending}
+                  onClick={() => {
+                    setWithdrawStep('form')
+                    setPin('')
+                    setFormError('')
+                  }}
+                >
+                  Quay lại
+                </Button>
+                <Button type="submit" loading={withdrawMutation.isPending}>
+                  Xác nhận chuyển tiền
+                </Button>
+              </div>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
     </section>

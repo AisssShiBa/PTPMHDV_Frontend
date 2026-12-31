@@ -53,6 +53,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
   const [settlements, setSettlements] = useState<MerchantSettlementSummary | null>(null)
   const [showCreateOutlet, setShowCreateOutlet] = useState(false)
   const [showWithdraw, setShowWithdraw] = useState(false)
+  const [withdrawStep, setWithdrawStep] = useState<'form' | 'pin'>('form')
   const [withdrawDest, setWithdrawDest] = useState<'PERSONAL_WALLET' | 'BANK_ACCOUNT'>('PERSONAL_WALLET')
   const [withdrawBankName, setWithdrawBankName] = useState<string>('Vietcombank')
   const [withdrawBankAccount, setWithdrawBankAccount] = useState('')
@@ -149,8 +150,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
     }
   }
 
-  const handleWithdraw = async () => {
-    if (!merchant) return
+  const handleContinueWithdrawToPin = () => {
     const cleanAmount = withdrawAmount.trim()
     if (!/^[1-9]\d{0,11}$/.test(cleanAmount) || BigInt(cleanAmount) < 10_000n) {
       setError('Số tiền rút tối thiểu là 10.000 ₫')
@@ -160,6 +160,14 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
       setError('Vui lòng nhập số tài khoản ngân hàng (tối thiểu 6 ký tự)')
       return
     }
+    setError(null)
+    setWithdrawPin('')
+    setWithdrawStep('pin')
+  }
+
+  const handleWithdraw = async () => {
+    if (!merchant) return
+    const cleanAmount = withdrawAmount.trim()
     if (!/^\d{6}$/.test(withdrawPin)) {
       setError('Mã PIN giao dịch phải gồm đúng 6 chữ số')
       return
@@ -177,6 +185,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
         pin: withdrawPin,
       })
       setShowWithdraw(false)
+      setWithdrawStep('form')
       setWithdrawAmount('')
       setWithdrawPin('')
       setNotice(`Đã rút ${Number(res.settlement.netAmount).toLocaleString('vi-VN')} ₫ tới ${res.settlement.destination}`)
@@ -272,6 +281,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
                   onPress={() => {
                     setError(null)
                     setWithdrawPin('')
+                    setWithdrawStep('form')
                     setWithdrawBankAccount(settlements?.bankAccount || merchant.bankAccount || '')
                     const avail = String(wallet?.availableBalance ?? wallet?.balance ?? '0').replace(/\.0+$/, '')
                     setWithdrawAmount(/^[1-9]\d*$/.test(avail) ? avail : '')
@@ -301,88 +311,131 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
               <Modal
                 visible={showWithdraw}
                 animationType="slide"
-                onRequestClose={() => { if (!busy) setShowWithdraw(false) }}
+                onRequestClose={() => { if (!busy) { setShowWithdraw(false); setWithdrawStep('form') } }}
               >
                 <Screen
                   header={
                     <ScreenHeader
-                      title="Rút tiền Ví Merchant"
-                      onBack={() => { if (!busy) setShowWithdraw(false) }}
+                      title={withdrawStep === 'form' ? 'Rút tiền Ví Merchant' : 'Xác thực mã PIN'}
+                      onBack={() => {
+                        if (busy) return
+                        if (withdrawStep === 'pin') {
+                          setWithdrawStep('form')
+                          setWithdrawPin('')
+                          setError(null)
+                        } else {
+                          setShowWithdraw(false)
+                        }
+                      }}
                       badge={false}
                     />
                   }
                 >
-                  <View style={styles.card}>
-                    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-                    <Text style={styles.bold}>Chọn đích nhận tiền</Text>
-                    <Button
-                      label={withdrawDest === 'PERSONAL_WALLET' ? '✓ Ví cá nhân FinVault (Tức thì · 0đ)' : 'Ví cá nhân FinVault (Tức thì · 0đ)'}
-                      variant={withdrawDest === 'PERSONAL_WALLET' ? 'primary' : 'secondary'}
-                      onPress={() => setWithdrawDest('PERSONAL_WALLET')}
-                    />
-                    <Button
-                      label={withdrawDest === 'BANK_ACCOUNT' ? '✓ Tài khoản ngân hàng (Napas 24/7)' : 'Tài khoản ngân hàng (Napas 24/7)'}
-                      variant={withdrawDest === 'BANK_ACCOUNT' ? 'primary' : 'secondary'}
-                      onPress={() => setWithdrawDest('BANK_ACCOUNT')}
-                    />
-                    {withdrawDest === 'BANK_ACCOUNT' ? (
-                      <View style={{ gap: spacing.xs }}>
-                        <Text style={styles.bold}>Chọn ngân hàng</Text>
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-                          {MOBILE_BANKS.map((bank) => {
-                            const active = withdrawBankName === bank
-                            return (
-                              <Pressable
-                                key={bank}
-                                onPress={() => setWithdrawBankName(bank)}
-                                style={[
-                                  styles.bankChip,
-                                  active && styles.bankChipActive,
-                                ]}
-                              >
-                                <Text style={[styles.bankChipText, active && styles.bankChipTextActive]}>
-                                  {bank}
-                                </Text>
-                              </Pressable>
-                            )
-                          })}
-                        </ScrollView>
-                        <TextField
-                          label="Số tài khoản ngân hàng"
-                          keyboardType="number-pad"
-                          value={withdrawBankAccount}
-                          onChangeText={(val) => setWithdrawBankAccount(val.replace(/\s+/g, ''))}
-                          placeholder="Nhập số tài khoản nhận tiền"
-                          disabled={busy}
-                        />
+                  {withdrawStep === 'form' ? (
+                    <View style={styles.card}>
+                      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+                      <Text style={styles.bold}>Chọn đích nhận tiền</Text>
+                      <Button
+                        label={withdrawDest === 'PERSONAL_WALLET' ? '✓ Ví cá nhân FinVault (Tức thì · 0đ)' : 'Ví cá nhân FinVault (Tức thì · 0đ)'}
+                        variant={withdrawDest === 'PERSONAL_WALLET' ? 'primary' : 'secondary'}
+                        onPress={() => setWithdrawDest('PERSONAL_WALLET')}
+                      />
+                      <Button
+                        label={withdrawDest === 'BANK_ACCOUNT' ? '✓ Tài khoản ngân hàng (Napas 24/7)' : 'Tài khoản ngân hàng (Napas 24/7)'}
+                        variant={withdrawDest === 'BANK_ACCOUNT' ? 'primary' : 'secondary'}
+                        onPress={() => setWithdrawDest('BANK_ACCOUNT')}
+                      />
+                      {withdrawDest === 'BANK_ACCOUNT' ? (
+                        <View style={{ gap: spacing.xs }}>
+                          <Text style={styles.bold}>Chọn ngân hàng</Text>
+                          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
+                            {MOBILE_BANKS.map((bank) => {
+                              const active = withdrawBankName === bank
+                              return (
+                                <Pressable
+                                  key={bank}
+                                  onPress={() => setWithdrawBankName(bank)}
+                                  style={[
+                                    styles.bankChip,
+                                    active && styles.bankChipActive,
+                                  ]}
+                                >
+                                  <Text style={[styles.bankChipText, active && styles.bankChipTextActive]}>
+                                    {bank}
+                                  </Text>
+                                </Pressable>
+                              )
+                            })}
+                          </ScrollView>
+                          <TextField
+                            label="Số tài khoản ngân hàng"
+                            keyboardType="number-pad"
+                            value={withdrawBankAccount}
+                            onChangeText={(val) => setWithdrawBankAccount(val.replace(/\s+/g, ''))}
+                            placeholder="Nhập số tài khoản nhận tiền"
+                          />
+                        </View>
+                      ) : null}
+                      <TextField
+                        label="Số tiền muốn rút (VND)"
+                        keyboardType="number-pad"
+                        value={withdrawAmount}
+                        onChangeText={(val) => setWithdrawAmount(val.replace(/\D/g, '').slice(0, 12))}
+                        placeholder="Tối thiểu 10.000"
+                      />
+                      <Button
+                        label="Rút tiền"
+                        onPress={handleContinueWithdrawToPin}
+                      />
+                      <Button label="Hủy" variant="secondary" onPress={() => setShowWithdraw(false)} />
+                    </View>
+                  ) : (
+                    <View style={styles.card}>
+                      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+                      <View style={styles.qrBox}>
+                        <Text style={styles.muted}>
+                          Đích nhận:{' '}
+                          <Text style={styles.bold}>
+                            {withdrawDest === 'PERSONAL_WALLET'
+                              ? 'Ví cá nhân FinVault'
+                              : `${withdrawBankName} · ${withdrawBankAccount.trim()}`}
+                          </Text>
+                        </Text>
+                        <Text style={styles.muted}>
+                          Số tiền rút:{' '}
+                          <Text style={styles.bold}>
+                            {Number(withdrawAmount || 0).toLocaleString('vi-VN')} ₫
+                          </Text>
+                        </Text>
                       </View>
-                    ) : null}
-                    <TextField
-                      label="Số tiền muốn rút (VND)"
-                      keyboardType="number-pad"
-                      value={withdrawAmount}
-                      onChangeText={(val) => setWithdrawAmount(val.replace(/\D/g, '').slice(0, 12))}
-                      placeholder="Tối thiểu 10.000"
-                      disabled={busy}
-                    />
-                    <TextField
-                      label="Mã PIN giao dịch (6 chữ số)"
-                      keyboardType="number-pad"
-                      maxLength={6}
-                      password
-                      value={withdrawPin}
-                      onChangeText={(val) => setWithdrawPin(val.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="Nhập 6 chữ số mã PIN"
-                      disabled={busy}
-                    />
-                    <Button
-                      label="Xác nhận rút tiền"
-                      loading={busy}
-                      loadingLabel="Đang xử lý…"
-                      onPress={() => void handleWithdraw()}
-                    />
-                    <Button label="Hủy" variant="secondary" disabled={busy} onPress={() => setShowWithdraw(false)} />
-                  </View>
+                      <TextField
+                        label="Mã PIN giao dịch (6 chữ số)"
+                        keyboardType="number-pad"
+                        maxLength={6}
+                        password
+                        value={withdrawPin}
+                        onChangeText={(val) => setWithdrawPin(val.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="Nhập 6 chữ số mã PIN"
+                        disabled={busy}
+                      />
+                      <Button
+                        label="Xác nhận chuyển tiền"
+                        loading={busy}
+                        loadingLabel="Đang xử lý…"
+                        onPress={() => void handleWithdraw()}
+                      />
+                      <Button
+                        label="Quay lại"
+                        variant="secondary"
+                        disabled={busy}
+                        onPress={() => {
+                          setWithdrawStep('form')
+                          setWithdrawPin('')
+                          setError(null)
+                        }}
+                      />
+                    </View>
+                  )}
                 </Screen>
               </Modal>
 

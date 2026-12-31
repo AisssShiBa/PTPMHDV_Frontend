@@ -664,7 +664,14 @@ function PinModalSession({
                     }}
                     autoFocus={index === 0}
                     aria-label={`Chữ số PIN ${index + 1}`}
-                    type={showPin ? 'text' : 'password'}
+                    type="text"
+                    name={`finvault-pin-digit-${index}`}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    data-lpignore="true"
+                    data-1p-ignore="true"
                     inputMode="numeric"
                     maxLength={1}
                     value={digit}
@@ -672,7 +679,9 @@ function PinModalSession({
                     onChange={(e) => handleDigitChange(index, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(index, e)}
                     onPaste={handlePaste}
-                    className={`w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl border bg-surface-container-lowest text-foreground outline-none transition-all duration-150 ${
+                    className={`w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl border bg-surface-container-lowest outline-none transition-all duration-150 ${
+                      showPin ? 'text-foreground' : 'text-transparent caret-primary'
+                    } ${
                       digit
                         ? 'border-primary ring-2 ring-primary/15'
                         : 'border-input focus:border-primary focus:ring-2 focus:ring-primary/20'
