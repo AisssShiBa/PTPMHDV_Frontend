@@ -188,42 +188,6 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
     }
   }
 
-  const handleToggleAutoSettle = async () => {
-    if (!merchant || !settlements) return
-    setBusy(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const updated = await mobileMerchantApi.updateSettlementConfig(merchant.id, {
-        autoSettleEnabled: !settlements.autoSettleEnabled,
-      })
-      setSettlements(updated)
-      setNotice(updated.autoSettleEnabled ? 'Đã bật đối soát tự động (T+1)' : 'Đã tắt đối soát tự động (T+1)')
-    } catch (e) {
-      setError(extractMerchantError(e, 'Không cập nhật được cấu hình T+1'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handleRunTPlusOne = async () => {
-    if (!merchant) return
-    setBusy(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const res = await mobileMerchantApi.runTPlusOne(merchant.id)
-      if (res.settlement) {
-        setNotice(`Đã đối soát T+1 ${Number(res.settlement.netAmount).toLocaleString('vi-VN')} ₫ về ${res.settlement.destination}`)
-      }
-      await load()
-    } catch (e) {
-      setError(extractMerchantError(e, 'Không thể chạy đối soát T+1'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const handleShowQr = async (outlet: Outlet) => {
     if (!merchant) return
     setBusy(true)
@@ -303,7 +267,7 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
                   {wallet ? `${Number(wallet.availableBalance ?? wallet.balance).toLocaleString('vi-VN')} ${wallet.currency || 'VND'}` : 'Chưa có dữ liệu'}
                 </Text>
                 <Button
-                  label="Rút tiền nhanh (Instant Settlement)"
+                  label="Rút tiền nhanh"
                   disabled={busy}
                   onPress={() => {
                     setError(null)
@@ -314,37 +278,14 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
                     setShowWithdraw(true)
                   }}
                 />
-              </View>
-
-              <View style={styles.card}>
-                <Text style={styles.sectionTitle}>Đối soát tự động (T+1)</Text>
-                <Text style={styles.muted}>
-                  Cuối ngày ({String(settlements?.autoSettleHour ?? 23).padStart(2, '0')}:59) tự chuyển toàn bộ doanh thu về STK ngân hàng liên kết ({settlements?.bankAccount || merchant.bankAccount || 'Chưa liên kết'}).
-                </Text>
-                <Button
-                  label={settlements?.autoSettleEnabled !== false ? 'Đối soát T+1: Đang bật (Bấm để tắt)' : 'Đối soát T+1: Đang tắt (Bấm để bật)'}
-                  variant="secondary"
-                  disabled={busy}
-                  onPress={() => void handleToggleAutoSettle()}
-                />
-                <Button
-                  label="Chạy đối soát T+1 ngay (Mô phỏng)"
-                  variant="secondary"
-                  loading={busy}
-                  onPress={() => void handleRunTPlusOne()}
-                />
                 {settlements && settlements.history.length > 0 ? (
                   <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
-                    <Text style={styles.bold}>Lịch sử rút &amp; đối soát gần đây</Text>
+                    <Text style={styles.bold}>Lịch sử rút tiền gần đây</Text>
                     {settlements.history.slice(0, 5).map((item) => (
                       <View key={item.id} style={styles.rowItem}>
                         <View style={styles.rowInfo}>
                           <Text style={styles.bold}>
-                            {item.mode === 'INSTANT_WALLET'
-                              ? 'Rút về ví cá nhân'
-                              : item.mode === 'INSTANT_BANK'
-                                ? 'Rút về ngân hàng'
-                                : 'Đối soát T+1'}
+                            {item.mode === 'INSTANT_WALLET' ? 'Rút về ví cá nhân' : 'Rút về ngân hàng'}
                           </Text>
                           <Text style={styles.muted}>{item.destination}</Text>
                         </View>
