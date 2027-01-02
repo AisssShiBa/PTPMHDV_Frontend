@@ -264,6 +264,24 @@ export const authApi = {
   },
 
   /**
+   * 12b. Quên mã PIN: gửi OTP 6 ký tự về email tài khoản
+   * Endpoint: POST /api/auth/pin/forgot
+   */
+  async forgotPin(): Promise<{ message: string }> {
+    const res = await api.post<ApiResponse<{ message: string }>>('/auth/pin/forgot')
+    return unwrap(res.data)
+  },
+
+  /**
+   * 12c. Đặt lại mã PIN bằng mã OTP email
+   * Endpoint: POST /api/auth/pin/reset
+   */
+  async resetPin(payload: { otp: string; newPin: string; confirmNewPin: string }): Promise<{ message: string }> {
+    const res = await api.post<ApiResponse<{ message: string }>>('/auth/pin/reset', payload)
+    return unwrap(res.data)
+  },
+
+  /**
    * 13. Yêu cầu gửi mã xác nhận 6 ký tự về email để đặt lại mật khẩu
    * Endpoint: POST /api/auth/forgot-password
    */

@@ -69,6 +69,19 @@ export function parseScannedQrPayload(rawData: string | null | undefined): QrSca
   if (trimmed.startsWith('{')) {
     try {
       const parsed = JSON.parse(trimmed) as Record<string, unknown>
+      if (parsed && typeof parsed === 'object' && parsed.kind === 'TRAVEL_TICKET') {
+        const bookingCode = typeof parsed.bookingCode === 'string' ? parsed.bookingCode.trim() : ''
+        if (!bookingCode) {
+          return { kind: 'INVALID', reason: 'Mã QR vé điện tử không hợp lệ.' }
+        }
+        return {
+          kind: 'TRAVEL_TICKET',
+          bookingCode,
+          ...(typeof parsed.operator === 'string' && parsed.operator.trim() ? { operator: parsed.operator.trim() } : {}),
+          ...(typeof parsed.route === 'string' && parsed.route.trim() ? { route: parsed.route.trim() } : {}),
+          ...(typeof parsed.departDate === 'string' && parsed.departDate.trim() ? { departDate: parsed.departDate.trim() } : {}),
+        }
+      }
       if (parsed && typeof parsed === 'object' && parsed.kind === 'P2P_TRANSFER') {
         const recipient = typeof parsed.recipient === 'string' ? parsed.recipient.trim() : ''
         if (!recipient) {

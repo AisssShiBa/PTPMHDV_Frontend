@@ -351,6 +351,62 @@ function LiveQrScreen({
     )
   }
 
+  if (scanner.phase.step === 'TRAVEL_TICKET_READY') {
+    const ticket = scanner.phase
+    return (
+      <Screen
+        scrollable={false}
+        padded={false}
+        avoidKeyboard={false}
+        style={local.cameraScreen}
+        statusBarStyle="light-content"
+        contentContainerStyle={local.fill}
+      >
+        <View style={local.darkHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại"
+            onPress={scanner.resetScanner}
+            style={local.iconButton}
+          >
+            <X size={20} color={colors.primaryForeground} />
+          </Pressable>
+          <Text style={local.cameraTitle}>Kiểm tra vé điện tử</Text>
+          <View style={local.iconButton} />
+        </View>
+        <View style={local.webBackground}>
+          <QrCode size={140} color={colors.textMuted} opacity={0.15} />
+        </View>
+        <View style={local.webSheet}>
+          <View style={local.handle} />
+          <View style={[s.avatar, liveStyles.successCircle]}>
+            <CircleCheck size={30} color={colors.success} />
+          </View>
+          <Text style={local.webTitle}>Vé điện tử hợp lệ</Text>
+          <Text style={local.description}>
+            Mã đặt chỗ: {ticket.bookingCode}
+            {ticket.operator ? `\n${ticket.operator}` : ''}
+            {ticket.route ? `\n${ticket.route}` : ''}
+            {ticket.departDate ? ` · ${ticket.departDate}` : ''}
+          </Text>
+          <Button
+            style={local.webAction}
+            label="Quét mã khác"
+            onPress={scanner.resetScanner}
+          />
+          {onReturnToWallet ? (
+            <Button
+              style={local.webAction}
+              label="Về Ví"
+              variant="secondary"
+              onPress={onReturnToWallet}
+            />
+          ) : null}
+        </View>
+      </Screen>
+    )
+  }
+
   if (scanner.phase.step === 'P2P_READY') {
     const p2p = scanner.phase
     return (
