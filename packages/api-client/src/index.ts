@@ -222,7 +222,7 @@ function isAuthRequest(url?: string): boolean {
   try {
     path = new URL(url, 'http://finvault.local').pathname
   } catch { /* Use the original path for an unparseable URL. */ }
-  return path.startsWith('/auth/') && !path.startsWith('/auth/pin/')
+  return path.startsWith('/auth/') && !path.startsWith('/auth/pin/') && path !== '/auth/change-password'
 }
 
 function platformSession(session: SessionData, platform: Platform): SessionData {

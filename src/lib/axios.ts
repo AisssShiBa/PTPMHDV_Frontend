@@ -41,7 +41,7 @@ api.interceptors.response.use(
       !original ||
       original.fundingNoReplay ||
       original.signal?.aborted ||
-      original.url?.startsWith('/auth/') ||
+      (original.url?.startsWith('/auth/') && !original.url.startsWith('/auth/pin/') && original.url !== '/auth/change-password') ||
       error.response?.status !== 401 ||
       original._retried
     ) {
