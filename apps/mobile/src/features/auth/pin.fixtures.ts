@@ -7,9 +7,9 @@ export const pinFixture: PinStatus = { hasPin: true, isLocked: false, remainingL
 export const pinOriginRows: Record<PinOrigin, readonly { label: string; value: string }[]> = {
   qr: [{ label: 'Loại giao dịch', value: 'Thanh toán QR' }, { label: 'Người nhận', value: 'Highlands · Bàn 12' }, { label: 'Số tiền thanh toán', value: '65.000 ₫' }],
   payment: [{ label: 'Loại giao dịch', value: 'Chuyển tiền cá nhân' }, { label: 'Người nhận', value: 'TRẦN V** BÌNH' }, { label: 'Số tiền thanh toán', value: '60.000 ₫' }],
-  cashout: [{ label: 'Loại giao dịch', value: 'Rút tiền mô phỏng' }, { label: 'Nơi nhận', value: 'SimBank •••• 5678' }, { label: 'Số tiền rút', value: '500.000 ₫' }],
+  cashout: [{ label: 'Loại giao dịch', value: 'Rút tiền' }, { label: 'Nơi nhận', value: 'SimBank •••• 5678' }, { label: 'Số tiền rút', value: '500.000 ₫' }],
   telco: [{ label: 'Loại giao dịch', value: 'Nạp điện thoại' }, { label: 'Mệnh giá', value: '50.000 ₫' }, { label: 'Số tiền thanh toán', value: '48.500 ₫' }],
-  bill: [{ label: 'Loại giao dịch', value: 'Hóa đơn EVN (mô phỏng)' }, { label: 'Số tiền thanh toán', value: '352.000 ₫' }],
+  bill: [{ label: 'Loại giao dịch', value: 'Hóa đơn EVN' }, { label: 'Số tiền thanh toán', value: '352.000 ₫' }],
 }
 
 export const pinPages: Record<PinView, ScaffoldPage> = {

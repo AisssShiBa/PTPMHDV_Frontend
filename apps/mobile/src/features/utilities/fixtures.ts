@@ -8,7 +8,7 @@ export const utilitiesFixture: UtilitySnapshot = { orderId: 'aaaaaaaa-aaaa-4aaa-
 export const utilitiesPages: Record<UtilitiesView, ScaffoldPage> = {
   "travel": {
     "title": "Đặt vé Tàu, Xe & Xem phim",
-    "description": "Đặt vé mô phỏng: chọn tuyến, chọn ghế trực tiếp và áp dụng mã ưu đãi.",
+    "description": "Đặt vé: chọn tuyến, chọn ghế trực tiếp và áp dụng mã ưu đãi.",
     "fields": [],
     "rows": [
       {
@@ -20,7 +20,7 @@ export const utilitiesPages: Record<UtilitiesView, ScaffoldPage> = {
   },
   "phone": {
     "title": "Nạp điện thoại",
-    "description": "Nhà mạng mô phỏng. Khung chọn mệnh giá và xác nhận.",
+    "description": "Nhà mạng. Khung chọn mệnh giá và xác nhận.",
     "fields": [
       {
         "id": "phone",
@@ -53,7 +53,7 @@ export const utilitiesPages: Record<UtilitiesView, ScaffoldPage> = {
   },
   "bill": {
     "title": "Thanh toán hóa đơn",
-    "description": "Nhà cung cấp và hóa đơn mô phỏng.",
+    "description": "Nhà cung cấp và hóa đơn.",
     "fields": [
       {
         "id": "provider",
@@ -90,7 +90,7 @@ export const utilitiesPages: Record<UtilitiesView, ScaffoldPage> = {
   }
 }
 
-export const billResultRows = [{ label: 'Nhà cung cấp mẫu', value: 'EVN (mô phỏng)' }, { label: 'Số tiền hóa đơn mẫu', value: '352.000 ₫' }, { label: 'Trạng thái mẫu', value: 'Chờ xác nhận' }]
+export const billResultRows = [{ label: 'Nhà cung cấp mẫu', value: 'EVN' }, { label: 'Số tiền hóa đơn mẫu', value: '352.000 ₫' }, { label: 'Trạng thái mẫu', value: 'Chờ xác nhận' }]
 
 export const utilitiesViews = [
   {
@@ -111,7 +111,7 @@ export const utilitiesUi = {
   available: '1.250.000 ₫',
   billAmount: '352.000 ₫',
   phoneStates: [
-    { value: 'ready', label: 'Sẵn sàng', title: 'Nạp điện thoại mô phỏng', message: 'Chọn số điện thoại và mệnh giá để xem giao diện.', tone: 'neutral' },
+    { value: 'ready', label: 'Sẵn sàng', title: 'Nạp điện thoại', message: 'Chọn số điện thoại và mệnh giá để xem giao diện.', tone: 'neutral' },
     { value: 'phone', label: 'Sai số điện thoại', title: 'Số điện thoại chưa hợp lệ', message: 'Hỗ trợ số di động Việt Nam dạng 0… hoặc +84… (mẫu).', tone: 'error' },
     { value: 'balance', label: 'Thiếu số dư', title: 'Số dư khả dụng không đủ', message: 'Số tiền thực trả vượt số dư khả dụng (kịch bản mẫu).', tone: 'warning' },
     { value: 'limit', label: 'Vượt hạn mức', title: 'Vượt hạn mức ngày', message: 'Cần kiểm tra hạn mức khi kết nối nghiệp vụ thật.', tone: 'warning' },
@@ -128,7 +128,7 @@ export const utilitiesUi = {
   carriers: [{ value: 'viettel', label: 'Viettel' }, { value: 'mobi', label: 'Mobifone' }, { value: 'vina', label: 'Vinaphone' }],
   amounts: ['10000', '20000', '50000', '100000', '200000', '500000'].map((value) => ({ value, label: formatVnd(value) })),
   providers: [{ value: 'EVN', label: 'Điện' }, { value: 'WATER', label: 'Nước' }, { value: 'INTERNET', label: 'Internet' }],
-  billRows: [{ label: 'Khách hàng', value: 'NGUYỄN VĂN AN (Mô phỏng)' }, { label: 'Địa chỉ', value: '124 Nguyễn Huệ, P. Bến Nghé, Q.1' }, { label: 'Nhà cung cấp', value: 'Điện lực TP.HCM (EVN Mô phỏng)' }, { label: 'Kỳ hóa đơn', value: 'Tháng 11/2026' }, { label: 'Số tiền cần thanh toán', value: '352.000 ₫' }],
+  billRows: [{ label: 'Khách hàng', value: 'NGUYỄN VĂN AN' }, { label: 'Địa chỉ', value: '124 Nguyễn Huệ, P. Bến Nghé, Q.1' }, { label: 'Nhà cung cấp', value: 'Điện lực TP.HCM (EVN)' }, { label: 'Kỳ hóa đơn', value: 'Tháng 11/2026' }, { label: 'Số tiền cần thanh toán', value: '352.000 ₫' }],
   billStates: [
     { value: 'due', label: 'Cần thanh toán', title: 'Hóa đơn mẫu cần thanh toán', message: 'Thông tin minh họa, không phải kết quả tra cứu mã bạn vừa nhập.', tone: 'neutral' },
     { value: 'none', label: 'Không nợ', title: 'Không có hóa đơn cần trả', message: 'Trạng thái kỳ cước không có khoản cần thanh toán (mẫu).', tone: 'success' },

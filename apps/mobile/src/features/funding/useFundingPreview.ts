@@ -10,6 +10,6 @@ export function useFundingPreview(view: FundingView) {
     ...model, ui: fundingUi,
     page: view === 'topup-result' ? { ...model.page, rows: fundingUi.topupReceipt } : model.page,
     // TODO(api): replace this UI-only callback with the owning feature's status query.
-    onCheckStatus: () => Alert.alert('Bản mô phỏng', 'Chức năng tra cứu giao dịch thật chưa được kết nối.'),
+    onCheckStatus: () => Alert.alert('Bản', 'Chức năng tra cứu giao dịch thật chưa được kết nối.'),
   }
 }

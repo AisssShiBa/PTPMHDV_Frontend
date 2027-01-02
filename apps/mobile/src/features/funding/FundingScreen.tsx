@@ -14,7 +14,7 @@ import type { FundingView } from './types'
 export function FundingScreen({ view, ...navigation }: { view: FundingView } & ScaffoldNavigation) {
   const model = useFundingPreview(view)
   return (
-    <PreviewLayout model={model} navigation={navigation} showActions operation={view === 'topup' || view === 'cashout'} title={view === 'cashout-result' ? 'Lệnh rút tiền mô phỏng' : model.page.title} actionLabel={view === 'topup' ? 'Tiếp tục với VNPAY Sandbox' : 'Xác nhận và nhập PIN'} actionDisabled={Boolean(model.draft.formState && model.draft.formState !== 'ready')} footer={view.includes('result') ? <><Button label={view === 'cashout-result' ? 'Kiểm tra trạng thái lệnh rút' : 'Kiểm tra trạng thái'} onPress={model.onCheckStatus} /><Button label="Về trang chủ" variant="secondary" onPress={navigation.actions?.find((action) => action.label.includes('Về Ví'))?.onPress ?? navigation.onBack} /></> : undefined} scenarios={[
+    <PreviewLayout model={model} navigation={navigation} showActions operation={view === 'topup' || view === 'cashout'} title={view === 'cashout-result' ? 'Lệnh rút tiền' : model.page.title} actionLabel={view === 'topup' ? 'Tiếp tục với VNPAY Sandbox' : 'Xác nhận và nhập PIN'} actionDisabled={Boolean(model.draft.formState && model.draft.formState !== 'ready')} footer={view.includes('result') ? <><Button label={view === 'cashout-result' ? 'Kiểm tra trạng thái lệnh rút' : 'Kiểm tra trạng thái'} onPress={model.onCheckStatus} /><Button label="Về trang chủ" variant="secondary" onPress={navigation.actions?.find((action) => action.label.includes('Về Ví'))?.onPress ?? navigation.onBack} /></> : undefined} scenarios={[
       { field: 'formState', label: 'Nhập tiền', options: model.ui.formStates },
       { field: 'resultVariant', label: 'Kết quả', options: view === 'topup-result' ? model.ui.topupResults : model.ui.cashoutResults },
     ]}>
@@ -29,17 +29,17 @@ type FundingModel = ReturnType<typeof useFundingPreview>
 function CashoutReceipt({ model }: { model: FundingModel }) {
   const selected = model.ui.cashoutResults.find((item) => item.value === model.draft.resultVariant)?.value ?? 'creating'
   const balances = Object.entries(model.ui.payoutBalances).find(([key]) => key === selected)?.[1]
-  return <><PayoutProgress model={model} /><PreviewCard title="Biến động số dư & hạch toán ví"><PreviewRows rows={balances} /></PreviewCard><PreviewCard title="Chi tiết lệnh rút mô phỏng"><PreviewRows rows={model.ui.cashoutReceipt} /></PreviewCard></>
+  return <><PayoutProgress model={model} /><PreviewCard title="Biến động số dư & hạch toán ví"><PreviewRows rows={balances} /></PreviewCard><PreviewCard title="Chi tiết lệnh rút"><PreviewRows rows={model.ui.cashoutReceipt} /></PreviewCard></>
 }
 
 function FundingForm({ model, cashout }: { model: FundingModel; cashout: boolean }) {
   const initial = { ...model.ui.initial, amount: cashout ? model.ui.cashoutAmount : model.ui.initial.amount }
   return (
     <>
-      {cashout ? <View style={s.warningCard}><Text style={s.caption}>Chức năng mô phỏng cho đồ án học tập. Không liên kết ngân hàng thật và không chuyển tiền thật.</Text></View> : null}
+      {cashout ? <View style={s.warningCard}><Text style={s.caption}>Giao dịch rút tiền về tài khoản ngân hàng liên kết.</Text></View> : null}
       <View style={s.source}><Wallet size={22} color={colors.primary} /><View style={s.grow}><Text style={s.caption}>Số dư khả dụng ví</Text><Text style={s.strong}>{model.ui.available}</Text></View><Text style={s.badge}>Ví cá nhân</Text></View>
       <PreviewScenario model={model} variants={cashout ? model.ui.formStates : model.ui.formStates.filter((item) => item.value !== 'balance')} field="formState" />
-      {cashout ? <View style={s.compact}><View style={s.row}><Text style={s.section}>Tài khoản nhận</Text><Text style={s.badge}>Mô phỏng</Text></View><View style={s.source}><Landmark size={24} color={colors.primary} /><View style={s.grow}><Text style={s.strong}>Ngân hàng Thử nghiệm SimBank</Text><Text style={s.caption}>{model.ui.initial.destination}</Text></View><CircleCheck size={18} color={colors.primary} /></View></View> : null}
+      {cashout ? <View style={s.compact}><View style={s.row}><Text style={s.section}>Tài khoản nhận</Text><Text style={s.badge}></Text></View><View style={s.source}><Landmark size={24} color={colors.primary} /><View style={s.grow}><Text style={s.strong}>Ngân hàng Thử nghiệm SimBank</Text><Text style={s.caption}>{model.ui.initial.destination}</Text></View><CircleCheck size={18} color={colors.primary} /></View></View> : null}
       <View style={s.column}>
         <AmountField centered label={cashout ? 'Số tiền rút (VND)' : 'Số tiền cần nạp (VND)'} hint={cashout ? 'Miễn phí thử nghiệm' : '10.000–100.000.000 ₫'} value={model.draft.amount ?? initial.amount} onChange={(value) => model.setField('amount', value)} />
         <PreviewChoices options={cashout ? model.ui.cashoutAmounts : model.ui.topupAmounts} value={model.draft.amount ?? initial.amount} onChange={(value) => model.setField('amount', value)} />

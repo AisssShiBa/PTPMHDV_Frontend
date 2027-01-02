@@ -609,7 +609,12 @@ function SignedInFeature({ route, navigation }: NativeStackScreenProps<MobileSta
 
 type PendingPaymentPin = { request: PaymentPinRequest; handlers: PaymentPinHandlers }
 
-const liveTopupApi = { createTopup: api.topups.create, getTopup: api.topups.getById, listTopups: api.topups.list }
+const liveTopupApi = {
+  createTopup: (amount: string, idempotencyKey: string, signal?: AbortSignal, provider?: 'vnpay' | 'payos') =>
+    api.topups.create(amount, idempotencyKey, signal, provider),
+  getTopup: api.topups.getById,
+  listTopups: api.topups.list,
+}
 const liveCashOutApi = { createCashOut: api.cashout.create, getCashOut: api.cashout.getById, confirmCashOut: api.cashout.confirm }
 const fundingBrowser = { openUrl: (url: string) => Linking.openURL(url) }
 

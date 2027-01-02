@@ -126,7 +126,7 @@ export function SignInScreen({
           <Text style={styles.brandName}>FinVault</Text>
           <Text style={styles.muted}>Ví điện tử cá nhân</Text>
           <Pressable style={styles.simulationBadge} onLongPress={__DEV__ ? onPreview : undefined}>
-            <Text style={styles.simulationText}>Đồ án mô phỏng ví điện tử</Text>
+            <Text style={styles.simulationText}>FinVault · Ví điện tử</Text>
           </Pressable>
         </View>
 
@@ -242,7 +242,7 @@ export function SignInScreen({
       </View>
       <View style={styles.footer}>
         <Text style={styles.footerText}>
-          FinVault là đồ án học tập mô phỏng ví điện tử, không phải dịch vụ tài chính thật.
+          FinVault · Ví điện tử
         </Text>
       </View>
 

@@ -5,7 +5,7 @@ import type { FundingView, FundingSnapshot } from './types'
 
 export const fundingFixture: FundingSnapshot = {
   topup: { id: '66666666-6666-4666-8666-666666666666', amount: '100000', code: 'DEMO-TOPUP-001', status: 'PENDING', expiresAt: '2026-11-27T04:00:00Z' },
-  cashout: { id: '77777777-7777-4777-8777-777777777777', amount: '500000', destination: 'SimBank •••• 5678 (mô phỏng)', status: 'PAYOUT_PENDING', failureReason: null },
+  cashout: { id: '77777777-7777-4777-8777-777777777777', amount: '500000', destination: 'SimBank •••• 5678', status: 'PAYOUT_PENDING', failureReason: null },
 }
 
 export const fundingPages: Record<FundingView, ScaffoldPage> = {
@@ -43,7 +43,7 @@ export const fundingPages: Record<FundingView, ScaffoldPage> = {
     "action": "Kiểm tra trạng thái nạp"
   },
   "cashout": {
-    "title": "Rút tiền mô phỏng",
+    "title": "Rút tiền",
     "description": "Khung tạo yêu cầu rút tới nơi nhận thử nghiệm.",
     "fields": [
       {
@@ -53,7 +53,7 @@ export const fundingPages: Record<FundingView, ScaffoldPage> = {
       },
       {
         "id": "destination",
-        "label": "Nơi nhận mô phỏng",
+        "label": "Nơi nhận",
         "placeholder": "SimBank / thông tin nhận thử nghiệm"
       }
     ],
@@ -70,7 +70,7 @@ export const fundingPages: Record<FundingView, ScaffoldPage> = {
       },
       {
         "label": "Nơi nhận",
-        "value": "SimBank •••• 5678 (mô phỏng)"
+        "value": "SimBank •••• 5678"
       },
       {
         "label": "Trạng thái mẫu",
@@ -125,7 +125,7 @@ export const fundingUi = {
   source: [{ label: 'Ví FinVault cá nhân', value: '1.250.000 ₫ khả dụng (mẫu)' }],
   topupAmounts: ['50000', '100000', '500000', '2000000', '10000000'].map((value) => ({ value, label: formatVnd(value) })),
   cashoutAmounts: ['100000', '200000', '500000', '1000000'].map((value) => ({ value, label: formatVnd(value) })),
-  payoutSteps: ['Tạo yêu cầu rút', 'Tạm giữ tiền trong ví', 'Chờ chi trả mô phỏng', 'Quyết toán hoặc giải tỏa'],
+  payoutSteps: ['Tạo yêu cầu rút', 'Tạm giữ tiền trong ví', 'Chờ chi trả', 'Quyết toán hoặc giải tỏa'],
   topupResults: [
     { value: 'pending', label: 'Chờ xác nhận', title: 'Đang chờ xác nhận nạp tiền', message: 'Quay về từ cổng thanh toán chưa chứng minh tiền đã vào ví.', tone: 'warning', amount: '100.000 ₫' },
     { value: 'success', label: 'Thành công', title: 'Nạp tiền thành công', message: 'Biên nhận nạp VNPAY Sandbox minh họa.', tone: 'success', amount: '+100.000 ₫' },
@@ -133,9 +133,9 @@ export const fundingUi = {
     { value: 'expired', label: 'Hết hạn', title: 'Yêu cầu nạp đã hết hạn', message: 'Kiểm tra trạng thái yêu cầu trước khi tạo một yêu cầu khác.', tone: 'neutral', amount: '100.000 ₫' },
   ] satisfies PreviewVariant[],
   cashoutResults: [
-    { value: 'creating', label: 'Tạo lệnh', title: 'Đang tạo yêu cầu rút', message: 'Màn minh họa khởi tạo lệnh rút tiền mô phỏng.', tone: 'neutral', amount: '500.000 ₫' },
+    { value: 'creating', label: 'Tạo lệnh', title: 'Đang tạo yêu cầu rút', message: 'Màn minh họa khởi tạo lệnh rút tiền.', tone: 'neutral', amount: '500.000 ₫' },
     { value: 'held', label: 'Giữ tiền', title: 'Đang tạm giữ tiền', message: 'Khoản giữ khác với bút toán trừ tiền đã ghi sổ.', tone: 'warning', amount: '500.000 ₫' },
-    { value: 'pending', label: 'Chờ chi trả', title: 'Chờ chi trả mô phỏng', message: 'Giữ nguyên mã yêu cầu khi kiểm tra trạng thái.', tone: 'warning', amount: '500.000 ₫' },
+    { value: 'pending', label: 'Chờ chi trả', title: 'Chờ chi trả', message: 'Giữ nguyên mã yêu cầu khi kiểm tra trạng thái.', tone: 'warning', amount: '500.000 ₫' },
     { value: 'success', label: 'Thành công', title: 'Rút tiền thành công', message: 'Kết quả quyết toán minh họa, không chuyển tiền ngân hàng thật.', tone: 'success', amount: '−500.000 ₫' },
     { value: 'released', label: 'Giải tỏa', title: 'Rút thất bại · Giải tỏa khoản giữ', message: 'Giải tỏa tiền giữ không đồng nghĩa với hoàn một bút toán đã ghi sổ.', tone: 'error', amount: '500.000 ₫' },
   ] satisfies PreviewVariant[],

@@ -84,7 +84,8 @@ const defaultProfileApi: ProfileApiPort = {
   getByAuth: (authUserId, signal) => sharedApi.users.getByAuth(authUserId, signal),
   updateProfile: (authUserId, payload, signal) => sharedApi.users.updateProfile(authUserId, payload, signal),
   getMyKyc: (signal) => sharedApi.users.getMyKyc(signal),
-  submitKyc: (body, signal) => sharedApi.users.submitKyc(body, signal)
+  submitKyc: (body, signal) => sharedApi.users.submitKyc(body, signal),
+  getKycDocument: (authUserId, signal) => sharedApi.users.getKycDocument(authUserId, signal)
 }
 
 export function ProfileScreen({ view, api, picker, authUserId, ...navigation }: ProfileScreenProps) {
@@ -601,7 +602,7 @@ function LiveProfileScreen({
       ) : null}
 
       <Text style={liveStyles.disclaimer}>
-        FinVault • Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật
+        FinVault · Ví điện tử
       </Text>
     </Screen>
   )

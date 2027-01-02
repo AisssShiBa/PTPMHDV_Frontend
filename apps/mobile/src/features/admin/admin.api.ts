@@ -68,6 +68,43 @@ export type AdminTopupItem = {
   createdAt?: string
 }
 
+export type AdminVoucherItem = {
+  id: string
+  code: string
+  title: string
+  discountType: 'FIXED' | 'PERCENT'
+  discountValue: string
+  maxDiscountAmount?: string | null
+  minOrderAmount: string
+  totalQuota: number
+  usedCount: number
+  status: 'ACTIVE' | 'PAUSED' | string
+  endAt: string
+}
+
+export type CreateAdminVoucherInput = {
+  code: string
+  title: string
+  discountType: 'FIXED' | 'PERCENT'
+  discountValue: string
+  maxDiscountAmount?: string | null
+  minOrderAmount?: string
+  applicableTypes?: string[]
+  totalQuota: number
+  perUserLimit?: number
+  startAt: string
+  endAt: string
+}
+
+export type AdminReconciliationReport = {
+  id: number
+  mode?: string
+  status: string
+  totalWallets?: number
+  anomalyCount?: number
+  createdAt: string
+}
+
 type ApiEnvelope<T> = {
   success: boolean
   data: T
@@ -158,5 +195,41 @@ export const mobileAdminApi = {
       reason: reason.trim() || 'Từ chối bởi Admin',
     })
     unwrap(res.data)
+  },
+
+  async getVouchers(status?: string): Promise<AdminVoucherItem[]> {
+    const res = await api.http.get<ApiEnvelope<AdminVoucherItem[]>>('/admin/vouchers', {
+      params: { status: status || undefined },
+    })
+    return unwrap(res.data)
+  },
+
+  async createVoucher(payload: CreateAdminVoucherInput): Promise<AdminVoucherItem> {
+    const res = await api.http.post<ApiEnvelope<AdminVoucherItem>>('/admin/vouchers', payload)
+    return unwrap(res.data)
+  },
+
+  async updateVoucherStatus(id: string, status: 'ACTIVE' | 'PAUSED'): Promise<AdminVoucherItem> {
+    const res = await api.http.patch<ApiEnvelope<AdminVoucherItem>>(
+      `/admin/vouchers/${encodeURIComponent(id)}/status`,
+      { status },
+    )
+    return unwrap(res.data)
+  },
+
+  async getReconciliationReports(): Promise<AdminReconciliationReport[]> {
+    const res = await api.http.get<
+      ApiEnvelope<{ items?: AdminReconciliationReport[]; content?: AdminReconciliationReport[] } | AdminReconciliationReport[]>
+    >('/admin/reconciliation/reports', { params: { page: 1, limit: 10 } })
+    const data = unwrap(res.data)
+    if (Array.isArray(data)) return data
+    return data.items ?? data.content ?? []
+  },
+
+  async runReconciliation(mode: 'quick' | 'full'): Promise<AdminReconciliationReport> {
+    const res = await api.http.post<ApiEnvelope<AdminReconciliationReport>>('/admin/reconciliation/run', null, {
+      params: { mode },
+    })
+    return unwrap(res.data)
   },
 }

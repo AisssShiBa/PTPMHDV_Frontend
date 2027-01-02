@@ -193,7 +193,7 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
             <Text style={[styles.backText, pending && styles.disabledText]}>Quay lại</Text>
           </Pressable>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>Đồ án mô phỏng</Text>
+            <Text style={styles.badgeText}>FinVault</Text>
           </View>
         </View>
 
@@ -434,7 +434,7 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
       </View>
       <View style={styles.footer}>
         <Text style={styles.footerText}>
-          FinVault là đồ án học tập mô phỏng ví điện tử, không phải dịch vụ tài chính thật.
+          FinVault · Ví điện tử
         </Text>
       </View>
     </Screen>

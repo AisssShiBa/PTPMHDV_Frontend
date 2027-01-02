@@ -21,6 +21,7 @@ import type {
   AppForegroundPort,
   ExternalBrowserPort,
   TopupApiPort,
+  TopupProvider,
   TopupRecord,
   TopupStatus
 } from './types'
@@ -106,6 +107,7 @@ export function TopupScreen({
   onApproved
 }: TopupScreenProps) {
   const [amountInput, setAmountInput] = useState('')
+  const [provider, setProvider] = useState<TopupProvider>('vnpay')
   const flow = useTopupFlow({
     api,
     browser,
@@ -175,7 +177,7 @@ export function TopupScreen({
             {flow.phase === 'UNKNOWN' && !flow.topupId ? (
               <Button
                 label="Thử lại yêu cầu nạp tiền"
-                onPress={() => void flow.startTopup(amountInput)}
+                onPress={() => void flow.startTopup(amountInput, provider)}
               />
             ) : null}
 
@@ -212,7 +214,7 @@ export function TopupScreen({
             ) : null}
 
             <Text style={styles.disclaimer}>
-              FinVault • Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật.
+              FinVault · Ví điện tử
             </Text>
           </View>
         }
@@ -339,13 +341,13 @@ export function TopupScreen({
       footer={
         <View style={styles.footer}>
           <Button
-            label="Tiếp tục với VNPAY Sandbox"
+            label={provider === 'payos' ? 'Tiếp tục với PayOS VietQR' : 'Tiếp tục với VNPAY Sandbox'}
             loading={flow.phase === 'CREATING'}
             loadingLabel="Đang tạo yêu cầu nạp tiền..."
             disabled={locked}
-            onPress={() => void flow.startTopup(amountInput)}
+            onPress={() => void flow.startTopup(amountInput, provider)}
           />
-          <Text style={styles.disclaimer}>FinVault • Đồ án mô phỏng ví điện tử</Text>
+          <Text style={styles.disclaimer}>FinVault · Ví điện tử</Text>
         </View>
       }
     >
@@ -414,13 +416,43 @@ export function TopupScreen({
         </Text>
       </View>
 
-      {/* Payment Method Card (VNPAY Sandbox) */}
+      {/* Payment Method Card (VNPAY Sandbox / PayOS VietQR) */}
       <View style={styles.card}>
         <View style={styles.rowBetween}>
           <Text style={styles.sectionTitle}>Phương thức nạp tiền</Text>
           <View style={styles.pillBadge}>
-            <Text style={styles.pillBadgeText}>VNPAY Sandbox</Text>
+            <Text style={styles.pillBadgeText}>
+              {provider === 'payos' ? 'PayOS VietQR' : 'VNPAY Sandbox'}
+            </Text>
           </View>
+        </View>
+
+        <View style={styles.presets}>
+          {([
+            { key: 'vnpay', label: 'VNPAY Sandbox' },
+            { key: 'payos', label: 'PayOS VietQR' }
+          ] as const).map((item) => {
+            const active = provider === item.key
+            return (
+              <Pressable
+                key={item.key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active, disabled: locked }}
+                disabled={locked}
+                onPress={() => setProvider(item.key)}
+                style={({ pressed }) => [
+                  styles.presetChip,
+                  active && styles.presetActive,
+                  pressed && !locked && styles.pressed,
+                  locked && styles.disabled
+                ]}
+              >
+                <Text style={[styles.presetText, active && styles.presetTextActive]}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            )
+          })}
         </View>
 
         <View style={styles.methodBox}>
@@ -428,8 +460,14 @@ export function TopupScreen({
             <Landmark size={22} color={colors.primary} />
           </View>
           <View style={styles.grow}>
-            <Text style={styles.methodTitle}>Cổng VNPAY</Text>
-            <Text style={styles.methodSubtitle}>Môi trường thử nghiệm sandbox</Text>
+            <Text style={styles.methodTitle}>
+              {provider === 'payos' ? 'Chuyển khoản VietQR (PayOS)' : 'Cổng VNPAY'}
+            </Text>
+            <Text style={styles.methodSubtitle}>
+              {provider === 'payos'
+                ? 'Quét mã VietQR tự động cộng tiền ví'
+                : 'Môi trường thử nghiệm sandbox'}
+            </Text>
           </View>
           <ShieldCheck size={20} color={colors.primary} />
         </View>
@@ -442,8 +480,9 @@ export function TopupScreen({
         </View>
 
         <Text style={styles.helperText}>
-          Giao dịch nạp tiền diễn ra trên môi trường Sandbox giả lập kết nối ngân hàng/thẻ nội địa
-          để thử nghiệm tính năng nạp ví.
+          {provider === 'payos'
+            ? 'Hệ thống tạo mã VietQR qua PayOS và tự động ghi có vào ví ngay khi nhận được webhook xác nhận.'
+            : 'Giao dịch nạp tiền diễn ra trên môi trường Sandbox giả lập kết nối ngân hàng/thẻ nội địa để thử nghiệm tính năng nạp ví.'}
         </Text>
       </View>
     </Screen>

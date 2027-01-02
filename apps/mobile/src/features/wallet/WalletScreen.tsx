@@ -135,8 +135,8 @@ function WalletOverview({
                 {name ? `Xin chào, ${name}` : model.ui.greeting}
               </Text>
               {isPreview ? (
-                <Pressable onLongPress={() => setInspect(true)} accessibilityLabel="Bản mô phỏng">
-                  <Text style={s.badge}>Mô phỏng</Text>
+                <Pressable onLongPress={() => setInspect(true)} accessibilityLabel="Bản">
+                  <Text style={s.badge}></Text>
                 </Pressable>
               ) : null}
             </View>
@@ -236,7 +236,7 @@ function WalletOverview({
         </View>
         <RecentTransactions model={history} onItemPress={onItemPress} />
 
-        <Text style={s.footer}>FinVault · Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật.</Text>
+        <Text style={s.footer}>FinVault · Ví điện tử</Text>
       </ScrollView>
       <MyQrModal
         visible={myQrOpen}
@@ -436,7 +436,7 @@ function Utility({
         <View style={s.utilityIcon}>
           <Icon size={21} color={colors.primary} strokeWidth={1.7} />
         </View>
-        <Text style={s.badge}>Mô phỏng</Text>
+        <Text style={s.badge}></Text>
       </View>
       <Text style={s.utilityTitle}>{label}</Text>
       <Text style={s.muted}>{caption}</Text>
