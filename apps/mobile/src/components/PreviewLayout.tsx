@@ -30,7 +30,7 @@ export function PreviewLayout({ model, children, navigation = {}, showActions = 
           <Button label="Thử lại bản mẫu" onPress={() => model.setStatus('success')} />
         </View>
       ) : model.status === 'empty' ? <View style={styles.card}><Text style={styles.body}>{model.page.emptyMessage ?? 'Chưa có dữ liệu để hiển thị.'}</Text></View> : children}
-      <Text style={styles.footer}>FinVault · Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật.</Text>
+      <Text style={styles.footer}>FinVault · Ví điện tử</Text>
     </Screen>
   )
 }

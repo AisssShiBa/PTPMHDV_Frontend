@@ -11,7 +11,7 @@ export function ScreenHeader({ title, onBack, onInspect, right, centered = true,
       {onBack ? <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.icon}><ArrowLeft size={20} color={colors.text} strokeWidth={1.8} /></Pressable> : null}
       <View style={[styles.heading, centered && styles.center]}>
         <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, (Boolean(onBack) || title.length > 19) && styles.compactTitle]}>{title}</Text>
-        {badge ? <Pressable accessibilityLabel="Bản mô phỏng" onLongPress={onInspect} delayLongPress={700}><Text style={styles.badge}>Mô phỏng</Text></Pressable> : null}
+        {badge ? <Pressable accessibilityLabel="Bản" onLongPress={onInspect} delayLongPress={700}><Text style={styles.badge}></Text></Pressable> : null}
       </View>
       {right ?? (onBack ? <View style={styles.help}><CircleHelp size={18} color={colors.textMuted} strokeWidth={1.6} /></View> : null)}
     </View>

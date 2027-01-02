@@ -84,7 +84,7 @@ export const qrUi = {
   merchant: { code: 'HLND-HCM-B12', note: 'HLND Bàn 12 · Thanh toán QR', amount: 'Chưa nhập số tiền', fee: '0 ₫ (Miễn phí)', available: '1.250.000 ₫', balanceAfter: 'Tính sau khi nhập số tiền' },
   states: [
     { value: 'ready', label: 'Sẵn sàng', title: 'Đưa mã QR vào khung', message: 'Khung camera minh họa. Chưa mở camera thiết bị.', tone: 'neutral' },
-    { value: 'processing', label: 'Đang đọc', title: 'Đang xử lý mã QR', message: 'Mô phỏng giao diện chống nhận mã lặp.', tone: 'warning' },
+    { value: 'processing', label: 'Đang đọc', title: 'Đang xử lý mã QR', message: 'giao diện chống nhận mã lặp.', tone: 'warning' },
     { value: 'invalid', label: 'Không hợp lệ', title: 'Mã QR không hợp lệ', message: 'Chỉ nhận QR thuộc hệ thống FinVault sau khi được kiểm tra.', tone: 'error' },
     { value: 'expired', label: 'Hết hạn', title: 'Mã QR đã hết hạn', message: 'Yêu cầu mã mới rồi quét lại.', tone: 'warning' },
     { value: 'used', label: 'Đã dùng', title: 'Mã QR đã được sử dụng', message: 'Không tiếp tục xác nhận với mã này.', tone: 'error' },
@@ -96,7 +96,7 @@ export const qrUi = {
   ] satisfies PreviewVariant[],
   confirmations: [
     { value: 'ready', label: 'Sẵn sàng', title: 'Kiểm tra thông tin trước khi xác nhận', message: 'Chỉ xác nhận đăng nhập do chính bạn yêu cầu hoặc đúng điểm thanh toán.', tone: 'neutral' },
-    { value: 'sending', label: 'Đang gửi', title: 'Đang gửi xác nhận', message: 'Mô phỏng trạng thái chờ, không gửi xác nhận thật.', tone: 'warning' },
+    { value: 'sending', label: 'Đang gửi', title: 'Đang gửi xác nhận', message: 'trạng thái chờ, không gửi xác nhận thật.', tone: 'warning' },
     { value: 'expired', label: 'Hết hạn', title: 'Yêu cầu đã hết hạn', message: 'Quét mã mới trước khi tiếp tục.', tone: 'error' },
     { value: 'qr-expired', label: 'QR hết hạn', title: 'Mã QR đã hết hạn', message: 'Yêu cầu QR mới tại điểm thanh toán hoặc trên trang đăng nhập.', tone: 'warning' },
     { value: 'offline', label: 'Lỗi mạng', title: 'Chưa xác định được kết quả xác nhận', message: 'Kiểm tra trạng thái trước khi xác nhận lại.', tone: 'error' },

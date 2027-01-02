@@ -352,7 +352,7 @@ export function TravelBookingSection({
           <View style={styles.card}>
             <View style={s.row}>
               <Text style={styles.sectionTitle}>Chọn chuyến đi</Text>
-              <Text style={s.badge}>Mô phỏng</Text>
+              <Text style={s.badge}></Text>
             </View>
 
             <View style={styles.kindRow}>

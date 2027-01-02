@@ -307,7 +307,7 @@ function LiveQrScreen({
             </>
           )}
           <Text style={s.caption}>
-            FinVault là đồ án học tập mô phỏng ví điện tử, không phải dịch vụ tài chính thật.
+            FinVault · Ví điện tử
           </Text>
         </View>
       </Screen>
@@ -571,7 +571,7 @@ function LiveQrScreen({
       </View>
 
       <Text style={local.darkFooter}>
-        FinVault • Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật
+        FinVault · Ví điện tử
       </Text>
     </Screen>
   )
@@ -617,14 +617,14 @@ function ScanFrame({ model, navigation }: { model: QrModel; navigation: Scaffold
         </View>
         <Text style={local.cameraTitle}>Đưa mã QR vào khung để quét</Text>
         <Text style={local.cameraCaption}>Hỗ trợ QR thanh toán hoặc đăng nhập FinVault Web</Text>
-        <Text style={local.cameraCaption}>Mô phỏng · Camera chưa mở</Text>
+        <Text style={local.cameraCaption}>· Camera chưa mở</Text>
         <PreviewScenario model={model} variants={model.ui.states} />
       </View>
       <View style={local.gallery}>
         <Image size={18} color={colors.primaryForeground} />
         <Text style={local.cameraCaption}>Chọn ảnh QR từ thư viện</Text>
       </View>
-      <Text style={local.darkFooter}>FinVault · Đồ án mô phỏng ví điện tử</Text>
+      <Text style={local.darkFooter}>FinVault · Ví điện tử</Text>
       <PreviewInspector visible={inspect} onClose={() => setInspect(false)} model={model} groups={[{ field: 'previewVariant', label: 'Quét QR', options: model.ui.states }]} actions={navigation.actions} />
     </Screen>
   )
@@ -695,7 +695,7 @@ function WebLoginFrame({ model, navigation }: { model: QrModel; navigation: Scaf
           <X size={20} color={colors.primaryForeground} />
         </Pressable>
         <Text style={local.cameraTitle}>Quét mã QR</Text>
-        <Pressable onLongPress={() => setInspect(true)}><Text style={local.cameraCaption}>MÔ PHỎNG</Text></Pressable>
+        <Pressable onLongPress={() => setInspect(true)}><Text style={local.cameraCaption}></Text></Pressable>
       </View>
       <View style={local.webBackground}><QrCode size={140} color={colors.textMuted} opacity={0.15} /></View>
       <View style={local.webSheet}>
@@ -703,14 +703,14 @@ function WebLoginFrame({ model, navigation }: { model: QrModel; navigation: Scaf
         <View style={s.avatar}>{approved ? <CircleCheck size={30} color={colors.primary} /> : <Monitor size={28} color={colors.primary} />}</View>
         <Text style={local.webTitle}>{approved ? 'Đã tiếp nhận xác nhận' : 'Đăng nhập FinVault Web?'}</Text>
         <Text style={local.description}>Một trình duyệt trên máy tính đang yêu cầu đăng nhập bằng tài khoản {model.page.rows?.[0]?.value}.</Text>
-        <Text style={s.badge}>Yêu cầu mô phỏng</Text>
+        <Text style={s.badge}>Yêu cầu</Text>
         <View style={s.source}>
           <ShieldCheck size={18} color={colors.primary} />
           <Text style={[s.caption, { flex: 1 }]}>Chỉ xác nhận nếu chính bạn đang mở trang đăng nhập trên máy tính.</Text>
         </View>
         <Button style={local.webAction} label={approved ? 'Hoàn tất' : 'Xác nhận đăng nhập'} disabled={state === 'expired' || state === 'sending'} onPress={() => (approved ? navigation.onBack?.() : model.setField('previewVariant', 'approved'))} />
         <Button style={local.webAction} label="Hủy" variant="secondary" onPress={navigation.onBack} />
-        <Text style={s.caption}>FinVault · Đồ án mô phỏng ví điện tử</Text>
+        <Text style={s.caption}>FinVault · Ví điện tử</Text>
       </View>
       <PreviewInspector visible={inspect} onClose={() => setInspect(false)} model={model} groups={[{ field: 'previewVariant', label: 'Xác nhận Web', options: model.ui.confirmations }]} />
     </Screen>

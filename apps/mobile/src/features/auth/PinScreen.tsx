@@ -150,7 +150,7 @@ function LivePinScreen(props: { mode: 'manage'; onCancel: () => void } | (Transa
 
 const pinOriginLabels: Record<PinOrigin, string> = {
   payment: 'Chuyển tiền',
-  cashout: 'Rút tiền mô phỏng',
+  cashout: 'Rút tiền',
   telco: 'Nạp điện thoại',
   bill: 'Thanh toán hóa đơn',
   qr: 'Thanh toán QR',
@@ -162,7 +162,7 @@ function PinManageHeader({ onBack }: { onBack: () => void }) {
       <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.close}>
         <ArrowLeft size={22} color={colors.text} />
       </Pressable>
-      <Text style={styles.stepBadge}>Bản mô phỏng đồ án học tập</Text>
+      <Text style={styles.stepBadge}>FinVault</Text>
       <View style={styles.headerSpacer} />
     </View>
   )
@@ -229,7 +229,7 @@ function PinSheet({ model, visible, onClose, onNext }: { model: PinModel; visibl
             <View style={s.row}>
               <View style={s.grow}>
                 <Text accessibilityRole="header" style={s.section}>Xác thực mã PIN</Text>
-                <Text style={s.caption}>Bảo mật giao dịch FinVault · Mô phỏng</Text>
+                <Text style={s.caption}>Bảo mật giao dịch FinVault</Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel="Đóng bảng PIN" onPress={onClose} style={styles.close}>
                 <X size={18} color={colors.textMuted} />
@@ -241,7 +241,7 @@ function PinSheet({ model, visible, onClose, onNext }: { model: PinModel; visibl
             <PreviewScenario model={model} variants={model.ui.states} field="pinState" />
             <PinPad digits={model.ui.digits} disabled={blocked} label="Xác nhận PIN" onContinue={onNext} />
             <Text style={styles.sheetFooter}>
-              FinVault là đồ án học tập mô phỏng ví điện tử, không phải dịch vụ tài chính thật.
+              FinVault · Ví điện tử
             </Text>
           </ScrollView>
         </SafeAreaView>

@@ -81,19 +81,19 @@ const CASHOUT_STATUS_META: Record<
     tone: 'warning'
   },
   PAYOUT_PENDING: {
-    title: 'Đang chờ ngân hàng mô phỏng đối soát',
+    title: 'Đang chờ ngân hàng đối soát',
     accountingLabel: 'Đang chờ chi trả',
     stepIndex: 2,
     tone: 'warning'
   },
   SUCCEEDED: {
-    title: 'Rút tiền mô phỏng thành công',
+    title: 'Rút tiền thành công',
     accountingLabel: 'Đã trừ ví thành công',
     stepIndex: 3,
     tone: 'success'
   },
   FAILED: {
-    title: 'Rút tiền mô phỏng thất bại',
+    title: 'Rút tiền thất bại',
     accountingLabel: 'Đã giải tỏa tiền tạm giữ',
     stepIndex: 3,
     tone: 'error'
@@ -111,7 +111,7 @@ const ACCOUNTING_STEPS = [
   },
   {
     title: 'Chờ kết quả chi trả',
-    description: 'Phát lệnh giải ngân sang SimBank (Mô phỏng)'
+    description: 'Phát lệnh giải ngân sang ngân hàng'
   },
   {
     title: 'Kết quả quyết toán ví',
@@ -168,7 +168,7 @@ export function CashOutScreen({
       <Screen
         header={
           <ScreenHeader
-            title="Lệnh rút tiền mô phỏng"
+            title="Lệnh rút tiền"
             onBack={onBack ?? onReturnToWallet}
             badge
           />
@@ -203,7 +203,7 @@ export function CashOutScreen({
             ) : null}
 
             <Text style={styles.disclaimer}>
-              FinVault • Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật
+              FinVault · Ví điện tử
             </Text>
           </View>
         }
@@ -223,7 +223,7 @@ export function CashOutScreen({
             <Text style={[styles.statusPillText, { color: toneColors.fg }]}>{meta.title}</Text>
           </View>
           <Text style={styles.heroAmount}>{formatVndAmount(order.amount)}</Text>
-          <Text style={styles.heroSubtitle}>Số tiền yêu cầu rút về ngân hàng mô phỏng</Text>
+          <Text style={styles.heroSubtitle}>Số tiền yêu cầu rút về tài khoản ngân hàng</Text>
         </View>
 
         {flow.errorMessage ? (
@@ -350,7 +350,7 @@ export function CashOutScreen({
 
         {/* Cash-Out Detail Card */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Chi tiết lệnh rút mô phỏng</Text>
+          <Text style={styles.sectionTitle}>Chi tiết lệnh rút</Text>
 
           <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>Mã lệnh rút (Cố định)</Text>
@@ -409,7 +409,7 @@ export function CashOutScreen({
             }}
           />
           <Text style={styles.disclaimer}>
-            FinVault • Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật
+            FinVault · Ví điện tử
           </Text>
         </View>
       }
@@ -418,7 +418,7 @@ export function CashOutScreen({
       <View style={styles.warningBanner}>
         <AlertTriangle size={18} color={colors.warning} />
         <Text style={styles.warningText}>
-          Chức năng mô phỏng cho đồ án học tập FinVault. Không liên kết ngân hàng thật và không
+          Giao dịch rút tiền về tài khoản ngân hàng liên kết.
           chuyển tiền thật.
         </Text>
       </View>
@@ -442,7 +442,7 @@ export function CashOutScreen({
         <View style={styles.rowBetween}>
           <Text style={styles.sectionTitle}>Tài khoản nhận</Text>
           <View style={styles.simBadge}>
-            <Text style={styles.simBadgeText}>Mô phỏng</Text>
+            <Text style={styles.simBadgeText}></Text>
           </View>
         </View>
 
@@ -454,7 +454,7 @@ export function CashOutScreen({
             <Text style={styles.methodTitle}>
               {VIETNAM_BANKS.find((b) => b.bin === selectedBankBin)?.shortName || 'Ngân hàng nhận'}
             </Text>
-            <Text style={styles.methodSubtitle}>Chuyển nhanh Napas 24/7 (Mô phỏng)</Text>
+            <Text style={styles.methodSubtitle}>Chuyển nhanh Napas 24/7</Text>
           </View>
           <CheckCircle2 size={20} color={colors.primary} />
         </View>

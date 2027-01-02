@@ -98,7 +98,7 @@ export const profileUi = {
   kyc: [
     { value: 'draft', label: 'Chưa nộp', title: 'Chuẩn bị hồ sơ KYC', message: 'Cần số giấy tờ và hai ảnh JPEG/PNG, tối đa 5 MiB mỗi ảnh.', tone: 'neutral' },
     { value: 'ready', label: 'Đủ hai ảnh mẫu', title: 'Hồ sơ mẫu sẵn sàng', message: 'Hai ô ảnh bên dưới chỉ là minh họa, chưa tải tệp từ thiết bị.', tone: 'neutral' },
-    { value: 'sending', label: 'Đang gửi', title: 'Đang gửi hồ sơ', message: 'Mô phỏng trạng thái gửi. Không tải ảnh thật.', tone: 'warning' },
+    { value: 'sending', label: 'Đang gửi', title: 'Đang gửi hồ sơ', message: 'trạng thái gửi. Không tải ảnh thật.', tone: 'warning' },
     { value: 'pending', label: 'Chờ duyệt', title: 'Hồ sơ đang chờ duyệt', message: 'Quản trị viên xem xét hồ sơ. Chưa có thời gian duyệt được cam kết.', tone: 'warning' },
     { value: 'rejected', label: 'Từ chối', title: 'Hồ sơ bị từ chối', message: 'Lý do mẫu: ảnh mặt sau bị lóa. Chuẩn bị ảnh rõ hơn trước khi nộp lại.', tone: 'error' },
     { value: 'approved', label: 'Đã duyệt', title: 'Hồ sơ đã được duyệt', message: 'Trạng thái minh họa sau phê duyệt; chưa thay đổi cấp tài khoản thật.', tone: 'success' },
