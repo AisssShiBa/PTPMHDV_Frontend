@@ -14,6 +14,7 @@ import type {
   ExternalBrowserPort,
   TopupApiPort,
   TopupPhase,
+  TopupProvider,
   TopupRecord
 } from './types'
 
@@ -160,7 +161,7 @@ export function useTopupFlow({
     }
   }, [clearPollTimer, fetchTopupStatus, isForeground, isRecordTerminal, phase, pollIntervalMs, topupId])
 
-  const startTopup = useCallback(async (rawAmount: string): Promise<boolean> => {
+  const startTopup = useCallback(async (rawAmount: string, provider: TopupProvider = 'vnpay'): Promise<boolean> => {
     setErrorMessage('')
     const parsed = validateTopupAmount(rawAmount)
     if (!parsed.ok) {
@@ -171,7 +172,7 @@ export function useTopupFlow({
       approvedVnpayUrl ??
       process.env.EXPO_PUBLIC_VNPAY_PAYMENT_URL ??
       'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'
-    if (!approvedUrl?.trim()) {
+    if (provider === 'vnpay' && !approvedUrl?.trim()) {
       setErrorMessage('Môi trường này chưa cấu hình cổng thanh toán VNPAY.')
       return false
     }
@@ -186,7 +187,7 @@ export function useTopupFlow({
 
     setPhase('CREATING')
     try {
-      const created = await api.createTopup(parsed.amount, key)
+      const created = await api.createTopup(parsed.amount, key, undefined, provider)
       if (!mountedRef.current) return false
 
       topupIdRef.current = created.topupId

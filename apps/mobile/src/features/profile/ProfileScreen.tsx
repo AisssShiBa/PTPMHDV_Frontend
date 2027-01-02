@@ -84,7 +84,8 @@ const defaultProfileApi: ProfileApiPort = {
   getByAuth: (authUserId, signal) => sharedApi.users.getByAuth(authUserId, signal),
   updateProfile: (authUserId, payload, signal) => sharedApi.users.updateProfile(authUserId, payload, signal),
   getMyKyc: (signal) => sharedApi.users.getMyKyc(signal),
-  submitKyc: (body, signal) => sharedApi.users.submitKyc(body, signal)
+  submitKyc: (body, signal) => sharedApi.users.submitKyc(body, signal),
+  getKycDocument: (authUserId, signal) => sharedApi.users.getKycDocument(authUserId, signal)
 }
 
 export function ProfileScreen({ view, api, picker, authUserId, ...navigation }: ProfileScreenProps) {

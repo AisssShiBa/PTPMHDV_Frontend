@@ -43,8 +43,15 @@ export type CashOutPhase =
   | 'UNKNOWN'
   | 'ERROR'
 
+export type TopupProvider = 'vnpay' | 'payos'
+
 export interface TopupApiPort {
-  createTopup(amount: string, idempotencyKey: string, signal?: AbortSignal): Promise<CreateTopupResponse>
+  createTopup(
+    amount: string,
+    idempotencyKey: string,
+    signal?: AbortSignal,
+    provider?: TopupProvider
+  ): Promise<CreateTopupResponse>
   getTopup(id: string, signal?: AbortSignal): Promise<TopupRecord>
   listTopups?(signal?: AbortSignal): Promise<TopupRecord[]>
 }

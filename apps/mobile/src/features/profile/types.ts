@@ -49,10 +49,18 @@ export interface KycMediaPickerPort {
   captureFromCamera(): Promise<KycPickerOutcome>
 }
 
+export interface KycDocumentUrls {
+  url: string
+  frontUrl?: string
+  backUrl?: string | null
+  expiresIn: number
+}
+
 export interface ProfileApiPort {
   getMe(signal?: AbortSignal): Promise<UserProfile>
   getByAuth(authUserId: string, signal?: AbortSignal): Promise<UserProfile>
   updateProfile(authUserId: string, payload: UpdateUserProfileDto, signal?: AbortSignal): Promise<UserProfile>
   getMyKyc(signal?: AbortSignal): Promise<UserKycStatus>
   submitKyc(body: FormData, signal?: AbortSignal): Promise<UserProfile>
+  getKycDocument?(authUserId: string, signal?: AbortSignal): Promise<KycDocumentUrls>
 }
