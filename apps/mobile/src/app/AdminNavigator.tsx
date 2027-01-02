@@ -1,7 +1,7 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
-import { ArrowDownCircle, LayoutDashboard, ShieldCheck, Store, UserRound } from 'lucide-react-native'
+import { ArrowDownCircle, FileCheck2, LayoutDashboard, ShieldCheck, Store, Ticket, UserRound } from 'lucide-react-native'
 import { StyleSheet, Text, View } from 'react-native'
 import { Button } from '../components/Button'
 import { Screen } from '../components/Screen'
@@ -14,6 +14,8 @@ type AdminTabParams = {
   Kyc: undefined
   Merchants: undefined
   Topups: undefined
+  Vouchers: undefined
+  Reconciliation: undefined
   Account: undefined
 }
 
@@ -52,6 +54,14 @@ function AdminMerchantsTab() {
 
 function AdminTopupsTab() {
   return <AdminScreen view="topups" hideTabSwitcher />
+}
+
+function AdminVouchersTab() {
+  return <AdminScreen view="vouchers" hideTabSwitcher />
+}
+
+function AdminReconciliationTab() {
+  return <AdminScreen view="reconciliation" hideTabSwitcher />
 }
 
 function AdminAccountTab({ account }: { account: AdminAccountProps }) {
@@ -102,6 +112,10 @@ export function AdminNavigator(account: AdminAccountProps) {
                 return <Store color={color} size={size} />
               case 'Topups':
                 return <ArrowDownCircle color={color} size={size} />
+              case 'Vouchers':
+                return <Ticket color={color} size={size} />
+              case 'Reconciliation':
+                return <FileCheck2 color={color} size={size} />
               case 'Account':
                 return <UserRound color={color} size={size} />
             }
@@ -112,6 +126,8 @@ export function AdminNavigator(account: AdminAccountProps) {
         <AdminTabs.Screen name="Kyc" component={AdminKycTab} options={{ title: 'KYC' }} />
         <AdminTabs.Screen name="Merchants" component={AdminMerchantsTab} options={{ title: 'Merchant' }} />
         <AdminTabs.Screen name="Topups" component={AdminTopupsTab} options={{ title: 'Nạp tiền' }} />
+        <AdminTabs.Screen name="Vouchers" component={AdminVouchersTab} options={{ title: 'Voucher' }} />
+        <AdminTabs.Screen name="Reconciliation" component={AdminReconciliationTab} options={{ title: 'Đối soát' }} />
         <AdminTabs.Screen name="Account" options={{ title: 'Tài khoản' }}>
           {() => <AdminAccountTab account={account} />}
         </AdminTabs.Screen>

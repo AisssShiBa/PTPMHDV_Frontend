@@ -838,11 +838,17 @@ export function createApiClient({
   }
 
   const topups = {
-    async create(amount: string, idempotencyKey: string, signal?: AbortSignal): Promise<CreateTopupResponse> {
+    async create(
+      amount: string,
+      idempotencyKey: string,
+      signal?: AbortSignal,
+      provider?: 'vnpay' | 'payos'
+    ): Promise<CreateTopupResponse> {
       try {
+        const payload = provider ? { amount, provider } : { amount }
         const res = await http.post<ApiResponse<CreateTopupResponse>>(
           '/payments/topups',
-          { amount },
+          payload,
           {
             headers: { 'Idempotency-Key': idempotencyKey },
             signal
@@ -983,6 +989,20 @@ export function createApiClient({
           headers: { 'Content-Type': 'multipart/form-data' },
           signal
         })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async getKycDocument(
+      authUserId: string,
+      signal?: AbortSignal
+    ): Promise<{ url: string; frontUrl?: string; backUrl?: string | null; expiresIn: number }> {
+      try {
+        const res = await http.get<
+          ApiResponse<{ url: string; frontUrl?: string; backUrl?: string | null; expiresIn: number }>
+        >(`/users/by-auth/${encodeURIComponent(authUserId)}/kyc/document`, { signal })
         return unwrap(res.data)
       } catch (err) {
         if (axios.isAxiosError(err)) throw normalizeAxiosError(err)

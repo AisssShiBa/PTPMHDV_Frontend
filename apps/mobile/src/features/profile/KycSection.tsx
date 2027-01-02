@@ -28,7 +28,7 @@ import type {
 } from './types'
 
 interface KycSectionProps {
-  api: Pick<ProfileApiPort, 'submitKyc'>
+  api: Pick<ProfileApiPort, 'submitKyc' | 'getKycDocument'>
   picker?: KycMediaPickerPort
   profile: UserProfile
   kycStatus: UserKycStatus
@@ -116,8 +116,67 @@ export function KycSection({
   const [reloading, setReloading] = useState(false)
   const [needsReload, setNeedsReload] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const [docFrontUrl, setDocFrontUrl] = useState<string | null>(null)
+  const [docBackUrl, setDocBackUrl] = useState<string | null>(null)
+  const [docLoading, setDocLoading] = useState(false)
+  const [docError, setDocError] = useState('')
+  const docAbortRef = useRef<AbortController | null>(null)
+  const docExpiryRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const busyRef = useRef(false)
   const mountedRef = useRef(true)
+
+  useEffect(() => () => {
+    docAbortRef.current?.abort()
+    clearTimeout(docExpiryRef.current)
+  }, [profile.authUserId])
+
+  const clearViewedDocs = () => {
+    setDocFrontUrl(null)
+    setDocBackUrl(null)
+    clearTimeout(docExpiryRef.current)
+  }
+
+  const handleViewDocuments = async () => {
+    if (!api.getKycDocument) return
+    docAbortRef.current?.abort()
+    clearTimeout(docExpiryRef.current)
+    const controller = new AbortController()
+    docAbortRef.current = controller
+    setDocLoading(true)
+    setDocError('')
+    clearViewedDocs()
+    try {
+      const doc = await api.getKycDocument(profile.authUserId, controller.signal)
+      if (controller.signal.aborted || !mountedRef.current) return
+      const frontUrl = doc.frontUrl || doc.url
+      const parsedFront = new URL(frontUrl)
+      if (!['http:', 'https:'].includes(parsedFront.protocol) || !(doc.expiresIn > 0)) {
+        throw new Error('Liên kết ảnh không hợp lệ.')
+      }
+      if (doc.backUrl) {
+        const parsedBack = new URL(doc.backUrl)
+        if (!['http:', 'https:'].includes(parsedBack.protocol)) {
+          throw new Error('Liên kết ảnh mặt sau không hợp lệ.')
+        }
+      }
+      setDocFrontUrl(frontUrl)
+      setDocBackUrl(doc.backUrl ?? null)
+      docExpiryRef.current = setTimeout(() => {
+        if (!mountedRef.current) return
+        setDocFrontUrl(null)
+        setDocBackUrl(null)
+        setDocError('Liên kết xem ảnh đã hết hạn. Bạn có thể mở lại ảnh.')
+      }, doc.expiresIn * 1000)
+    } catch (err) {
+      if (!controller.signal.aborted && mountedRef.current) {
+        setDocError(err instanceof Error ? err.message : 'Không thể mở ảnh giấy tờ. Vui lòng thử lại.')
+      }
+    } finally {
+      if (!controller.signal.aborted && mountedRef.current) {
+        setDocLoading(false)
+      }
+    }
+  }
   const ownerAuthIdRef = useRef(profile.authUserId)
 
   // Clear ephemeral preview/CCCD state when switching accounts or unmounting.
@@ -525,6 +584,57 @@ export function KycSection({
           onPress={() => void handleReload()}
         />
       )}
+
+      {profile.hasKycDocument && api.getKycDocument ? (
+        <View style={styles.card}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.sectionTitle}>Ảnh giấy tờ đã gửi</Text>
+            <View style={styles.pillNeutral}>
+              <Text style={styles.pillNeutralText}>Có thời hạn</Text>
+            </View>
+          </View>
+          <Button
+            label={docFrontUrl ? 'Tải lại ảnh giấy tờ' : 'Xem giấy tờ đã gửi'}
+            variant="secondary"
+            loading={docLoading}
+            loadingLabel="Đang mở ảnh..."
+            onPress={() => void handleViewDocuments()}
+          />
+          {docError ? (
+            <View style={styles.errorBanner}>
+              <AlertCircle size={16} color={colors.error} />
+              <Text style={styles.errorText}>{docError}</Text>
+            </View>
+          ) : null}
+          {docFrontUrl ? (
+            <View style={styles.sectionGap}>
+              <View style={styles.previewCard}>
+                <Text style={styles.uploadLabel}>Mặt trước</Text>
+                <Image
+                  source={{ uri: docFrontUrl }}
+                  style={styles.preview}
+                  resizeMode="contain"
+                />
+              </View>
+              {docBackUrl ? (
+                <View style={styles.previewCard}>
+                  <Text style={styles.uploadLabel}>Mặt sau</Text>
+                  <Image
+                    source={{ uri: docBackUrl }}
+                    style={styles.preview}
+                    resizeMode="contain"
+                  />
+                </View>
+              ) : null}
+              <Button
+                label="Đóng ảnh"
+                variant="secondary"
+                onPress={clearViewedDocs}
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   )
 }

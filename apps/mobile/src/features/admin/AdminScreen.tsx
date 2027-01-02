@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Button } from '../../components/Button'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
+import { TextField } from '../../components/TextField'
 import { colors, radii, spacing, typography } from '../../theme/tokens'
 import {
   extractAdminError,
@@ -10,10 +11,12 @@ import {
   type AdminDashboardStats,
   type AdminKycItem,
   type AdminMerchantItem,
+  type AdminReconciliationReport,
   type AdminTopupItem,
+  type AdminVoucherItem,
 } from './admin.api'
 
-export type AdminView = 'dashboard' | 'kyc' | 'merchants' | 'topups'
+export type AdminView = 'dashboard' | 'kyc' | 'merchants' | 'topups' | 'vouchers' | 'reconciliation'
 
 type Props = {
   view?: AdminView
@@ -26,6 +29,8 @@ const tabs: { key: AdminView; label: string; title: string }[] = [
   { key: 'kyc', label: 'KYC', title: 'Duyệt hồ sơ KYC' },
   { key: 'merchants', label: 'Merchant', title: 'Duyệt Merchant' },
   { key: 'topups', label: 'Nạp tiền', title: 'Duyệt Nạp tiền' },
+  { key: 'vouchers', label: 'Voucher', title: 'Quản lý Voucher' },
+  { key: 'reconciliation', label: 'Đối soát', title: 'Đối soát Sổ cái' },
 ]
 
 const statusFilters = [
@@ -57,6 +62,14 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
   const [kycList, setKycList] = useState<AdminKycItem[]>([])
   const [merchantList, setMerchantList] = useState<AdminMerchantItem[]>([])
   const [topupList, setTopupList] = useState<AdminTopupItem[]>([])
+  const [voucherList, setVoucherList] = useState<AdminVoucherItem[]>([])
+  const [reportList, setReportList] = useState<AdminReconciliationReport[]>([])
+  const [showCreateVoucher, setShowCreateVoucher] = useState(false)
+  const [vCode, setVCode] = useState('')
+  const [vTitle, setVTitle] = useState('')
+  const [vDiscountType, setVDiscountType] = useState<'FIXED' | 'PERCENT'>('FIXED')
+  const [vDiscountValue, setVDiscountValue] = useState('10000')
+  const [vQuota, setVQuota] = useState('50')
 
   useEffect(() => {
     void Promise.resolve().then(() => setActiveTab(view))
@@ -77,6 +90,10 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
         setMerchantList(res.items)
       } else if (activeTab === 'topups') {
         setTopupList(await mobileAdminApi.getTopups(statusParam))
+      } else if (activeTab === 'vouchers') {
+        setVoucherList(await mobileAdminApi.getVouchers(statusParam))
+      } else if (activeTab === 'reconciliation') {
+        setReportList(await mobileAdminApi.getReconciliationReports())
       }
     } catch (e) {
       setError(extractAdminError(e, 'Không thể tải dữ liệu Admin'))
@@ -157,6 +174,68 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
     }
   }
 
+  const handleToggleVoucherStatus = async (voucher: AdminVoucherItem) => {
+    const nextStatus = voucher.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE'
+    setBusyId(voucher.id)
+    setError(null)
+    try {
+      await mobileAdminApi.updateVoucherStatus(voucher.id, nextStatus)
+      await load()
+    } catch (e) {
+      setError(extractAdminError(e, 'Cập nhật trạng thái voucher thất bại'))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleCreateVoucher = async () => {
+    const code = vCode.trim().toUpperCase()
+    const title = vTitle.trim()
+    const totalQuota = Number(vQuota)
+    if (!code || !title || !vDiscountValue.trim() || !Number.isInteger(totalQuota) || totalQuota <= 0) {
+      setError('Vui lòng nhập đầy đủ mã, tiêu đề, giá trị giảm và số lượng hợp lệ.')
+      return
+    }
+    setBusyId('create-voucher')
+    setError(null)
+    try {
+      const now = new Date()
+      const endAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+      await mobileAdminApi.createVoucher({
+        code,
+        title,
+        discountType: vDiscountType,
+        discountValue: vDiscountValue.trim(),
+        minOrderAmount: '0',
+        totalQuota,
+        perUserLimit: 1,
+        startAt: now.toISOString(),
+        endAt: endAt.toISOString(),
+      })
+      setVCode('')
+      setVTitle('')
+      setShowCreateVoucher(false)
+      await load()
+    } catch (e) {
+      setError(extractAdminError(e, 'Tạo voucher thất bại'))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleRunReconciliation = async (mode: 'quick' | 'full') => {
+    setBusyId(`reconcile-${mode}`)
+    setError(null)
+    try {
+      await mobileAdminApi.runReconciliation(mode)
+      await load()
+    } catch (e) {
+      setError(extractAdminError(e, 'Chạy đối soát thất bại'))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const headerTitle = tabs.find((t) => t.key === activeTab)?.title ?? 'Quản trị Admin'
 
   return (
@@ -179,9 +258,16 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
         </View>
       ) : null}
 
-      {activeTab !== 'dashboard' ? (
+      {activeTab !== 'dashboard' && activeTab !== 'reconciliation' ? (
         <View style={styles.tabRow}>
-          {statusFilters.map((f) => {
+          {(activeTab === 'vouchers'
+            ? [
+                { key: '', label: 'Tất cả' },
+                { key: 'ACTIVE', label: 'Đang bật' },
+                { key: 'PAUSED', label: 'Tạm dừng' },
+              ]
+            : statusFilters
+          ).map((f) => {
             const selected = statusFilter === f.key
             return (
               <Pressable
@@ -370,6 +456,132 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
             </View>
           ))
         )
+      ) : null}
+
+      {!loading && activeTab === 'vouchers' ? (
+        <>
+          <Button
+            label={showCreateVoucher ? 'Đóng form tạo voucher' : 'Tạo voucher mới'}
+            variant={showCreateVoucher ? 'secondary' : 'primary'}
+            onPress={() => setShowCreateVoucher((prev) => !prev)}
+          />
+          {showCreateVoucher ? (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Tạo voucher mới</Text>
+              <TextField
+                label="Mã voucher *"
+                autoCapitalize="characters"
+                placeholder="VD: SALE20K"
+                value={vCode}
+                onChangeText={setVCode}
+              />
+              <TextField
+                label="Tiêu đề *"
+                placeholder="VD: Giảm 20.000đ đơn từ 0đ"
+                value={vTitle}
+                onChangeText={setVTitle}
+              />
+              <View style={styles.tabRow}>
+                {(['FIXED', 'PERCENT'] as const).map((dt) => {
+                  const selected = vDiscountType === dt
+                  return (
+                    <Pressable
+                      key={dt}
+                      accessibilityRole="button"
+                      style={[styles.tabBtn, selected && styles.tabBtnActive]}
+                      onPress={() => setVDiscountType(dt)}
+                    >
+                      <Text style={[styles.tabText, selected && styles.tabTextActive]}>
+                        {dt === 'FIXED' ? 'Giảm cố định (VND)' : 'Giảm theo %'}
+                      </Text>
+                    </Pressable>
+                  )
+                })}
+              </View>
+              <TextField
+                label={vDiscountType === 'FIXED' ? 'Số tiền giảm (VND) *' : 'Phần trăm giảm (%) *'}
+                keyboardType="numeric"
+                value={vDiscountValue}
+                onChangeText={setVDiscountValue}
+              />
+              <TextField
+                label="Tổng lượt phát hành *"
+                keyboardType="numeric"
+                value={vQuota}
+                onChangeText={setVQuota}
+              />
+              <Button
+                label="Lưu voucher"
+                loading={busyId === 'create-voucher'}
+                loadingLabel="Đang tạo..."
+                onPress={() => void handleCreateVoucher()}
+              />
+            </View>
+          ) : null}
+
+          {voucherList.length === 0 ? (
+            <Text style={styles.muted}>Chưa có voucher nào.</Text>
+          ) : (
+            voucherList.map((v) => (
+              <View key={v.id} style={styles.card}>
+                <View style={styles.statRow}>
+                  <Text style={styles.bold}>{v.code}</Text>
+                  <Text style={styles.muted}>{v.status}</Text>
+                </View>
+                <Text style={styles.bold}>{v.title}</Text>
+                <Text style={styles.muted}>
+                  Giảm: {v.discountType === 'PERCENT' ? `${v.discountValue}%` : `${Number(v.discountValue).toLocaleString('vi-VN')}đ`} • Đã dùng: {v.usedCount}/{v.totalQuota}
+                </Text>
+                <View style={styles.actionRow}>
+                  <Button
+                    label={v.status === 'ACTIVE' ? 'Tạm dừng' : 'Kích hoạt'}
+                    variant="secondary"
+                    disabled={busyId === v.id}
+                    onPress={() => void handleToggleVoucherStatus(v)}
+                  />
+                </View>
+              </View>
+            ))
+          )}
+        </>
+      ) : null}
+
+      {!loading && activeTab === 'reconciliation' ? (
+        <>
+          <View style={styles.actionRow}>
+            <Button
+              label="Đối soát nhanh"
+              loading={busyId === 'reconcile-quick'}
+              disabled={busyId !== null}
+              onPress={() => void handleRunReconciliation('quick')}
+            />
+            <Button
+              label="Đối soát toàn bộ"
+              variant="secondary"
+              loading={busyId === 'reconcile-full'}
+              disabled={busyId !== null}
+              onPress={() => void handleRunReconciliation('full')}
+            />
+          </View>
+          {reportList.length === 0 ? (
+            <Text style={styles.muted}>Chưa có báo cáo đối soát nào.</Text>
+          ) : (
+            reportList.map((rep) => (
+              <View key={rep.id} style={styles.card}>
+                <View style={styles.statRow}>
+                  <Text style={styles.bold}>Báo cáo #{rep.id}</Text>
+                  <Text style={styles.muted}>{rep.status}</Text>
+                </View>
+                <Text style={styles.muted}>
+                  Chế độ: {rep.mode ?? 'quick'} • Ví kiểm tra: {rep.totalWallets ?? 0} • Bất thường: {rep.anomalyCount ?? 0}
+                </Text>
+                <Text style={styles.muted}>
+                  {rep.createdAt ? new Date(rep.createdAt).toLocaleString('vi-VN') : ''}
+                </Text>
+              </View>
+            ))
+          )}
+        </>
       ) : null}
 
       <Button label="Làm mới" variant="secondary" onPress={() => void load()} />

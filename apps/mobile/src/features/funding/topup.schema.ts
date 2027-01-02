@@ -31,26 +31,39 @@ export function formatVndAmount(amount: string): string {
   return clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ'
 }
 
+const PAYOS_CHECKOUT_ORIGIN = 'https://pay.payos.vn'
+const PAYOS_CHECKOUT_PATH = /^\/web\/[A-Za-z0-9_-]+$/
+
 /**
- * Validates the VNPAY paymentUrl against the exact approved HTTPS endpoint.
+ * Validates the VNPAY or PayOS paymentUrl against the exact approved HTTPS endpoint.
  */
 export function validateTopupRedirectUrl(rawUrl: string, approvedEndpoint?: string): URL {
   const expectedRaw = (approvedEndpoint ?? '').trim()
   try {
-    const approved = new URL(expectedRaw)
     const target = new URL(rawUrl)
+    if (
+      target.protocol !== 'https:' ||
+      target.username ||
+      target.password ||
+      target.hash
+    ) {
+      throw new Error('Untrusted redirect')
+    }
+    if (
+      target.origin === PAYOS_CHECKOUT_ORIGIN &&
+      PAYOS_CHECKOUT_PATH.test(target.pathname)
+    ) {
+      return target
+    }
+    const approved = new URL(expectedRaw)
     if (
       approved.protocol !== 'https:' ||
       approved.username ||
       approved.password ||
       approved.search ||
       approved.hash ||
-      target.protocol !== 'https:' ||
       target.origin !== approved.origin ||
-      target.pathname !== approved.pathname ||
-      target.username ||
-      target.password ||
-      target.hash
+      target.pathname !== approved.pathname
     ) {
       throw new Error('Untrusted redirect')
     }
