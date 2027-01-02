@@ -46,6 +46,8 @@ export type AdminKycItem = {
   status?: string
   kycTier?: number
   tier?: number
+  tier2RequestStatus?: string | null
+  tier2RequestReason?: string | null
   createdAt?: string
 }
 

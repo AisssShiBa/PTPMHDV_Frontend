@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { useAuthStore } from '@/features/auth'
 import { userApi } from './user.api'
@@ -50,9 +50,33 @@ export function useKycStatus(authUserId: string) {
     client.setQueryData<UserKycStatus>(userKeys.kyc(authUserId), {
       kycStatus: profile.kycStatus,
       kycTier: profile.kycTier,
-      hasKycDocument: profile.hasKycDocument
+      hasKycDocument: profile.hasKycDocument,
+      tier2RequestStatus: profile.tier2RequestStatus ?? null,
+      tier2RequestReason: profile.tier2RequestReason ?? null,
+      tier2RequestedAt: profile.tier2RequestedAt ?? null
     })
     await client.invalidateQueries({ queryKey: userKeys.kyc(authUserId), exact: true })
   }, [authUserId, client])
   return { ...query, submitted }
+}
+
+export function useRequestTier2Upgrade(authUserId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (reason?: string) => userApi.requestTier2Upgrade(reason),
+    onSuccess: async (profile) => {
+      if (profile.authUserId !== authUserId) return
+      client.setQueryData<UserProfile>(userKeys.profile(authUserId), profile)
+      client.setQueryData<UserKycStatus>(userKeys.kyc(authUserId), (current) => ({
+        kycStatus: profile.kycStatus,
+        kycTier: profile.kycTier,
+        hasKycDocument: profile.hasKycDocument,
+        kycRejectReason: current?.kycRejectReason,
+        tier2RequestStatus: profile.tier2RequestStatus ?? 'PENDING',
+        tier2RequestReason: profile.tier2RequestReason ?? null,
+        tier2RequestedAt: profile.tier2RequestedAt ?? null
+      }))
+      await client.invalidateQueries({ queryKey: userKeys.account(authUserId) })
+    }
+  })
 }

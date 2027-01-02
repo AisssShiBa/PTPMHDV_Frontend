@@ -63,4 +63,5 @@ export interface ProfileApiPort {
   getMyKyc(signal?: AbortSignal): Promise<UserKycStatus>
   submitKyc(body: FormData, signal?: AbortSignal): Promise<UserProfile>
   getKycDocument?(authUserId: string, signal?: AbortSignal): Promise<KycDocumentUrls>
+  requestTier2Upgrade?(reason?: string, signal?: AbortSignal): Promise<UserProfile>
 }

@@ -28,7 +28,7 @@ import type {
 } from './types'
 
 interface KycSectionProps {
-  api: Pick<ProfileApiPort, 'submitKyc' | 'getKycDocument'>
+  api: Pick<ProfileApiPort, 'submitKyc' | 'getKycDocument' | 'requestTier2Upgrade'>
   picker?: KycMediaPickerPort
   profile: UserProfile
   kycStatus: UserKycStatus
@@ -120,6 +120,10 @@ export function KycSection({
   const [docBackUrl, setDocBackUrl] = useState<string | null>(null)
   const [docLoading, setDocLoading] = useState(false)
   const [docError, setDocError] = useState('')
+  const [tier2Reason, setTier2Reason] = useState('')
+  const [tier2Submitting, setTier2Submitting] = useState(false)
+  const [tier2Error, setTier2Error] = useState('')
+  const [tier2Success, setTier2Success] = useState('')
   const docAbortRef = useRef<AbortController | null>(null)
   const docExpiryRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const busyRef = useRef(false)
@@ -134,6 +138,26 @@ export function KycSection({
     setDocFrontUrl(null)
     setDocBackUrl(null)
     clearTimeout(docExpiryRef.current)
+  }
+
+  const handleRequestTier2 = async () => {
+    if (!api.requestTier2Upgrade || tier2Submitting) return
+    setTier2Submitting(true)
+    setTier2Error('')
+    setTier2Success('')
+    try {
+      const updated = await api.requestTier2Upgrade(tier2Reason)
+      if (!mountedRef.current) return
+      setTier2Reason('')
+      setTier2Success('Đã gửi yêu cầu nâng cấp lên Cấp 2. Vui lòng chờ Quản trị viên xét duyệt.')
+      onSubmitted(updated)
+    } catch (err) {
+      if (mountedRef.current) {
+        setTier2Error(err instanceof Error ? err.message : 'Không thể gửi yêu cầu nâng cấp Cấp 2.')
+      }
+    } finally {
+      if (mountedRef.current) setTier2Submitting(false)
+    }
   }
 
   const handleViewDocuments = async () => {
@@ -584,6 +608,57 @@ export function KycSection({
           onPress={() => void handleReload()}
         />
       )}
+
+      {effectiveStatus === 'APPROVED' && effectiveTier === 1 && api.requestTier2Upgrade ? (
+        <View style={styles.card}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.sectionTitle}>Nâng cấp lên Cấp 2</Text>
+            <View style={styles.pillWarning}>
+              <Text style={styles.pillWarningText}>
+                {(profile as UserProfile & { tier2RequestStatus?: string | null }).tier2RequestStatus === 'PENDING'
+                  ? 'Chờ duyệt'
+                  : 'Cấp 1'}
+              </Text>
+            </View>
+          </View>
+          {(profile as UserProfile & { tier2RequestStatus?: string | null }).tier2RequestStatus === 'PENDING' ? (
+            <Text style={styles.caption}>
+              Bạn đã gửi yêu cầu nâng cấp lên Cấp 2 và đang chờ Quản trị viên xét duyệt.
+            </Text>
+          ) : (
+            <>
+              <Text style={styles.caption}>
+                Tài khoản đã xác thực Cấp 1. Bạn có thể gửi yêu cầu nâng cấp lên Cấp 2 để tăng hạn mức giao dịch.
+              </Text>
+              <TextField
+                label="Ghi chú nhu cầu (không bắt buộc)"
+                placeholder="VD: Nâng hạn mức giao dịch hàng ngày"
+                value={tier2Reason}
+                editable={!tier2Submitting}
+                onChangeText={setTier2Reason}
+              />
+              {tier2Error ? (
+                <View style={styles.errorBanner}>
+                  <AlertCircle size={16} color={colors.error} />
+                  <Text style={styles.errorText}>{tier2Error}</Text>
+                </View>
+              ) : null}
+              {tier2Success ? (
+                <View style={styles.successBanner}>
+                  <CheckCircle2 size={16} color={colors.success} />
+                  <Text style={styles.successText}>{tier2Success}</Text>
+                </View>
+              ) : null}
+              <Button
+                label="Yêu cầu lên Cấp 2"
+                loading={tier2Submitting}
+                loadingLabel="Đang gửi yêu cầu..."
+                onPress={() => void handleRequestTier2()}
+              />
+            </>
+          )}
+        </View>
+      ) : null}
 
       {profile.hasKycDocument && api.getKycDocument ? (
         <View style={styles.card}>
