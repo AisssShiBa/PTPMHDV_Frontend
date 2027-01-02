@@ -30,15 +30,15 @@ function PinKeypad({
   disabled: boolean
 }) {
   return (
-    <div className="pt-2">
-      <div className="grid grid-cols-3 gap-2 max-w-[280px] mx-auto">
+    <div className="pt-1">
+      <div className="grid grid-cols-3 gap-1.5 max-w-[260px] mx-auto">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((num) => (
           <button
             key={num}
             type="button"
             onClick={() => onKey(num)}
             disabled={disabled}
-            className="h-11 rounded-xl bg-muted/60 hover:bg-muted font-bold text-base text-foreground transition-all duration-100 active:scale-95 flex items-center justify-center shadow-xs cursor-pointer disabled:opacity-50"
+            className="h-9 rounded-xl bg-muted/60 hover:bg-muted font-bold text-sm text-foreground transition-all duration-100 active:scale-95 flex items-center justify-center shadow-xs cursor-pointer disabled:opacity-50"
           >
             {num}
           </button>
@@ -48,7 +48,7 @@ function PinKeypad({
           type="button"
           onClick={() => onKey('0')}
           disabled={disabled}
-          className="h-11 rounded-xl bg-muted/60 hover:bg-muted font-bold text-base text-foreground transition-all duration-100 active:scale-95 flex items-center justify-center shadow-xs cursor-pointer disabled:opacity-50"
+          className="h-9 rounded-xl bg-muted/60 hover:bg-muted font-bold text-sm text-foreground transition-all duration-100 active:scale-95 flex items-center justify-center shadow-xs cursor-pointer disabled:opacity-50"
         >
           0
         </button>
@@ -57,9 +57,9 @@ function PinKeypad({
           onClick={() => onKey('del')}
           disabled={disabled}
           aria-label="Xóa ký tự vừa nhập"
-          className="h-11 rounded-xl bg-muted/40 hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-all duration-100 active:scale-95 flex items-center justify-center shadow-xs cursor-pointer disabled:opacity-50"
+          className="h-9 rounded-xl bg-muted/40 hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-all duration-100 active:scale-95 flex items-center justify-center shadow-xs cursor-pointer disabled:opacity-50"
         >
-          <Delete className="h-5 w-5" />
+          <Delete className="h-4 w-4" />
         </button>
       </div>
     </div>
@@ -471,13 +471,13 @@ function PinModalSession({
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent
-        className="max-w-lg w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-3 rounded-3xl sm:rounded-3xl border-border bg-card shadow-2xl"
+        className="max-w-lg w-[calc(100vw-2rem)] max-h-[92vh] overflow-y-auto p-4 sm:p-5 space-y-2.5 rounded-3xl sm:rounded-3xl border-border bg-card shadow-2xl"
       >
-        <DialogHeader className="text-center space-y-1">
-          <div className="mx-auto w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-1">
-            <Lock className="h-6 w-6" />
+        <DialogHeader className="text-center space-y-0.5">
+          <div className="mx-auto w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-0.5">
+            <Lock className="h-4 w-4" />
           </div>
-          <DialogTitle className="text-lg font-bold text-foreground">
+          <DialogTitle className="text-base font-bold text-foreground">
             {mode === 'setup'
               ? 'Thiết lập mã PIN giao dịch'
               : mode === 'qr'
@@ -495,9 +495,9 @@ function PinModalSession({
 
         {/* Thông tin số tiền giao dịch nếu có */}
         {hasBoundOrder && (
-          <div className="p-3 rounded-xl bg-muted/40 border border-border/60 flex items-center justify-between text-xs">
+          <div className="px-3 py-2 rounded-xl bg-muted/40 border border-border/60 flex items-center justify-between text-xs">
             <span className="text-muted-foreground font-medium">Số tiền thanh toán:</span>
-            <span className="font-extrabold text-primary text-base tracking-tight">
+            <span className="font-extrabold text-primary text-sm tracking-tight">
               {formatVndExact(amount)} ₫
             </span>
           </div>
@@ -706,7 +706,7 @@ function PinModalSession({
                     onChange={(e) => handleDigitChange(index, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(index, e)}
                     onPaste={handlePaste}
-                    className={`w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl border bg-surface-container-lowest outline-none transition-all duration-150 ${
+                    className={`w-10 h-11 sm:w-11 sm:h-12 text-center text-lg font-bold rounded-xl border bg-surface-container-lowest outline-none transition-all duration-150 ${
                       showPin ? 'text-foreground' : 'text-transparent caret-primary'
                     } ${
                       digit
