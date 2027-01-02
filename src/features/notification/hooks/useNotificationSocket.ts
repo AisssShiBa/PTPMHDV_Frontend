@@ -7,6 +7,7 @@ import { createSocketAuth, resolveSocketOrigin } from './socketConfig'
 
 const apiBaseUrl =
   import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:3000/api' : '/api')
+const socketBaseUrl = import.meta.env.VITE_SOCKET_URL || apiBaseUrl
 const useMock = import.meta.env.VITE_USE_MOCK === 'true'
 
 function parseRealtimeNotification(value: unknown): NotificationItem | undefined {
@@ -47,7 +48,7 @@ export function useNotificationSocket(
 
     let active = true
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined
-    const socket = io(resolveSocketOrigin(apiBaseUrl, window.location.origin), {
+    const socket = io(resolveSocketOrigin(socketBaseUrl, window.location.origin), {
       path: '/socket.io',
       auth: createSocketAuth(
         async () => (await notificationApi.getSocketTicket()).ticket,

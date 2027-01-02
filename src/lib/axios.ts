@@ -11,12 +11,13 @@ export interface SessionRequest extends InternalAxiosRequestConfig {
 }
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:3000/api' : '/api')
+const skipNgrokWarning = apiBaseUrl.includes('ngrok') || import.meta.env.VITE_NGROK_SKIP_WARNING === 'true'
 
 export const api = axios.create({
   baseURL: apiBaseUrl,
   withCredentials: true,
   timeout: 20000,
-  headers: apiBaseUrl.includes('ngrok') ? { 'ngrok-skip-browser-warning': 'true' } : undefined
+  headers: skipNgrokWarning ? { 'ngrok-skip-browser-warning': 'true' } : undefined
 })
 
 api.interceptors.request.use((req: SessionRequest) => {
