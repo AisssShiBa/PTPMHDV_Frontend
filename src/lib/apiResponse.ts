@@ -108,7 +108,17 @@ const errorMessages: Record<string, string> = {
     VOUCHER_MIN_ORDER_NOT_MET: 'Đơn hàng chưa đạt giá trị tối thiểu để áp dụng voucher.',
     VOUCHER_NOT_APPLICABLE: 'Mã voucher không áp dụng cho loại giao dịch này hoặc đang tạm dừng.',
     VOUCHER_IN_USE: 'Mã voucher đang được giữ bởi một giao dịch khác hoặc đã sử dụng.',
-    VOUCHER_CODE_ALREADY_EXISTS: 'Mã voucher này đã tồn tại. Vui lòng chọn mã khác.'
+    VOUCHER_CODE_ALREADY_EXISTS: 'Mã voucher này đã tồn tại. Vui lòng chọn mã khác.',
+    RESET_CODE_INVALID: 'Mã xác nhận không đúng. Vui lòng kiểm tra lại email.',
+    RESET_CODE_EXPIRED: 'Mã xác nhận đã hết hạn hoặc không tồn tại. Vui lòng yêu cầu mã mới.',
+    RESET_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã xác nhận quá nhiều lần. Vui lòng yêu cầu mã mới.',
+    EMAIL_CODE_INVALID: 'Mã xác thực email không đúng. Vui lòng kiểm tra lại hộp thư.',
+    EMAIL_CODE_EXPIRED: 'Mã xác thực email đã hết hạn hoặc chưa được gửi. Vui lòng bấm Gửi mã.',
+    EMAIL_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã xác thực quá nhiều lần. Vui lòng gửi lại mã mới.',
+    SIGNUP_TOKEN_EXPIRED: 'Liên kết xác nhận tài khoản đã hết hạn hoặc đã được sử dụng. Vui lòng đăng ký lại.',
+    BANK_ACCOUNT_REQUIRED: 'Vui lòng cập nhật số tài khoản ngân hàng liên kết trước khi rút về ngân hàng.',
+    NOTHING_TO_SETTLE: 'Ví Merchant hiện chưa có số dư khả dụng để đối soát.',
+    EMAIL_DELIVERY_FAILED: 'Không thể gửi email xác nhận lúc này. Vui lòng thử lại sau.'
 }
 
 function localizedErrorMessage(error: unknown): string {

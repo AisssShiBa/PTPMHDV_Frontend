@@ -611,7 +611,7 @@ type PendingPaymentPin = { request: PaymentPinRequest; handlers: PaymentPinHandl
 
 const liveTopupApi = { createTopup: api.topups.create, getTopup: api.topups.getById, listTopups: api.topups.list }
 const liveCashOutApi = { createCashOut: api.cashout.create, getCashOut: api.cashout.getById, confirmCashOut: api.cashout.confirm }
-const fundingBrowser = { openUrl: Linking.openURL }
+const fundingBrowser = { openUrl: (url: string) => Linking.openURL(url) }
 
 function SignedInFundingScreen({ ownerId, view, navigation }: {
   ownerId: string

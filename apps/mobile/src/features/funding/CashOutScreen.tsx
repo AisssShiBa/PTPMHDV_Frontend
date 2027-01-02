@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import {
   AlertCircle,
   AlertTriangle,
@@ -43,6 +43,21 @@ export interface CashOutScreenProps {
 }
 
 const CASHOUT_PRESETS = ['100000', '200000', '500000', '1000000'] as const
+
+const VIETNAM_BANKS = [
+  { bin: '970436', shortName: 'Vietcombank' },
+  { bin: '970422', shortName: 'MB Bank' },
+  { bin: '970407', shortName: 'Techcombank' },
+  { bin: '970418', shortName: 'BIDV' },
+  { bin: '970415', shortName: 'VietinBank' },
+  { bin: '970416', shortName: 'ACB' },
+  { bin: '970432', shortName: 'VPBank' },
+  { bin: '970423', shortName: 'TPBank' },
+  { bin: '970405', shortName: 'Agribank' },
+  { bin: '970403', shortName: 'Sacombank' },
+  { bin: '970437', shortName: 'HDBank' },
+  { bin: '970428', shortName: 'Nam A Bank' },
+] as const
 
 const CASHOUT_STATUS_META: Record<
   CashOutStatus,
@@ -116,6 +131,7 @@ export function CashOutScreen({
   onReturnToWallet
 }: CashOutScreenProps) {
   const [amountInput, setAmountInput] = useState('')
+  const [selectedBankBin, setSelectedBankBin] = useState<string>(VIETNAM_BANKS[0].bin)
   const [destinationInput, setDestinationInput] = useState('')
   const [pinInput, setPinInput] = useState('')
 
@@ -383,7 +399,14 @@ export function CashOutScreen({
             loading={flow.phase === 'CREATING'}
             loadingLabel="Đang tạo lệnh rút tiền..."
             disabled={flow.phase === 'CREATING'}
-            onPress={() => void flow.create({ amount: amountInput, destination: destinationInput })}
+            onPress={() => {
+              const trimmedAccount = destinationInput.trim()
+              const bank = VIETNAM_BANKS.find((b) => b.bin === selectedBankBin)
+              const formattedDest = trimmedAccount
+                ? `${selectedBankBin}|${trimmedAccount}`
+                : bank?.shortName || ''
+              void flow.create({ amount: amountInput, destination: formattedDest })
+            }}
           />
           <Text style={styles.disclaimer}>
             FinVault • Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật
@@ -428,19 +451,48 @@ export function CashOutScreen({
             <Landmark size={22} color={colors.primary} />
           </View>
           <View style={styles.grow}>
-            <Text style={styles.methodTitle}>Ngân hàng Thử nghiệm SimBank</Text>
-            <Text style={styles.methodSubtitle}>Tài khoản nhận thử nghiệm (Mô phỏng)</Text>
+            <Text style={styles.methodTitle}>
+              {VIETNAM_BANKS.find((b) => b.bin === selectedBankBin)?.shortName || 'Ngân hàng nhận'}
+            </Text>
+            <Text style={styles.methodSubtitle}>Chuyển nhanh Napas 24/7 (Mô phỏng)</Text>
           </View>
           <CheckCircle2 size={20} color={colors.primary} />
         </View>
 
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: spacing.xs }}
+        >
+          {VIETNAM_BANKS.map((bank) => {
+            const active = selectedBankBin === bank.bin
+            return (
+              <Pressable
+                key={bank.bin}
+                disabled={formLocked}
+                onPress={() => setSelectedBankBin(bank.bin)}
+                style={[
+                  styles.presetChip,
+                  active && styles.presetActive,
+                  formLocked && styles.disabled,
+                ]}
+              >
+                <Text style={[styles.presetText, active && styles.presetTextActive]}>
+                  {bank.shortName}
+                </Text>
+              </Pressable>
+            )
+          })}
+        </ScrollView>
+
         <TextField
-          label="Đích nhận thử nghiệm (tùy chọn)"
+          label="Số tài khoản nhận"
           editable={!formLocked}
-          maxLength={255}
-          placeholder="Không bắt buộc · tối đa 255 ký tự"
+          keyboardType="number-pad"
+          maxLength={32}
+          placeholder="Nhập số tài khoản ngân hàng"
           value={destinationInput}
-          onChangeText={setDestinationInput}
+          onChangeText={(val) => setDestinationInput(val.replace(/\s+/g, ''))}
         />
       </View>
 

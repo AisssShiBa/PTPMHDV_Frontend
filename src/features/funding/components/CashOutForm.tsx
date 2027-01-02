@@ -126,7 +126,7 @@ export function CashOutForm({
           ))}
         </div>
       </fieldset>
-      <Button type="submit" disabled={locked} className="w-full">
+      <Button type="submit" size="lg" disabled={locked} className="w-full font-semibold shadow-md shadow-primary/20">
         Tạo lệnh rút tiền
       </Button>
     </form>

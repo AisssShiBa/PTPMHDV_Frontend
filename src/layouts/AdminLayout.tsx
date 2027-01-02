@@ -20,6 +20,14 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 
 interface AdminNavItem {
   label: string
@@ -211,18 +219,47 @@ export function AdminLayout() {
                 </span>
               </div>
 
-              {/* User Avatar Chip */}
-              <div className="flex items-center gap-2.5 pl-2 border-l border-border">
-                <div className="text-right text-xs hidden sm:block">
-                  <p className="font-bold text-foreground leading-tight">{user?.username || 'admin_super'}</p>
-                  <p className="text-[11px] text-muted-foreground font-mono">{user?.email || 'admin@finvault.vn'}</p>
-                </div>
-                <Avatar className="h-8 w-8 border border-border">
-                  <AvatarFallback className="bg-destructive/10 text-destructive font-bold text-xs">
-                    {user?.username ? user.username[0].toUpperCase() : 'A'}
-                  </AvatarFallback>
-                </Avatar>
-              </div>
+              {/* User Avatar Menu */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Tài khoản quản trị"
+                    className="flex items-center gap-2.5 pl-2 border-l border-border rounded-lg py-1 pr-1 hover:bg-muted/60 transition-colors cursor-pointer"
+                  >
+                    <div className="text-right text-xs hidden sm:block">
+                      <p className="font-bold text-foreground leading-tight">{user?.username || 'admin_super'}</p>
+                      <p className="text-[11px] text-muted-foreground font-mono">{user?.email || 'admin@finvault.vn'}</p>
+                    </div>
+                    <Avatar className="h-8 w-8 border border-border">
+                      <AvatarFallback className="bg-destructive/10 text-destructive font-bold text-xs">
+                        {user?.username ? user.username[0].toUpperCase() : 'A'}
+                      </AvatarFallback>
+                    </Avatar>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56" align="end">
+                  <DropdownMenuLabel>
+                    <div className="flex flex-col space-y-1">
+                      <p className="text-sm font-medium leading-none">{user?.username || 'admin'}</p>
+                      <p className="text-xs leading-none text-muted-foreground">{user?.email || 'admin@finvault.vn'}</p>
+                    </div>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => navigate('/app')}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    <span>Về ví người dùng</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => void handleSignOut()}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Đăng xuất Quản trị</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </header>
 

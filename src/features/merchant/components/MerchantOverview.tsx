@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, KeyRound, QrCode, ShieldCheck, Store, Wallet } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, QrCode, ShieldCheck, Store, Wallet } from 'lucide-react'
 import { QueryBoundary } from '@/components/common/QueryBoundary'
 import { useAuthStore } from '@/features/auth'
 import { useMyMerchant } from '../api/merchant.queries'
@@ -19,9 +19,9 @@ const ONBOARDING_BENEFITS = [
     description: 'Theo dõi doanh thu cửa hàng riêng biệt với ví cá nhân và đối soát minh bạch.',
   },
   {
-    icon: KeyRound,
-    title: 'API Key tích hợp hệ thống',
-    description: 'Cấp phát và thu hồi khóa xác thực server-to-server khi kết nối POS hoặc website bán hàng.',
+    icon: ArrowUpRight,
+    title: 'Rút tiền nhanh 24/7',
+    description: 'Rút doanh thu từ ví cửa hàng về ví cá nhân FinVault tức thì (0đ phí) hoặc về tài khoản ngân hàng.',
   },
 ] as const
 

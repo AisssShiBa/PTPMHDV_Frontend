@@ -1,8 +1,17 @@
-import { BadgeCheck, RefreshCw, ShieldCheck } from 'lucide-react'
-import { PinSecurityCard, useAuthStore } from '@/features/auth'
+import { useState } from 'react'
+import { BadgeCheck, QrCode, RefreshCw, ShieldCheck } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import { PasswordSecurityCard, PinSecurityCard, useAuthStore } from '@/features/auth'
 import { QueryBoundary } from '@/components/common/QueryBoundary'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { useUserProfile } from '../hooks/useUserProfile'
 import { useKycStatus } from '../api/user.queries'
 import type { KycStatus, UserProfile } from '../types/user.types'
@@ -24,6 +33,8 @@ export function UserProfilePanel() {
 }
 
 function AccountProfile({ authUserId }: { authUserId: string }) {
+  const authUser = useAuthStore((state) => state.user)
+  const [myQrOpen, setMyQrOpen] = useState(false)
   const profile = useUserProfile(authUserId)
   const kyc = useKycStatus(authUserId)
   const reload = async () => {
@@ -44,10 +55,51 @@ function AccountProfile({ authUserId }: { authUserId: string }) {
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Hồ sơ & Xác minh danh tính (KYC)</h1>
         <p className="mt-1 text-sm text-muted-foreground">Quản lý thông tin cá nhân và theo dõi hồ sơ xác thực.</p>
       </div>
-      <Button variant="outline" onClick={() => { void reload() }} disabled={profile.isFetching || kyc.isFetching}>
-        <RefreshCw className="h-4 w-4" /> Làm mới trạng thái
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" onClick={() => setMyQrOpen(true)}>
+          <QrCode className="h-4 w-4" /> QR của tôi
+        </Button>
+        <Button variant="outline" onClick={() => { void reload() }} disabled={profile.isFetching || kyc.isFetching}>
+          <RefreshCw className="h-4 w-4" /> Làm mới trạng thái
+        </Button>
+      </div>
     </header>
+    <Dialog open={myQrOpen} onOpenChange={setMyQrOpen}>
+      <DialogContent className="max-w-sm rounded-3xl text-center">
+        <DialogHeader className="text-center">
+          <DialogTitle>Mã QR nhận tiền cá nhân</DialogTitle>
+          <DialogDescription className="text-xs">
+            Người gửi mở App FinVault quét mã này để chuyển tiền nhanh cho bạn.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="mx-auto inline-flex rounded-2xl border-2 border-primary/20 bg-white p-4 shadow-xs">
+            <QRCodeSVG
+              value={JSON.stringify({
+                kind: 'P2P_TRANSFER',
+                recipient: profile.data?.phone || authUser?.phone || authUser?.email || authUser?.username || '',
+                fullName:
+                  profile.data?.fullName ||
+                  (authUser?.firstName ? `${authUser.lastName || ''} ${authUser.firstName}`.trim() : authUser?.username || '')
+              })}
+              size={188}
+              level="M"
+              marginSize={2}
+              title="Mã QR nhận tiền cá nhân FinVault"
+            />
+          </div>
+          <div className="rounded-xl border border-border bg-muted/30 p-3 text-xs space-y-1">
+            <p className="font-bold text-foreground">
+              {profile.data?.fullName ||
+                (authUser?.firstName ? `${authUser.lastName || ''} ${authUser.firstName}`.trim() : authUser?.username)}
+            </p>
+            <p className="font-mono text-primary font-semibold">
+              STK / SĐT: {profile.data?.phone || authUser?.phone || authUser?.email || authUser?.username}
+            </p>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
     <QueryBoundary query={profile} skeleton={<ProfileSkeleton />} isEmpty={(data) => !data}
       emptyFallback={<p role="status">Hồ sơ chưa sẵn sàng. Vui lòng làm mới trạng thái sau.</p>}>
       {(data) => <div className="grid gap-6 lg:grid-cols-3">
@@ -60,6 +112,7 @@ function AccountProfile({ authUserId }: { authUserId: string }) {
             <CardContent><ProfileForm key={data.authUserId} profile={data} onSaved={(saved) => { void profile.replace(saved) }} /></CardContent>
           </Card>
           <PinSecurityCard />
+          <PasswordSecurityCard />
         </div>
         <Card className="h-fit lg:col-span-2">
           <CardHeader>

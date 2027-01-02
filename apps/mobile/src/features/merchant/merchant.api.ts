@@ -21,7 +21,30 @@ export type MerchantRegisterInput = {
 export type MerchantWallet = {
   merchantId: string
   balance: number | string
+  availableBalance?: number | string
+  heldBalance?: number | string
   currency: string
+}
+
+export type MerchantSettlementRecord = {
+  id: string
+  merchantId: string
+  mode: 'INSTANT_WALLET' | 'INSTANT_BANK' | 'AUTO_T_PLUS_1'
+  grossAmount: string
+  feeAmount: string
+  netAmount: string
+  destination: string
+  status: 'COMPLETED' | 'FAILED'
+  createdAt: string
+}
+
+export type MerchantSettlementSummary = {
+  merchantId: string
+  autoSettleEnabled: boolean
+  autoSettleHour: number
+  mdrRateBps: number
+  bankAccount: string | null
+  history: MerchantSettlementRecord[]
 }
 
 export type Outlet = {
@@ -117,6 +140,50 @@ export const mobileMerchantApi = {
       `/merchants/${encodeURIComponent(merchantId)}/api-keys`,
       {},
     )
+    return unwrap(res.data)
+  },
+
+  async getSettlements(merchantId: string): Promise<MerchantSettlementSummary> {
+    const res = await api.http.get<ApiEnvelope<MerchantSettlementSummary>>(
+      `/merchants/${encodeURIComponent(merchantId)}/settlements`,
+    )
+    return unwrap(res.data)
+  },
+
+  async updateSettlementConfig(
+    merchantId: string,
+    payload: { autoSettleEnabled?: boolean; bankAccount?: string | null },
+  ): Promise<MerchantSettlementSummary> {
+    const res = await api.http.patch<ApiEnvelope<MerchantSettlementSummary>>(
+      `/merchants/${encodeURIComponent(merchantId)}/settlements/config`,
+      payload,
+    )
+    return unwrap(res.data)
+  },
+
+  async withdrawFunds(
+    merchantId: string,
+    payload: {
+      amount: string
+      destinationType: 'PERSONAL_WALLET' | 'BANK_ACCOUNT'
+      bankName?: string
+      bankAccount?: string
+      pin: string
+    },
+  ): Promise<{ settlement: MerchantSettlementRecord; wallet: MerchantWallet }> {
+    const res = await api.http.post<ApiEnvelope<{ settlement: MerchantSettlementRecord; wallet: MerchantWallet }>>(
+      `/merchants/${encodeURIComponent(merchantId)}/settlements/withdraw`,
+      payload,
+    )
+    return unwrap(res.data)
+  },
+
+  async runTPlusOne(
+    merchantId: string,
+  ): Promise<{ settled: boolean; settlement?: MerchantSettlementRecord; wallet?: MerchantWallet }> {
+    const res = await api.http.post<
+      ApiEnvelope<{ settled: boolean; settlement?: MerchantSettlementRecord; wallet?: MerchantWallet }>
+    >(`/merchants/${encodeURIComponent(merchantId)}/settlements/run-t1`, {})
     return unwrap(res.data)
   },
 }

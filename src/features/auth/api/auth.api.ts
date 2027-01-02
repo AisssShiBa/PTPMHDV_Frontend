@@ -19,6 +19,19 @@ export interface SignUpPayload {
   lastName: string
 }
 
+export interface SignUpPendingResponse {
+  pendingVerification: true
+  email: string
+  expiresInSeconds?: number
+}
+
+export interface VerifySignUpEmailPayload {
+  email: string
+  code: string
+}
+
+export type SignUpResult = SignUpPendingResponse | User
+
 export interface QrInitResponse {
   qrId: string
   nonce: string
@@ -65,6 +78,28 @@ export interface ChangePinPayload {
   confirmNewPin: string
 }
 
+export interface ForgotPasswordPayload {
+  email: string
+}
+
+export interface ForgotPasswordResponse {
+  sent: boolean
+  expiresInSeconds: number
+}
+
+export interface ResetPasswordPayload {
+  email: string
+  code: string
+  newPassword: string
+  confirmNewPassword: string
+}
+
+export interface ChangePasswordByPinPayload {
+  pin: string
+  newPassword: string
+  confirmNewPassword: string
+}
+
 export const authApi = {
   /**
    * 1. Đăng nhập hệ thống bằng số điện thoại hoặc tên đăng nhập
@@ -80,17 +115,33 @@ export const authApi = {
   },
 
   /**
-   * 2. Đăng ký tài khoản người dùng mới
+   * 2. Đăng ký tài khoản người dùng mới (gửi email kèm nút Xác nhận tài khoản)
    * Endpoint: POST /api/auth/signup
    */
-  async signUp(payload: SignUpPayload): Promise<User> {
-    const res = await api.post<ApiResponse<{ user: User } | User>>('/auth/signup', {
+  async signUp(payload: SignUpPayload): Promise<SignUpResult> {
+    const res = await api.post<ApiResponse<SignUpPendingResponse | { user: User } | User>>('/auth/signup', {
       phone: payload.phone.trim(),
       email: payload.email.trim().toLowerCase(),
       password: payload.password,
       username: payload.username.trim(),
       firstName: payload.firstName.trim(),
       lastName: payload.lastName.trim()
+    })
+    const data = unwrap(res.data)
+    if (typeof data === 'object' && data !== null && 'pendingVerification' in data && data.pendingVerification) {
+      return data
+    }
+    return (data as { user: User }).user || (data as User)
+  },
+
+  /**
+   * 2b. Xác nhận mã 6 ký tự từ email để hoàn tất tạo tài khoản
+   * Endpoint: POST /api/auth/signup/verify
+   */
+  async verifySignUpEmail(payload: VerifySignUpEmailPayload): Promise<User> {
+    const res = await api.post<ApiResponse<{ user: User } | User>>('/auth/signup/verify', {
+      email: payload.email.trim().toLowerCase(),
+      code: payload.code.trim().toUpperCase()
     })
     const data = unwrap(res.data)
     return (data as { user: User }).user || (data as User)
@@ -209,6 +260,40 @@ export const authApi = {
    */
   async changePin(payload: ChangePinPayload): Promise<{ success: boolean }> {
     const res = await api.post<ApiResponse<{ success: boolean }>>('/auth/pin/change', payload)
+    return unwrap(res.data)
+  },
+
+  /**
+   * 13. Yêu cầu gửi mã xác nhận 6 ký tự về email để đặt lại mật khẩu
+   * Endpoint: POST /api/auth/forgot-password
+   */
+  async forgotPassword(payload: ForgotPasswordPayload): Promise<ForgotPasswordResponse> {
+    const res = await api.post<ApiResponse<ForgotPasswordResponse>>('/auth/forgot-password', {
+      email: payload.email.trim().toLowerCase()
+    })
+    return unwrap(res.data)
+  },
+
+  /**
+   * 14. Đặt lại mật khẩu bằng mã xác nhận 6 ký tự gửi qua email
+   * Endpoint: POST /api/auth/reset-password
+   */
+  async resetPassword(payload: ResetPasswordPayload): Promise<{ reset: boolean }> {
+    const res = await api.post<ApiResponse<{ reset: boolean }>>('/auth/reset-password', {
+      email: payload.email.trim().toLowerCase(),
+      code: payload.code.trim().toUpperCase(),
+      newPassword: payload.newPassword,
+      confirmNewPassword: payload.confirmNewPassword
+    })
+    return unwrap(res.data)
+  },
+
+  /**
+   * 15. Đổi mật khẩu tài khoản bằng mã PIN giao dịch 6 chữ số
+   * Endpoint: POST /api/auth/change-password
+   */
+  async changePassword(payload: ChangePasswordByPinPayload): Promise<{ changed: boolean }> {
+    const res = await api.post<ApiResponse<{ changed: boolean }>>('/auth/change-password', payload)
     return unwrap(res.data)
   }
 }

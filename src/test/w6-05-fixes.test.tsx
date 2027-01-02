@@ -83,8 +83,7 @@ describe('W6-05 fixes: Admin Merchant & PIN Setup', () => {
     )
 
     renderWithQuery(<AdminMerchantManager />)
-    expect(await screen.findByText('Highlands Coffee Demo')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }))
+    fireEvent.click(await screen.findByText('Highlands Coffee Demo'))
     fireEvent.click(screen.getByRole('button', { name: 'Phê duyệt' }))
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
 

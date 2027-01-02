@@ -23,3 +23,4 @@ export { TopupForm } from './components/TopupForm'
 export { TopupStatusPanel } from './components/TopupStatusPanel'
 
 export { CashOutWorkspace } from './components/CashOutWorkspace'
+export { VIETNAM_BANKS } from './constants/banks'

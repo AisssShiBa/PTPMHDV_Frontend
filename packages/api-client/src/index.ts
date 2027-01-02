@@ -111,8 +111,18 @@ const localizedMessages: Record<string, string> = {
   INSUFFICIENT_FUNDS: 'Số dư khả dụng trong ví không đủ để thực hiện giao dịch.',
   LIMIT_EXCEEDED: 'Giao dịch vượt quá hạn mức cho phép.',
   PIN_INVALID: 'Mã PIN giao dịch không chính xác.',
+  INVALID_PIN: 'Mã PIN giao dịch không chính xác.',
   PIN_LOCKED: 'Tài khoản bị tạm khóa giao dịch do nhập sai mã PIN nhiều lần.',
   PIN_NOT_SET: 'Chưa thiết lập mã PIN giao dịch.',
+  PIN_NOT_SETUP: 'Bạn chưa thiết lập mã PIN giao dịch. Vui lòng cài đặt mã PIN trước.',
+  RESET_CODE_INVALID: 'Mã xác nhận không đúng. Vui lòng kiểm tra lại email.',
+  RESET_CODE_EXPIRED: 'Mã xác nhận đã hết hạn hoặc không tồn tại. Vui lòng yêu cầu mã mới.',
+  RESET_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã xác nhận quá nhiều lần. Vui lòng yêu cầu mã mới.',
+  EMAIL_CODE_INVALID: 'Mã OTP xác nhận không đúng. Vui lòng kiểm tra lại Gmail.',
+  EMAIL_CODE_EXPIRED: 'Mã OTP đã hết hạn hoặc chưa được gửi. Vui lòng gửi lại mã mới.',
+  EMAIL_CODE_TOO_MANY_ATTEMPTS: 'Bạn đã nhập sai mã OTP quá nhiều lần. Vui lòng gửi lại mã mới.',
+  SIGNUP_TOKEN_EXPIRED: 'Liên kết xác nhận tài khoản đã hết hạn hoặc đã được sử dụng. Vui lòng đăng ký lại.',
+  EMAIL_DELIVERY_FAILED: 'Không thể gửi email xác nhận lúc này. Vui lòng thử lại sau.',
   TRANSACTION_TOKEN_EXPIRED: 'Phiên xác thực giao dịch đã hết hạn. Vui lòng nhập lại mã PIN.',
   TXN_TOKEN_REUSED: 'Mã xác thực giao dịch đã được sử dụng.',
   PAYMENT_EXPIRED: 'Giao dịch đã hết hạn xử lý.',
@@ -552,6 +562,25 @@ export function createApiClient({
         throw err
       }
     },
+    async verifySignUpEmail<T = unknown>(
+      payload: { email: string; code: string },
+      signal?: AbortSignal
+    ): Promise<T> {
+      try {
+        const response = await http.post<ApiResponse<T>>(
+          '/auth/signup/verify',
+          {
+            email: payload.email.trim().toLowerCase(),
+            code: payload.code.trim().toUpperCase()
+          },
+          { signal }
+        )
+        return unwrap(response.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
     async signIn<T extends SessionData = SessionData>(payload: Record<string, unknown>): Promise<T> {
       try {
         const response = await http.post<ApiResponse<T>>('/auth/signin', payload)
@@ -615,6 +644,52 @@ export function createApiClient({
     async confirmQr(payload: { qrId: string; nonce: string }, signal?: AbortSignal): Promise<{ status?: string; message?: string }> {
       try {
         const res = await http.post<ApiResponse<{ status?: string; message?: string }>>('/auth/qr-login/confirm', payload, { signal })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async forgotPassword(payload: { email: string }, signal?: AbortSignal): Promise<{ sent: boolean; expiresInSeconds: number }> {
+      try {
+        const res = await http.post<ApiResponse<{ sent: boolean; expiresInSeconds: number }>>(
+          '/auth/forgot-password',
+          { email: payload.email.trim().toLowerCase() },
+          { signal }
+        )
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async resetPassword(
+      payload: { email: string; code: string; newPassword: string; confirmNewPassword: string },
+      signal?: AbortSignal
+    ): Promise<{ reset: boolean }> {
+      try {
+        const res = await http.post<ApiResponse<{ reset: boolean }>>(
+          '/auth/reset-password',
+          {
+            email: payload.email.trim().toLowerCase(),
+            code: payload.code.trim().toUpperCase(),
+            newPassword: payload.newPassword,
+            confirmNewPassword: payload.confirmNewPassword
+          },
+          { signal }
+        )
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
+    },
+    async changePassword(
+      payload: { pin: string; newPassword: string; confirmNewPassword: string },
+      signal?: AbortSignal
+    ): Promise<{ changed: boolean }> {
+      try {
+        const res = await http.post<ApiResponse<{ changed: boolean }>>('/auth/change-password', payload, { signal })
         return unwrap(res.data)
       } catch (err) {
         if (axios.isAxiosError(err)) throw normalizeAxiosError(err)

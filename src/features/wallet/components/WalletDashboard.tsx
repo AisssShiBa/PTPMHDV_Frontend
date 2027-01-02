@@ -139,15 +139,26 @@ export function WalletDashboard() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleCopyWalletId}
-                  className="inline-flex items-center gap-1.5 text-xs text-white/80 hover:text-white bg-white/10 hover:bg-white/15 px-3 py-1.5 rounded-lg border border-white/10 transition-colors cursor-pointer"
-                  title="Bấm để sao chép số tài khoản"
-                >
-                  <span className="max-w-[180px] truncate font-mono">STK: {walletDisplayId}</span>
-                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMyQrOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg border border-white/20 transition-colors cursor-pointer"
+                    title="Hiển thị mã QR nhận tiền của tôi"
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                    <span>QR của tôi</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyWalletId}
+                    className="inline-flex items-center gap-1.5 text-xs text-white/80 hover:text-white bg-white/10 hover:bg-white/15 px-3 py-1.5 rounded-lg border border-white/10 transition-colors cursor-pointer"
+                    title="Bấm để sao chép số tài khoản"
+                  >
+                    <span className="max-w-[180px] truncate font-mono">STK: {walletDisplayId}</span>
+                    {copied ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
               </div>
 
               {/* Balance Amount with 4 UI states */}

@@ -14,10 +14,44 @@ import {
   type RegistrationValues,
 } from './registration'
 
+import { authApi, type SignUpResponse } from './auth.api'
+
 type RegisterScreenProps = {
-  onSubmit: (payload: RegistrationPayload) => Promise<void>
+  onSubmit: (payload: RegistrationPayload) => Promise<SignUpResponse | void>
   onBack: (username?: string) => void
   formatError: (error: unknown) => string
+}
+
+const DUPLICATE_FIELD_MESSAGES: Partial<Record<keyof RegistrationValues, string>> = {
+  phone: 'Số điện thoại này đã được đăng ký.',
+  email: 'Địa chỉ Gmail này đã được đăng ký.',
+  username: 'Tên đăng nhập này đã được sử dụng.',
+}
+
+function extractServerFieldErrors(error: unknown): Partial<Record<keyof RegistrationValues, string>> {
+  const result: Partial<Record<keyof RegistrationValues, string>> = {}
+  if (!(error instanceof ApiError)) return result
+
+  const details = error.details as { fields?: Record<string, string>; field?: string } | undefined
+  if (details?.fields && typeof details.fields === 'object') {
+    for (const [k, msg] of Object.entries(details.fields)) {
+      if (k in emptyRegistrationValues && typeof msg === 'string' && msg.trim()) {
+        result[k as keyof RegistrationValues] = msg
+      }
+    }
+  }
+  if (details?.field && details.field in emptyRegistrationValues) {
+    const key = details.field as keyof RegistrationValues
+    result[key] = DUPLICATE_FIELD_MESSAGES[key] || 'Thông tin này chưa hợp lệ.'
+  }
+
+  if (Object.keys(result).length === 0) {
+    const rawMsg = error.message || ''
+    if (/số điện thoại|\bphone\b/i.test(rawMsg)) result.phone = DUPLICATE_FIELD_MESSAGES.phone
+    else if (/gmail|\bemail\b/i.test(rawMsg)) result.email = DUPLICATE_FIELD_MESSAGES.email
+    else if (/tên đăng nhập|\busername\b/i.test(rawMsg)) result.username = DUPLICATE_FIELD_MESSAGES.username
+  }
+  return result
 }
 
 export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreenProps) {
@@ -25,10 +59,18 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
   const [attempted, setAttempted] = useState(false)
   const [pending, setPending] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [serverErrors, setServerErrors] = useState<Partial<Record<keyof RegistrationValues, string>>>({})
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null)
+  const [lastPayload, setLastPayload] = useState<RegistrationPayload | null>(null)
+  const [otpCode, setOtpCode] = useState('')
+  const [otpError, setOtpError] = useState('')
+  const [verifyingOtp, setVerifyingOtp] = useState(false)
   const [registeredUsername, setRegisteredUsername] = useState<string | null>(null)
   const pendingRef = useRef(false)
+  const verifyingRef = useRef(false)
   const activeRef = useRef(true)
-  const errors = attempted ? validateRegistration(values) : {}
+  const clientErrors = attempted ? validateRegistration(values) : {}
+  const errors = { ...clientErrors, ...serverErrors }
 
   useEffect(() => {
     activeRef.current = true
@@ -46,27 +88,38 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
   const update = (field: keyof RegistrationValues, value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
     setErrorMessage('')
+    setServerErrors((current) => {
+      if (!current[field]) return current
+      const next = { ...current }
+      delete next[field]
+      return next
+    })
   }
 
-  const submit = async () => {
+  const sendPayload = async (payload: RegistrationPayload) => {
     if (pendingRef.current) return
-    setAttempted(true)
-    setErrorMessage('')
-    if (Object.keys(validateRegistration(values)).length) return
-
     pendingRef.current = true
     setPending(true)
     Keyboard.dismiss()
-    const payload = registrationPayload(values)
     try {
-      await onSubmit(payload)
+      const result = await onSubmit(payload)
       if (activeRef.current) {
-        setValues({ ...emptyRegistrationValues })
-        setAttempted(false)
-        setRegisteredUsername(payload.username)
+        if (result && result.pendingVerification) {
+          setPendingEmail(result.email || payload.email)
+          setLastPayload(payload)
+          setOtpCode('')
+          setOtpError('')
+          setErrorMessage('')
+        } else {
+          setValues({ ...emptyRegistrationValues })
+          setAttempted(false)
+          setRegisteredUsername(payload.username)
+        }
       }
     } catch (error) {
       if (activeRef.current) {
+        const mapped = extractServerFieldErrors(error)
+        if (Object.keys(mapped).length > 0) setServerErrors(mapped)
         if (error instanceof ApiError && error.code === 'DUPLICATE_RESOURCE') {
           setErrorMessage(
             error.message?.trim() ||
@@ -82,6 +135,47 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
       pendingRef.current = false
       if (activeRef.current) setPending(false)
     }
+  }
+
+  const submitOtp = async () => {
+    if (verifyingRef.current || !pendingEmail) return
+    const normalizedCode = otpCode.trim().toUpperCase()
+    if (!/^[A-Za-z0-9]{6}$/.test(normalizedCode)) {
+      setOtpError('Mã OTP phải gồm đúng 6 ký tự chữ và số.')
+      return
+    }
+    verifyingRef.current = true
+    setVerifyingOtp(true)
+    setOtpError('')
+    Keyboard.dismiss()
+    try {
+      await authApi.verifySignUpEmail({ email: pendingEmail, code: normalizedCode })
+      if (activeRef.current) {
+        const doneUsername = lastPayload?.username ?? ''
+        setValues({ ...emptyRegistrationValues })
+        setAttempted(false)
+        setPendingEmail(null)
+        setLastPayload(null)
+        setOtpCode('')
+        setRegisteredUsername(doneUsername)
+      }
+    } catch (error) {
+      if (activeRef.current) {
+        setOtpError(formatError(error))
+      }
+    } finally {
+      verifyingRef.current = false
+      if (activeRef.current) setVerifyingOtp(false)
+    }
+  }
+
+  const submit = async () => {
+    if (pendingRef.current) return
+    setAttempted(true)
+    setErrorMessage('')
+    setServerErrors({})
+    if (Object.keys(validateRegistration(values)).length) return
+    await sendPayload(registrationPayload(values))
   }
 
   return (
@@ -103,7 +197,68 @@ export function RegisterScreen({ onSubmit, onBack, formatError }: RegisterScreen
           </View>
         </View>
 
-        {registeredUsername !== null ? (
+        {pendingEmail !== null ? (
+          <View style={styles.form}>
+            <View style={styles.heading}>
+              <Text accessibilityRole="header" style={styles.title}>Nhập mã OTP từ Gmail</Text>
+              <Text accessibilityLiveRegion="polite" style={styles.body}>
+                Chúng tôi đã gửi mã OTP gồm 6 ký tự (chữ và số) tới {pendingEmail}. Nhập mã bên dưới để hoàn tất tạo tài khoản.
+              </Text>
+            </View>
+            {otpError ? (
+              <View style={styles.errorBanner}>
+                <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.errorText}>
+                  {otpError}
+                </Text>
+              </View>
+            ) : null}
+            <TextField
+              label="Mã OTP (6 ký tự chữ & số)"
+              value={otpCode}
+              onChangeText={(value) => {
+                setOtpCode(value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6))
+                if (otpError) setOtpError('')
+              }}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={6}
+              placeholder="Ví dụ: A7K9M2"
+              disabled={verifyingOtp || pending}
+              error={otpError || undefined}
+              returnKeyType="go"
+              onSubmitEditing={() => void submitOtp()}
+              testID="register-otp-input"
+            />
+            <Button
+              label="Xác nhận & Tạo tài khoản"
+              loading={verifyingOtp}
+              loadingLabel="Đang xác nhận…"
+              disabled={pending}
+              onPress={() => void submitOtp()}
+              testID="register-otp-submit"
+            />
+            {lastPayload ? (
+              <Button
+                label="Gửi lại mã OTP"
+                variant="secondary"
+                loading={pending}
+                loadingLabel="Đang gửi lại…"
+                disabled={verifyingOtp}
+                onPress={() => void sendPayload(lastPayload)}
+              />
+            ) : null}
+            <Button
+              label="Quay lại chỉnh sửa thông tin"
+              variant="secondary"
+              disabled={pending || verifyingOtp}
+              onPress={() => {
+                setPendingEmail(null)
+                setOtpCode('')
+                setOtpError('')
+              }}
+            />
+          </View>
+        ) : registeredUsername !== null ? (
           <View style={styles.success}>
             <Text accessibilityRole="header" style={styles.title}>Đăng ký thành công!</Text>
             <Text accessibilityLiveRegion="polite" style={styles.body}>

@@ -10,6 +10,7 @@ import { loginSchema } from '../schemas/auth.schema'
 import type { LoginInput } from '../schemas/auth.schema'
 import { useAuthStore } from '../stores/useAuthStore'
 import type { User } from '../types/auth.types'
+import { ForgotPasswordDialog } from './ForgotPasswordDialog'
 
 type Credentials = Pick<LoginInput, 'username' | 'password'>
 interface SignInFormProps {
@@ -73,11 +74,26 @@ function renderUsernameField({ form, busy }: FormController) {
   )
 }
 
-function renderPasswordField({ form, busy, showPassword, setShowPassword }: FormController) {
+function renderPasswordField(
+  { form, busy, showPassword, setShowPassword }: FormController,
+  canOpenForgot: boolean,
+  onOpenForgot: () => void
+) {
   const error = form.formState.errors.password
   return (
     <div className="space-y-1.5 text-left">
-      <Label htmlFor="password" className="text-xs font-semibold">Mật khẩu</Label>
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor="password" className="text-xs font-semibold">Mật khẩu</Label>
+        <button
+          type="button"
+          disabled={busy || !canOpenForgot}
+          title={canOpenForgot ? undefined : 'Vui lòng nhập số điện thoại hoặc tên đăng nhập trước'}
+          onClick={onOpenForgot}
+          className="text-xs font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
+        >
+          Quên mật khẩu?
+        </button>
+      </div>
       <div className="relative">
         <Lock aria-hidden="true" className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -105,19 +121,30 @@ function renderPasswordField({ form, busy, showPassword, setShowPassword }: Form
         </Button>
       </div>
       {error && <p id="signin-password-error" role="alert" className="text-xs font-medium text-destructive">{error.message}</p>}
+      {!canOpenForgot && !error && (
+        <p className="text-[11px] text-muted-foreground">
+          Nhập số điện thoại hoặc tên đăng nhập để mở Quên mật khẩu.
+        </p>
+      )}
     </div>
   )
 }
 
 export function SignInForm({ initialUsername, onApproved }: SignInFormProps) {
   const controller = useSignInForm(onApproved, initialUsername)
+  const [forgotOpen, setForgotOpen] = useState(false)
+  const usernameValue = controller.form.watch('username')
+  const canOpenForgot = (usernameValue ?? '').trim().length > 0
   return (
-    <form onSubmit={controller.form.handleSubmit(controller.submit)} aria-label="Đăng nhập bằng mật khẩu" aria-busy={controller.busy} className="space-y-4">
-      {renderUsernameField(controller)}
-      {renderPasswordField(controller)}
-      <Button type="submit" size="lg" loading={controller.busy} className="mt-2 w-full font-semibold shadow-md shadow-primary/20">
-        Đăng nhập<ArrowRight aria-hidden="true" className="h-4 w-4" />
-      </Button>
-    </form>
+    <>
+      <form onSubmit={controller.form.handleSubmit(controller.submit)} aria-label="Đăng nhập bằng mật khẩu" aria-busy={controller.busy} className="space-y-4">
+        {renderUsernameField(controller)}
+        {renderPasswordField(controller, canOpenForgot, () => setForgotOpen(true))}
+        <Button type="submit" size="lg" loading={controller.busy} className="mt-2 w-full font-semibold shadow-md shadow-primary/20">
+          Đăng nhập<ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </Button>
+      </form>
+      <ForgotPasswordDialog open={forgotOpen} onOpenChange={setForgotOpen} />
+    </>
   )
 }

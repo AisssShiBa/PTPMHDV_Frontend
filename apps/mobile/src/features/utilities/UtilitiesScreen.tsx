@@ -232,7 +232,7 @@ function LiveUtilitiesFormScreen({ view, ownerId, accountPhone, accountName, onO
         ? normalizeVndAmount(selectedVoucher.preview.finalAmount)
         : formAmount
       const payment = await utility.getPaymentAmount(order, expectedPayAmount || formAmount)
-      if (!payment.amount || !/^[1-9]\d*$/.test(payment.amount)) {
+      if (!/^(?:0|[1-9]\d*)$/.test(payment.amount)) {
         throw new Error('INVALID_PAYMENT_AMOUNT')
       }
       if (!mounted.current) return
