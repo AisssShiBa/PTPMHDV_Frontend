@@ -122,7 +122,12 @@ function PinModalSession({
 }: PinModalProps & { initialLock: PinLock; onLock: (deadline: PinLock) => void }) {
   const [pin, setPin] = useState<string[]>(Array(6).fill(''))
   const [showPin, setShowPin] = useState(false)
-  const [mode, setMode] = useState<'verify' | 'setup' | 'qr'>('verify')
+  const [mode, setMode] = useState<'verify' | 'setup' | 'qr' | 'forgot'>('verify')
+  const [hasPin, setHasPin] = useState<boolean | null>(null)
+  const [forgotOtp, setForgotOtp] = useState('')
+  const [forgotNewPin, setForgotNewPin] = useState('')
+  const [forgotConfirmPin, setForgotConfirmPin] = useState('')
+  const [forgotNotice, setForgotNotice] = useState<string | null>(null)
   const [remoteStatus, setRemoteStatus] = useState<string | null>(null)
   const qrApprovalRef = useRef(qrApproval)
   useEffect(() => {
@@ -322,6 +327,7 @@ function PinModalSession({
     try {
       const status = await authApi.getPinStatus()
       if (!active.current || useAuthStore.getState().user?.id !== owner) return
+      setHasPin(Boolean(status.hasPin))
       const deadline: PinLock = status.isLocked ? status.lockExpiresAt ?? 'unknown' : null
       setNow(Date.now)
       setLockedUntil(deadline)
@@ -725,9 +731,126 @@ function PinModalSession({
           </div>
         )}
 
+        {mode === 'forgot' && (
+          <div className="space-y-4">
+            {forgotNotice && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                {forgotNotice}
+              </div>
+            )}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-medium text-foreground">Mã OTP (gửi về email)</label>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  disabled={isLoading}
+                  onClick={async () => {
+                    setIsLoading(true)
+                    setErrorMsg(null)
+                    try {
+                      const res = await authApi.forgotPin()
+                      setForgotNotice(res.message)
+                    } catch (err) {
+                      setErrorMsg(errorMessage(err))
+                    } finally {
+                      setIsLoading(false)
+                    }
+                  }}
+                  className="h-auto p-0 text-xs text-primary cursor-pointer"
+                >
+                  Gửi lại OTP
+                </Button>
+              </div>
+              <Input
+                value={forgotOtp}
+                onChange={(e) => setForgotOtp(e.target.value.toUpperCase())}
+                placeholder="Nhập mã OTP 6 ký tự"
+                maxLength={12}
+                disabled={isLoading}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-foreground">Mã PIN mới (6 số)</label>
+              <Input
+                type="password"
+                inputMode="numeric"
+                value={forgotNewPin}
+                onChange={(e) => setForgotNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Nhập 6 chữ số"
+                maxLength={6}
+                disabled={isLoading}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-foreground">Xác nhận mã PIN mới</label>
+              <Input
+                type="password"
+                inputMode="numeric"
+                value={forgotConfirmPin}
+                onChange={(e) => setForgotConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Nhập lại 6 chữ số"
+                maxLength={6}
+                disabled={isLoading}
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1 cursor-pointer"
+                disabled={isLoading}
+                onClick={() => {
+                  setMode('verify')
+                  setErrorMsg(null)
+                  setForgotNotice(null)
+                }}
+              >
+                Quay lại
+              </Button>
+              <Button
+                type="button"
+                className="flex-1 cursor-pointer"
+                disabled={isLoading || !forgotOtp.trim() || forgotNewPin.length !== 6 || forgotConfirmPin.length !== 6}
+                onClick={async () => {
+                  if (forgotNewPin !== forgotConfirmPin) {
+                    setErrorMsg('Xác nhận mã PIN mới không trùng khớp')
+                    return
+                  }
+                  setIsLoading(true)
+                  setErrorMsg(null)
+                  try {
+                    await authApi.resetPin({
+                      otp: forgotOtp.trim(),
+                      newPin: forgotNewPin,
+                      confirmNewPin: forgotConfirmPin
+                    })
+                    setHasPin(true)
+                    setForgotOtp('')
+                    setForgotNewPin('')
+                    setForgotConfirmPin('')
+                    setForgotNotice(null)
+                    setMode('verify')
+                  } catch (err) {
+                    setErrorMsg(errorMessage(err))
+                  } finally {
+                    setIsLoading(false)
+                  }
+                }}
+              >
+                {isLoading ? 'Đang xử lý...' : 'Đặt lại mã PIN'}
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Close PIN verification without cancelling the server order */}
         <div className="pt-2 flex items-center justify-center gap-3">
-          {!isLocked && mode === 'verify' && (
+          {!isLocked && mode === 'verify' && hasPin === false && (
             <Button
               type="button"
               variant="link"
@@ -739,6 +862,31 @@ function PinModalSession({
               className="text-xs text-primary cursor-pointer"
             >
               Chưa có mã PIN? Thiết lập ngay
+            </Button>
+          )}
+          {!isLocked && mode === 'verify' && hasPin === true && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              disabled={isLoading}
+              onClick={async () => {
+                setIsLoading(true)
+                setErrorMsg(null)
+                setForgotNotice(null)
+                try {
+                  const res = await authApi.forgotPin()
+                  setForgotNotice(res.message)
+                  setMode('forgot')
+                } catch (err) {
+                  setErrorMsg(errorMessage(err))
+                } finally {
+                  setIsLoading(false)
+                }
+              }}
+              className="text-xs text-primary cursor-pointer"
+            >
+              Quên mã PIN?
             </Button>
           )}
           <Button
