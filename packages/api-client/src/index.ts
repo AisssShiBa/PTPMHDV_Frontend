@@ -1037,7 +1037,11 @@ export function createApiClient({
     }
   }
 
-  async function postPin<T>(action: 'setup' | 'change' | 'verify', payload: object, signal?: AbortSignal): Promise<T> {
+  async function postPin<T>(
+    action: 'setup' | 'change' | 'verify' | 'forgot' | 'reset',
+    payload?: object,
+    signal?: AbortSignal
+  ): Promise<T> {
     try {
       const res = await http.post<ApiResponse<T>>(`/auth/pin/${action}`, payload, { signal })
       return unwrap(res.data)
@@ -1053,6 +1057,12 @@ export function createApiClient({
     },
     change(payload: { oldPin: string; newPin: string; confirmNewPin: string }, signal?: AbortSignal) {
       return postPin<{ message: string }>('change', payload, signal)
+    },
+    forgot(signal?: AbortSignal) {
+      return postPin<{ message: string }>('forgot', undefined, signal)
+    },
+    reset(payload: { otp: string; newPin: string; confirmNewPin: string }, signal?: AbortSignal) {
+      return postPin<{ message: string }>('reset', payload, signal)
     },
     verify(payload: { pin: string; paymentId: string; amount: string }, signal?: AbortSignal) {
       return postPin<PinVerifyResponse>('verify', payload, signal)

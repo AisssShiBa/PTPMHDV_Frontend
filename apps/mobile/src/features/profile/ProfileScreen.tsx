@@ -191,6 +191,14 @@ function LiveProfileScreen({
   const [pwdBusy, setPwdBusy] = useState(false)
   const [pwdError, setPwdError] = useState('')
   const [pwdSuccess, setPwdSuccess] = useState('')
+  const [forgotPinOpen, setForgotPinOpen] = useState(false)
+  const [pinOtpSent, setPinOtpSent] = useState(false)
+  const [pinOtp, setPinOtp] = useState('')
+  const [newPinValue, setNewPinValue] = useState('')
+  const [confirmNewPinValue, setConfirmNewPinValue] = useState('')
+  const [forgotPinBusy, setForgotPinBusy] = useState(false)
+  const [forgotPinError, setForgotPinError] = useState('')
+  const [forgotPinSuccess, setForgotPinSuccess] = useState('')
   const [confirmLogout, setConfirmLogout] = useState(false)
 
   const closeChangePassword = () => {
@@ -200,6 +208,67 @@ function LiveProfileScreen({
     setPwdConfirm('')
     setPwdError('')
     setPwdSuccess('')
+  }
+
+  const closeForgotPin = () => {
+    setForgotPinOpen(false)
+    setPinOtpSent(false)
+    setPinOtp('')
+    setNewPinValue('')
+    setConfirmNewPinValue('')
+    setForgotPinError('')
+    setForgotPinSuccess('')
+  }
+
+  const handleSendPinOtp = async () => {
+    if (forgotPinBusy) return
+    setForgotPinBusy(true)
+    setForgotPinError('')
+    setForgotPinSuccess('')
+    try {
+      const res = await authApi.forgotPin()
+      setPinOtpSent(true)
+      setForgotPinSuccess(res.message || 'Đã gửi mã OTP 6 ký tự về email của bạn.')
+    } catch (err) {
+      setForgotPinError(describeError(err))
+    } finally {
+      setForgotPinBusy(false)
+    }
+  }
+
+  const handleResetPin = async () => {
+    if (forgotPinBusy) return
+    const cleanOtp = pinOtp.trim().toUpperCase()
+    if (cleanOtp.length !== 6) {
+      setForgotPinError('Mã OTP phải gồm đúng 6 ký tự.')
+      return
+    }
+    if (!/^\d{6}$/.test(newPinValue)) {
+      setForgotPinError('Mã PIN mới phải gồm đúng 6 chữ số.')
+      return
+    }
+    if (newPinValue !== confirmNewPinValue) {
+      setForgotPinError('Xác nhận mã PIN mới không khớp.')
+      return
+    }
+    setForgotPinBusy(true)
+    setForgotPinError('')
+    setForgotPinSuccess('')
+    try {
+      const res = await authApi.resetPin({
+        otp: cleanOtp,
+        newPin: newPinValue,
+        confirmNewPin: confirmNewPinValue
+      })
+      setForgotPinSuccess(res.message || 'Đặt lại mã PIN thành công.')
+      setPinOtp('')
+      setNewPinValue('')
+      setConfirmNewPinValue('')
+    } catch (err) {
+      setForgotPinError(describeError(err))
+    } finally {
+      setForgotPinBusy(false)
+    }
   }
 
   const handleChangePassword = async () => {
@@ -407,6 +476,26 @@ function LiveProfileScreen({
               })}
               <Pressable
                 accessibilityRole="button"
+                onPress={() => {
+                  setForgotPinError('')
+                  setForgotPinSuccess('')
+                  setForgotPinOpen(true)
+                }}
+                style={({ pressed }) => [s.menu, pressed && s.pressed]}
+              >
+                <View style={s.row}>
+                  <View style={local.menuIcon}>
+                    <KeyRound size={19} color={colors.primary} />
+                  </View>
+                  <Text style={s.body}>Quên mã PIN</Text>
+                </View>
+                <View style={liveStyles.menuRight}>
+                  <Text style={s.badge}>OTP Email</Text>
+                  <ChevronRight size={15} color={colors.textMuted} />
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
                 onPress={() => setMyQrOpen(true)}
                 style={({ pressed }) => [s.menu, pressed && s.pressed]}
                 testID="profile-my-qr-menu"
@@ -487,6 +576,87 @@ function LiveProfileScreen({
             fullName={profile.fullName ?? undefined}
             recipient={profile.phone || profile.email}
           />
+
+          {/* Forgot PIN Modal */}
+          <Modal
+            visible={forgotPinOpen}
+            animationType="slide"
+            onRequestClose={() => { if (!forgotPinBusy) closeForgotPin() }}
+          >
+            <Screen
+              header={
+                <ScreenHeader
+                  title="Quên mã PIN"
+                  onBack={() => { if (!forgotPinBusy) closeForgotPin() }}
+                  badge={false}
+                />
+              }
+            >
+              <View style={s.card}>
+                <Text style={s.body}>
+                  Nhận mã OTP 6 ký tự qua email tài khoản ({profile.email}) để đặt lại mã PIN giao dịch 6 chữ số mới.
+                </Text>
+                {forgotPinError ? (
+                  <Text accessibilityRole="alert" style={{ color: colors.error, ...typography.label }}>
+                    {forgotPinError}
+                  </Text>
+                ) : null}
+                {forgotPinSuccess ? (
+                  <Text style={{ color: colors.primary, ...typography.label }}>
+                    {forgotPinSuccess}
+                  </Text>
+                ) : null}
+                <Button
+                  label={pinOtpSent ? 'Gửi lại mã OTP' : 'Gửi mã OTP về email'}
+                  variant={pinOtpSent ? 'secondary' : 'primary'}
+                  loading={forgotPinBusy && !pinOtpSent}
+                  disabled={forgotPinBusy}
+                  onPress={() => void handleSendPinOtp()}
+                />
+                {pinOtpSent ? (
+                  <>
+                    <TextField
+                      label="Mã OTP (6 ký tự)"
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      maxLength={6}
+                      placeholder="Nhập mã OTP từ email"
+                      value={pinOtp}
+                      onChangeText={setPinOtp}
+                      editable={!forgotPinBusy}
+                    />
+                    <TextField
+                      label="Mã PIN mới (6 chữ số)"
+                      keyboardType="number-pad"
+                      password
+                      maxLength={6}
+                      placeholder="Nhập 6 chữ số PIN mới"
+                      value={newPinValue}
+                      onChangeText={setNewPinValue}
+                      editable={!forgotPinBusy}
+                    />
+                    <TextField
+                      label="Xác nhận mã PIN mới"
+                      keyboardType="number-pad"
+                      password
+                      maxLength={6}
+                      placeholder="Nhập lại 6 chữ số PIN mới"
+                      value={confirmNewPinValue}
+                      onChangeText={setConfirmNewPinValue}
+                      editable={!forgotPinBusy}
+                    />
+                    <Button
+                      label="Đặt lại mã PIN"
+                      loading={forgotPinBusy}
+                      loadingLabel="Đang đặt lại..."
+                      disabled={forgotPinBusy}
+                      onPress={() => void handleResetPin()}
+                    />
+                  </>
+                ) : null}
+              </View>
+            </Screen>
+          </Modal>
 
           {/* Change Password by PIN Modal */}
           <Modal

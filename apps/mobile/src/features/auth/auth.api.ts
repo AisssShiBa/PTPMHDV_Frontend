@@ -56,6 +56,16 @@ export const authApi = {
   }): Promise<{ changed: boolean }> {
     return api.auth.changePassword(payload)
   },
+  async forgotPin(): Promise<{ message: string }> {
+    return api.pin.forgot()
+  },
+  async resetPin(payload: {
+    otp: string
+    newPin: string
+    confirmNewPin: string
+  }): Promise<{ message: string }> {
+    return api.pin.reset(payload)
+  },
   async signOut(): Promise<void> {
     try {
       await api.auth.signOut()
