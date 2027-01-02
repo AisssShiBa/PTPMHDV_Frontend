@@ -67,7 +67,7 @@ const actionTitle = (action: KycAction) => {
 }
 
 export function AdminKycManager() {
-  const [status, setStatus] = useState<KycStatus | ''>('PENDING')
+  const [status, setStatus] = useState<KycStatus | 'TIER2_PENDING' | ''>('PENDING')
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -81,7 +81,13 @@ export function AdminKycManager() {
   const [unknownOutcome, setUnknownOutcome] = useState<{ id: string; email: string; action: KycAction } | null>(null)
   const [checkingOutcome, setCheckingOutcome] = useState(false)
 
-  const list = useAdminKycList({ page, limit: PAGE_SIZE, status: status || undefined, search })
+  const list = useAdminKycList({
+    page,
+    limit: PAGE_SIZE,
+    status: status === 'TIER2_PENDING' ? undefined : status || undefined,
+    tier2RequestStatus: status === 'TIER2_PENDING' ? 'PENDING' : undefined,
+    search
+  })
   const reviewKyc = useReviewKyc()
   const changeTier = useChangeKycTier()
   const submitting = reviewKyc.isPending || changeTier.isPending || unknownOutcome !== null
@@ -234,7 +240,7 @@ export function AdminKycManager() {
             </div>
 
             <div className="mt-2 flex flex-wrap gap-1">
-              {(['PENDING', 'APPROVED', 'REJECTED', ''] as const).map((value) => (
+              {(['PENDING', 'TIER2_PENDING', 'APPROVED', 'REJECTED', ''] as const).map((value) => (
                 <Button
                   key={value || 'ALL'}
                   type="button"
@@ -246,7 +252,7 @@ export function AdminKycManager() {
                   }}
                   className="h-7 rounded-lg text-[11px] font-semibold"
                 >
-                  {value ? statusLabels[value] : 'Tất cả'}
+                  {value === 'TIER2_PENDING' ? 'Chờ duyệt Cấp 2' : value ? statusLabels[value] : 'Tất cả'}
                 </Button>
               ))}
             </div>

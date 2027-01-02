@@ -66,6 +66,7 @@ export interface AdminKycListParams {
   page?: number
   limit?: number
   status?: KycStatus
+  tier2RequestStatus?: 'PENDING' | 'APPROVED' | 'REJECTED'
   search?: string
 }
 
