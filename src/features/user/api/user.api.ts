@@ -43,5 +43,10 @@ export const userApi = {
   async getKycDocument(authUserId: string, signal?: AbortSignal) {
     const res = await api.get<ApiResponse<KycDocument>>(path(authUserId) + '/kyc/document', { signal })
     return userData(res.data)
+  },
+  async requestTier2Upgrade(reason?: string) {
+    const body = reason?.trim() ? { reason: reason.trim() } : {}
+    const res = await api.post<ApiResponse<UserProfile>>('/users/me/kyc/tier2-request', body)
+    return userData(res.data)
   }
 }

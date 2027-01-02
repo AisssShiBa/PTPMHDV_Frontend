@@ -1008,6 +1008,16 @@ export function createApiClient({
         if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
         throw err
       }
+    },
+    async requestTier2Upgrade(reason?: string, signal?: AbortSignal): Promise<UserProfile> {
+      try {
+        const body = reason?.trim() ? { reason: reason.trim() } : {}
+        const res = await http.post<ApiResponse<UserProfile>>('/users/me/kyc/tier2-request', body, { signal })
+        return unwrap(res.data)
+      } catch (err) {
+        if (axios.isAxiosError(err)) throw normalizeAxiosError(err)
+        throw err
+      }
     }
   }
 

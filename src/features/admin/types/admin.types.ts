@@ -45,6 +45,9 @@ export interface AdminKycItem {
   address: string | null
   kycStatus: KycStatus
   kycTier: KycTier
+  tier2RequestStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null
+  tier2RequestReason?: string | null
+  tier2RequestedAt?: string | null
   idNumber: string | null
   idImageUrl: string | null
   createdAt: string

@@ -12,8 +12,10 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { errorMessage } from '@/lib/apiResponse'
 import { useUserProfile } from '../hooks/useUserProfile'
-import { useKycStatus } from '../api/user.queries'
+import { useKycStatus, useRequestTier2Upgrade } from '../api/user.queries'
 import type { KycStatus, UserProfile } from '../types/user.types'
 import { ProfileForm } from './ProfileForm'
 import { KycForm } from './KycForm'
@@ -37,6 +39,8 @@ function AccountProfile({ authUserId }: { authUserId: string }) {
   const [myQrOpen, setMyQrOpen] = useState(false)
   const profile = useUserProfile(authUserId)
   const kyc = useKycStatus(authUserId)
+  const requestTier2 = useRequestTier2Upgrade(authUserId)
+  const [tier2Reason, setTier2Reason] = useState('')
   const reload = async () => {
     const [profileResult, kycResult] = await Promise.all([profile.refetch(), kyc.refetch()])
     return profileResult.isSuccess && kycResult.isSuccess
@@ -128,9 +132,47 @@ function AccountProfile({ authUserId }: { authUserId: string }) {
                   <p className="text-sm">{statusLabels[status.kycStatus]}</p>
                 </div>
                 {status.kycStatus === 'APPROVED' && status.kycTier === 1 && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                    Tài khoản của bạn đã xác thực <strong>Cấp 1</strong>. Để nâng cấp lên <strong>Cấp 2</strong> (hạn mức giao dịch cao hơn), vui lòng liên hệ Quản trị viên xét duyệt nâng cấp từ trang Quản trị KYC.
-                  </div>
+                  status.tier2RequestStatus === 'PENDING' ? (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 space-y-1">
+                      <p className="font-semibold">Đã gửi yêu cầu nâng cấp lên Cấp 2 — Đang chờ Quản trị viên xét duyệt.</p>
+                      {status.tier2RequestReason ? (
+                        <p>Ghi chú của bạn: {status.tier2RequestReason}</p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+                      <div className="space-y-1 text-xs text-amber-900">
+                        <p className="font-semibold">Nâng cấp lên Cấp 2 (Hạn mức cao nhất)</p>
+                        <p>Tài khoản của bạn đã xác thực <strong>Cấp 1</strong>. Bạn có thể gửi yêu cầu để Quản trị viên xét duyệt nâng lên <strong>Cấp 2</strong>.</p>
+                      </div>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <Input
+                          value={tier2Reason}
+                          maxLength={300}
+                          disabled={requestTier2.isPending}
+                          placeholder="Ghi chú nhu cầu nâng hạn mức (không bắt buộc)"
+                          onChange={(event) => setTier2Reason(event.target.value)}
+                          className="bg-background text-xs"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={requestTier2.isPending}
+                          onClick={() => {
+                            requestTier2.mutate(tier2Reason, {
+                              onSuccess: () => setTier2Reason('')
+                            })
+                          }}
+                          className="shrink-0"
+                        >
+                          {requestTier2.isPending ? 'Đang gửi yêu cầu…' : 'Yêu cầu lên Cấp 2'}
+                        </Button>
+                      </div>
+                      {requestTier2.isError && (
+                        <p role="alert" className="text-xs text-destructive">{errorMessage(requestTier2.error)}</p>
+                      )}
+                    </div>
+                  )
                 )}
                 <KycForm key={data.authUserId + ':' + status.kycStatus} profile={{ ...data, ...status }}
                   rejectionReason={status.kycRejectReason} onSaved={savedKyc} onReload={reload} />

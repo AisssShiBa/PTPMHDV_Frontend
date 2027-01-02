@@ -397,6 +397,11 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
                 <Text style={styles.muted}>
                   Trạng thái: {itemStatus} {itemTier ? `(Tier ${itemTier})` : ''}
                 </Text>
+                {item.tier2RequestStatus === 'PENDING' && itemTier === 1 ? (
+                  <Text style={styles.bold}>
+                    Đang yêu cầu lên Cấp 2{item.tier2RequestReason ? ` • ${item.tier2RequestReason}` : ''}
+                  </Text>
+                ) : null}
                 {itemStatus === 'PENDING' && targetId ? (
                   <View style={styles.actionRow}>
                     <Button label="Duyệt" disabled={busyId === targetId} onPress={() => void handleReviewKyc(targetId, 'APPROVED')} />

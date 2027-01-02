@@ -1,5 +1,6 @@
 export type KycStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED'
 export type KycTier = 0 | 1 | 2
+export type Tier2RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | null
 
 export interface UserProfile {
   id: string
@@ -10,6 +11,9 @@ export interface UserProfile {
   address: string | null
   kycStatus: KycStatus
   kycTier: KycTier
+  tier2RequestStatus?: Tier2RequestStatus
+  tier2RequestReason?: string | null
+  tier2RequestedAt?: string | null
   idNumber: string | null
   hasKycDocument: boolean
   createdAt: string
@@ -41,4 +45,7 @@ export interface UserKycStatus {
   kycTier: KycTier
   hasKycDocument: boolean
   kycRejectReason?: string
+  tier2RequestStatus?: Tier2RequestStatus
+  tier2RequestReason?: string | null
+  tier2RequestedAt?: string | null
 }

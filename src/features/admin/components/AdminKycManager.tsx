@@ -383,6 +383,12 @@ export function AdminKycManager() {
                         <CardTitle className="text-base font-bold text-foreground sm:text-lg">
                           {item.fullName ?? '(Chưa cập nhật tên)'}
                         </CardTitle>
+                        {item.tier2RequestStatus === 'PENDING' && item.kycTier === 1 && (
+                          <p className="mt-1 text-xs font-semibold text-amber-700">
+                            Đang yêu cầu lên Cấp 2
+                            {item.tier2RequestReason ? ` · "${item.tier2RequestReason}"` : ''}
+                          </p>
+                        )}
                         <CardDescription className="text-xs">
                           Mã hồ sơ: <strong className="font-mono text-foreground">{item.id}</strong> • Nộp lúc{' '}
                           {formatDateTime(item.createdAt)}
