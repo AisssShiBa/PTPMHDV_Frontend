@@ -127,6 +127,11 @@ function AccountProfile({ authUserId }: { authUserId: string }) {
                   <p className="flex items-center gap-2 font-semibold text-primary"><BadgeCheck className="h-5 w-5" />Cấp xác thực: {status.kycTier}</p>
                   <p className="text-sm">{statusLabels[status.kycStatus]}</p>
                 </div>
+                {status.kycStatus === 'APPROVED' && status.kycTier === 1 && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    Tài khoản của bạn đã xác thực <strong>Cấp 1</strong>. Để nâng cấp lên <strong>Cấp 2</strong> (hạn mức giao dịch cao hơn), vui lòng liên hệ Quản trị viên xét duyệt nâng cấp từ trang Quản trị KYC.
+                  </div>
+                )}
                 <KycForm key={data.authUserId + ':' + status.kycStatus} profile={{ ...data, ...status }}
                   rejectionReason={status.kycRejectReason} onSaved={savedKyc} onReload={reload} />
                 <p className="text-xs text-muted-foreground">Cấp xác thực do hệ thống cung cấp. Ảnh giấy tờ đã gửi chỉ được xem qua liên kết có thời hạn.</p>
