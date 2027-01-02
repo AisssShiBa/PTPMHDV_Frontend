@@ -1,7 +1,62 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { errorMessage } from '@/lib/apiResponse'
+import { isNgrokUrl, resolveImageSource } from '@/lib/ngrokImage'
 import { useKycDocuments } from '../api/admin.queries'
+
+function KycSideImage({ url, alt }: { url: string; alt: string }) {
+  const needsBlob = isNgrokUrl(url)
+  const [blobSrc, setBlobSrc] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (!needsBlob) return
+    const controller = new AbortController()
+    let revoke: (() => void) | undefined
+    setBlobSrc(null)
+    setFailed(false)
+    void resolveImageSource(url, controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) {
+          res.revoke?.()
+          return
+        }
+        revoke = res.revoke
+        setBlobSrc(res.src)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true)
+      })
+    return () => {
+      controller.abort()
+      revoke?.()
+    }
+  }, [url, needsBlob])
+
+  const src = needsBlob ? blobSrc : url
+  if (failed) {
+    return (
+      <div className="flex h-64 w-full items-center justify-center rounded-xl border border-border bg-muted/30 text-sm text-destructive">
+        Không tải được ảnh CCCD.
+      </div>
+    )
+  }
+  if (!src) {
+    return (
+      <div className="flex h-64 w-full items-center justify-center rounded-xl border border-border bg-muted/30 text-sm text-muted-foreground">
+        Đang tải ảnh…
+      </div>
+    )
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      className="h-64 w-full rounded-xl border border-border bg-muted/30 object-contain"
+    />
+  )
+}
 
 /**
  * Xem ảnh CCCD hai mặt qua endpoint có ghi audit.
@@ -68,11 +123,9 @@ export function AdminKycDocumentsViewer({ userId }: { userId: string }) {
                 <figcaption className="text-sm font-semibold">
                   {side === 'frontUrl' ? 'Mặt trước' : 'Mặt sau'}
                 </figcaption>
-                <img
-                  src={documents.data[side]}
+                <KycSideImage
+                  url={documents.data[side]}
                   alt={side === 'frontUrl' ? 'CCCD mặt trước' : 'CCCD mặt sau'}
-                  referrerPolicy="no-referrer"
-                  className="h-64 w-full rounded-xl border border-border bg-muted/30 object-contain"
                 />
               </figure>
             ))}
