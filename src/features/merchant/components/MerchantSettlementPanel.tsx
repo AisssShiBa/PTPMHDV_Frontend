@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowUpRight,
   Building2,
   CheckCircle2,
+  Delete,
+  Eye,
+  EyeOff,
   History,
+  ShieldCheck,
   Wallet
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -56,8 +60,71 @@ export function MerchantSettlementPanel({
   const [selectedBank, setSelectedBank] = useState('Vietcombank')
   const [withdrawBankAccount, setWithdrawBankAccount] = useState('')
   const [amount, setAmount] = useState('')
-  const [pin, setPin] = useState('')
+  const [pinDigits, setPinDigits] = useState<string[]>(['', '', '', '', '', ''])
+  const [showPin, setShowPin] = useState(false)
   const [formError, setFormError] = useState('')
+  const pinInputRefs = useRef<(HTMLInputElement | null)[]>([])
+
+  const pin = pinDigits.join('')
+  const resetPin = () => {
+    setPinDigits(['', '', '', '', '', ''])
+    setShowPin(false)
+  }
+
+  const handlePinDigitChange = (index: number, raw: string) => {
+    const val = raw.replace(/\D/g, '').slice(-1)
+    setFormError('')
+    setPinDigits((prev) => {
+      const next = [...prev]
+      next[index] = val
+      return next
+    })
+    if (val && index < 5) {
+      pinInputRefs.current[index + 1]?.focus()
+    }
+  }
+
+  const handlePinKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !pinDigits[index] && index > 0) {
+      pinInputRefs.current[index - 1]?.focus()
+    }
+  }
+
+  const handlePinPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault()
+    const pasted = onlyDigits(e.clipboardData.getData('text'), 6)
+    if (!pasted) return
+    setFormError('')
+    const next = ['', '', '', '', '', '']
+    for (let i = 0; i < pasted.length; i++) next[i] = pasted[i]
+    setPinDigits(next)
+    pinInputRefs.current[Math.min(pasted.length, 5)]?.focus()
+  }
+
+  const handlePinVirtualKey = (key: string) => {
+    if (withdrawMutation.isPending) return
+    setFormError('')
+    if (key === 'del') {
+      const lastFilled = [...pinDigits].reverse().findIndex((d) => d !== '')
+      if (lastFilled === -1) return
+      const idx = 5 - lastFilled
+      setPinDigits((prev) => {
+        const next = [...prev]
+        next[idx] = ''
+        return next
+      })
+      pinInputRefs.current[idx]?.focus()
+      return
+    }
+    const firstEmpty = pinDigits.findIndex((d) => d === '')
+    if (firstEmpty === -1) return
+    setPinDigits((prev) => {
+      const next = [...prev]
+      next[firstEmpty] = key
+      return next
+    })
+    if (firstEmpty < 5) pinInputRefs.current[firstEmpty + 1]?.focus()
+  }
 
   const invalidateAll = async () => {
     await Promise.all([
@@ -75,7 +142,7 @@ export function MerchantSettlementPanel({
       setWithdrawOpen(false)
       setWithdrawStep('form')
       setAmount('')
-      setPin('')
+      resetPin()
       setFormError('')
       await invalidateAll()
     },
@@ -112,7 +179,7 @@ export function MerchantSettlementPanel({
         return
       }
     }
-    setPin('')
+    resetPin()
     setWithdrawStep('pin')
   }
 
@@ -162,7 +229,7 @@ export function MerchantSettlementPanel({
             disabled={availableBigInt < 10_000n}
             onClick={() => {
               setFormError('')
-              setPin('')
+              resetPin()
               setWithdrawStep('form')
               setWithdrawBankAccount(bankAccount ?? '')
               setAmount(availableBigInt > 0n ? availableBigInt.toString() : '')
@@ -216,7 +283,7 @@ export function MerchantSettlementPanel({
             setWithdrawOpen(next)
             if (!next) {
               setWithdrawStep('form')
-              setPin('')
+              resetPin()
               setFormError('')
             }
           }
@@ -362,30 +429,99 @@ export function MerchantSettlementPanel({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="merchant-withdraw-pin" className="text-xs font-semibold">
-                  Mã PIN giao dịch (6 chữ số)
-                </Label>
-                <Input
-                  id="merchant-withdraw-pin"
-                  type="text"
-                  name="finvault-merchant-withdraw-pin"
-                  autoComplete="off"
-                  data-lpignore="true"
-                  data-1p-ignore="true"
-                  inputMode="numeric"
-                  maxLength={6}
-                  autoFocus
-                  placeholder="Nhập 6 chữ số mã PIN"
-                  value={pin}
-                  onChange={(e) => setPin(onlyDigits(e.target.value, 6))}
-                  disabled={withdrawMutation.isPending}
-                  style={{ WebkitTextSecurity: 'disc' } as React.CSSProperties}
-                />
+              <div className="space-y-3">
+                <div className="flex justify-center items-center gap-2 sm:gap-2.5 py-1">
+                  {pinDigits.map((digit, index) => (
+                    <div key={index} className="relative">
+                      <input
+                        ref={(el) => {
+                          pinInputRefs.current[index] = el
+                        }}
+                        autoFocus={index === 0}
+                        aria-label={`Chữ số PIN ${index + 1}`}
+                        type="text"
+                        name={`finvault-merchant-pin-digit-${index}`}
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                        spellCheck={false}
+                        data-lpignore="true"
+                        data-1p-ignore="true"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={digit}
+                        disabled={withdrawMutation.isPending}
+                        onChange={(e) => handlePinDigitChange(index, e.target.value)}
+                        onKeyDown={(e) => handlePinKeyDown(index, e)}
+                        onPaste={handlePinPaste}
+                        className={`w-10 h-11 sm:w-11 sm:h-12 text-center text-lg font-bold rounded-xl border bg-background outline-none transition-all duration-150 ${
+                          showPin ? 'text-foreground' : 'text-transparent caret-primary'
+                        } ${
+                          digit
+                            ? 'border-primary ring-2 ring-primary/15'
+                            : 'border-input focus:border-primary focus:ring-2 focus:ring-primary/20'
+                        } ${formError ? 'border-destructive ring-destructive/20' : ''}`}
+                      />
+                      {!showPin && digit && (
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                          <div className="h-3 w-3 rounded-full bg-primary" />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+                  <div className="flex items-center gap-1">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Xác thực PIN 6 chữ số</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPin((v) => !v)}
+                    className="flex items-center gap-1 text-primary hover:underline font-medium cursor-pointer"
+                  >
+                    {showPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    <span>{showPin ? 'Ẩn mã PIN' : 'Hiện mã PIN'}</span>
+                  </button>
+                </div>
+
+                {/* Bàn phím số ảo đồng nhất với PinModal */}
+                <div className="grid grid-cols-3 gap-1.5 max-w-[260px] mx-auto pt-1">
+                  {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => handlePinVirtualKey(num)}
+                      disabled={withdrawMutation.isPending}
+                      className="h-9 rounded-xl bg-muted/60 hover:bg-muted font-bold text-sm text-foreground transition-all duration-100 active:scale-95 flex items-center justify-center shadow-xs cursor-pointer disabled:opacity-50"
+                    >
+                      {num}
+                    </button>
+                  ))}
+                  <div />
+                  <button
+                    type="button"
+                    onClick={() => handlePinVirtualKey('0')}
+                    disabled={withdrawMutation.isPending}
+                    className="h-9 rounded-xl bg-muted/60 hover:bg-muted font-bold text-sm text-foreground transition-all duration-100 active:scale-95 flex items-center justify-center shadow-xs cursor-pointer disabled:opacity-50"
+                  >
+                    0
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePinVirtualKey('del')}
+                    disabled={withdrawMutation.isPending}
+                    aria-label="Xóa ký tự vừa nhập"
+                    className="h-9 rounded-xl bg-muted/40 hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-all duration-100 active:scale-95 flex items-center justify-center shadow-xs cursor-pointer disabled:opacity-50"
+                  >
+                    <Delete className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               {formError && (
-                <p role="alert" className="text-xs font-medium text-destructive">
+                <p role="alert" className="text-xs font-medium text-destructive text-center">
                   {formError}
                 </p>
               )}
@@ -397,13 +533,13 @@ export function MerchantSettlementPanel({
                   disabled={withdrawMutation.isPending}
                   onClick={() => {
                     setWithdrawStep('form')
-                    setPin('')
+                    resetPin()
                     setFormError('')
                   }}
                 >
                   Quay lại
                 </Button>
-                <Button type="submit" loading={withdrawMutation.isPending}>
+                <Button type="submit" disabled={pin.length !== 6} loading={withdrawMutation.isPending}>
                   Xác nhận chuyển tiền
                 </Button>
               </div>

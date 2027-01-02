@@ -7,6 +7,7 @@ import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { TextField } from '../../components/TextField'
 import { mobileSessionStore } from '../../lib/api'
+import { PinPad } from '../auth/PinPad'
 import { syncWalletAfterOrder } from '../wallet'
 import { colors, radii, spacing, typography } from '../../theme/tokens'
 import {
@@ -61,7 +62,6 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
   const [withdrawBankName, setWithdrawBankName] = useState<string>('Vietcombank')
   const [withdrawBankAccount, setWithdrawBankAccount] = useState('')
   const [withdrawAmount, setWithdrawAmount] = useState('')
-  const [withdrawPin, setWithdrawPin] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const [qrData, setQrData] = useState<{ token: string; outletName: string; outletCode: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -164,14 +164,13 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
       return
     }
     setError(null)
-    setWithdrawPin('')
     setWithdrawStep('pin')
   }
 
-  const handleWithdraw = async () => {
+  const handleWithdraw = async (pin: string) => {
     if (!merchant) return
     const cleanAmount = withdrawAmount.trim()
-    if (!/^\d{6}$/.test(withdrawPin)) {
+    if (!/^\d{6}$/.test(pin)) {
       setError('Mã PIN giao dịch phải gồm đúng 6 chữ số')
       return
     }
@@ -185,12 +184,11 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
         ...(withdrawDest === 'BANK_ACCOUNT'
           ? { bankName: withdrawBankName, bankAccount: withdrawBankAccount.trim() }
           : {}),
-        pin: withdrawPin,
+        pin,
       })
       setShowWithdraw(false)
       setWithdrawStep('form')
       setWithdrawAmount('')
-      setWithdrawPin('')
       setNotice(`Đã rút ${Number(res.settlement.netAmount).toLocaleString('vi-VN')} ₫ tới ${res.settlement.destination}`)
       if (withdrawDest === 'PERSONAL_WALLET') {
         const ownerId = mobileSessionStore.getUserId()
@@ -304,7 +302,6 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
                   disabled={busy}
                   onPress={() => {
                     setError(null)
-                    setWithdrawPin('')
                     setWithdrawStep('form')
                     setWithdrawBankAccount(settlements?.bankAccount || merchant.bankAccount || '')
                     const avail = String(wallet?.availableBalance ?? wallet?.balance ?? '0').replace(/\.0+$/, '')
@@ -349,7 +346,6 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
                         if (busy) return
                         if (withdrawStep === 'pin') {
                           setWithdrawStep('form')
-                          setWithdrawPin('')
                           setError(null)
                         } else {
                           setShowWithdraw(false)
@@ -436,21 +432,12 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
                           </Text>
                         </Text>
                       </View>
-                      <TextField
-                        label="Mã PIN giao dịch (6 chữ số)"
-                        keyboardType="number-pad"
-                        maxLength={6}
-                        password
-                        value={withdrawPin}
-                        onChangeText={(val) => setWithdrawPin(val.replace(/\D/g, '').slice(0, 6))}
-                        placeholder="Nhập 6 chữ số mã PIN"
-                        disabled={busy}
-                      />
-                      <Button
+                      <PinPad
+                        mode="live"
+                        layout="sheet"
+                        busy={busy}
                         label="Xác nhận chuyển tiền"
-                        loading={busy}
-                        loadingLabel="Đang xử lý…"
-                        onPress={() => void handleWithdraw()}
+                        onContinue={(pin) => void handleWithdraw(pin)}
                       />
                       <Button
                         label="Quay lại"
@@ -458,7 +445,6 @@ export function MerchantScreen({ view = 'portal', onBack }: Props) {
                         disabled={busy}
                         onPress={() => {
                           setWithdrawStep('form')
-                          setWithdrawPin('')
                           setError(null)
                         }}
                       />
