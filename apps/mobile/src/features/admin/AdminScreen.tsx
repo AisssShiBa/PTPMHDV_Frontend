@@ -83,7 +83,10 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
       if (activeTab === 'dashboard') {
         setStats(await mobileAdminApi.getDashboardStats())
       } else if (activeTab === 'kyc') {
-        const res = await mobileAdminApi.getKycList(statusParam)
+        const res =
+          statusFilter === 'TIER2_PENDING'
+            ? await mobileAdminApi.getKycList(undefined, 'PENDING')
+            : await mobileAdminApi.getKycList(statusParam)
         setKycList(res.items)
       } else if (activeTab === 'merchants') {
         const res = await mobileAdminApi.getMerchantList(statusParam)
@@ -266,7 +269,15 @@ export function AdminScreen({ view = 'dashboard', hideTabSwitcher = false, onBac
                 { key: 'ACTIVE', label: 'Đang bật' },
                 { key: 'PAUSED', label: 'Tạm dừng' },
               ]
-            : statusFilters
+            : activeTab === 'kyc'
+              ? [
+                  { key: '', label: 'Tất cả' },
+                  { key: 'PENDING', label: 'Chờ duyệt' },
+                  { key: 'TIER2_PENDING', label: 'Chờ Cấp 2' },
+                  { key: 'APPROVED', label: 'Đã duyệt' },
+                  { key: 'REJECTED', label: 'Từ chối' },
+                ]
+              : statusFilters
           ).map((f) => {
             const selected = statusFilter === f.key
             return (

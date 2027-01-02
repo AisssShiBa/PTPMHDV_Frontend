@@ -36,6 +36,7 @@ export const adminApi = {
         page: params?.page ?? 1,
         limit: params?.limit ?? 10,
         status: params?.status || undefined,
+        tier2RequestStatus: params?.tier2RequestStatus || undefined,
         search: params?.search?.trim() || undefined
       },
       signal

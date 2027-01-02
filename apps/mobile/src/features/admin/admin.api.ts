@@ -139,9 +139,14 @@ export const mobileAdminApi = {
     return unwrap(res.data)
   },
 
-  async getKycList(status?: string): Promise<{ items: AdminKycItem[] }> {
+  async getKycList(status?: string, tier2RequestStatus?: string): Promise<{ items: AdminKycItem[] }> {
     const res = await api.http.get<ApiEnvelope<{ items?: AdminKycItem[]; content?: AdminKycItem[] }>>('/admin/kyc', {
-      params: { page: 1, limit: 20, status: status || undefined },
+      params: {
+        page: 1,
+        limit: 20,
+        status: status || undefined,
+        tier2RequestStatus: tier2RequestStatus || undefined,
+      },
     })
     const data = unwrap(res.data)
     return { items: data.content ?? data.items ?? [] }
