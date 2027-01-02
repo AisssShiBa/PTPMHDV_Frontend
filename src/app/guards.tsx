@@ -3,6 +3,7 @@ import { Navigate, useLocation, Outlet } from 'react-router-dom'
 import { useAuthStore } from '@/features/auth/stores/useAuthStore'
 import type { UserRole } from '@/features/auth/types/auth.types'
 import { Loader2 } from 'lucide-react'
+import { MobileTopupReturnBridge, isPaymentReturnQuery } from './MobileTopupReturnBridge'
 
 interface GuardProps {
   children?: ReactNode
@@ -54,6 +55,9 @@ export function RequireAuth({ children }: GuardProps) {
   }
 
   if (!accessToken || !user) {
+    if (location.pathname === '/app/topup/result' && isPaymentReturnQuery(location.search)) {
+      return <MobileTopupReturnBridge search={location.search} />
+    }
     return <Navigate to="/sign-in" state={{ from: location.pathname + location.search + location.hash }} replace />
   }
 
