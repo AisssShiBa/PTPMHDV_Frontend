@@ -24,9 +24,9 @@ const SERVICE_ITEMS: SearchServiceItem[] = [
   },
   {
     label: 'Nạp tiền vào ví',
-    description: 'Nạp qua VNPAY Sandbox hoặc payOS VietQR',
+    description: 'Nạp qua cổng VNPAY',
     to: '/app/topup',
-    keywords: ['nap tien', 'topup', 'vnpay', 'payos', 'vietqr', 'nap vi'],
+    keywords: ['nap tien', 'topup', 'vnpay', 'nap vi'],
   },
   {
     label: 'Rút tiền về ngân hàng',
