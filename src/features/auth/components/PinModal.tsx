@@ -163,6 +163,27 @@ function PinModalSession({
     : ''
 
   useEffect(() => {
+    let cancelled = false
+    authApi.getPinStatus()
+      .then((status) => {
+        if (cancelled || !active.current) return
+        setHasPin(Boolean(status.hasPin))
+        const deadline: PinLock = status.isLocked ? status.lockExpiresAt ?? 'unknown' : null
+        if (deadline !== null) {
+          setNow(Date.now())
+          setLockedUntil(deadline)
+          onLock(deadline)
+        }
+      })
+      .catch(() => {
+        // Fallback silently if status endpoint is temporarily unavailable
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [onLock])
+
+  useEffect(() => {
     if (!open || mode !== 'qr' || !canUseQr) return
     let stopped = false
     const controller = new AbortController()

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { errorMessage } from '@/lib/apiResponse'
 import { useChangePin, usePinStatus, useSetupPin } from '../api/auth.queries'
+import { authApi } from '../api/auth.api'
 import { changePinSchema, setupPinSchema } from '../schemas/auth.schema'
 import { useAuthStore } from '../stores/useAuthStore'
 
@@ -20,6 +21,10 @@ export function PinSecurityCard() {
   const changePin = useChangePin(userId)
 
   const [editing, setEditing] = useState(false)
+  const [forgotMode, setForgotMode] = useState(false)
+  const [forgotOtp, setForgotOtp] = useState('')
+  const [forgotNotice, setForgotNotice] = useState('')
+  const [forgotLoading, setForgotLoading] = useState(false)
   const [pin, setPin] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
   const [oldPin, setOldPin] = useState('')
@@ -34,7 +39,61 @@ export function PinSecurityCard() {
     setOldPin('')
     setNewPin('')
     setConfirmNewPin('')
+    setForgotOtp('')
+    setForgotNotice('')
     setFormError('')
+  }
+
+  const handleStartForgot = async () => {
+    if (forgotLoading) return
+    setFormError('')
+    setForgotNotice('')
+    setForgotLoading(true)
+    try {
+      const res = await authApi.forgotPin()
+      setForgotNotice(res.message)
+      setEditing(false)
+      setForgotMode(true)
+    } catch (error) {
+      setFormError(errorMessage(error))
+    } finally {
+      setForgotLoading(false)
+    }
+  }
+
+  const handleResetByOtp = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (forgotLoading) return
+    if (!forgotOtp.trim()) {
+      setFormError('Vui lòng nhập mã OTP đã gửi về email.')
+      return
+    }
+    if (!/^\d{6}$/.test(newPin)) {
+      setFormError('Mã PIN mới phải gồm đúng 6 chữ số.')
+      return
+    }
+    if (newPin !== confirmNewPin) {
+      setFormError('Xác nhận mã PIN mới không trùng khớp.')
+      return
+    }
+
+    setFormError('')
+    setForgotLoading(true)
+    try {
+      await authApi.resetPin({
+        otp: forgotOtp.trim(),
+        newPin,
+        confirmNewPin
+      })
+      toast.success('Đã đặt lại mã PIN giao dịch thành công')
+      resetFields()
+      setForgotMode(false)
+      void pinStatus.refetch()
+    } catch (error) {
+      setFormError(errorMessage(error))
+    } finally {
+      setForgotLoading(false)
+    }
   }
 
   const handleSetup = async (e: React.FormEvent) => {
@@ -163,28 +222,47 @@ export function PinSecurityCard() {
           </form>
         )}
 
-        {hasPin && !editing && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 p-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span>Mã PIN 6 số đã sẵn sàng cho giao dịch.</span>
+        {hasPin && !editing && !forgotMode && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 p-3">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>Mã PIN 6 số đã sẵn sàng cho giao dịch.</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isLocked}
+                  onClick={() => {
+                    resetFields()
+                    setEditing(true)
+                  }}
+                >
+                  Đổi mã PIN
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={forgotLoading}
+                  onClick={() => void handleStartForgot()}
+                  className="text-xs text-primary"
+                >
+                  {forgotLoading ? 'Đang gửi…' : 'Quên mã PIN?'}
+                </Button>
+              </div>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={isLocked}
-              onClick={() => {
-                resetFields()
-                setEditing(true)
-              }}
-            >
-              Đổi mã PIN
-            </Button>
+            {formError && (
+              <p role="alert" className="text-xs text-destructive font-medium">
+                {formError}
+              </p>
+            )}
           </div>
         )}
 
-        {hasPin && editing && (
+        {hasPin && editing && !forgotMode && (
           <form onSubmit={(e) => void handleChange(e)} className="space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="old-pin">Mã PIN hiện tại</Label>
@@ -227,9 +305,19 @@ export function PinSecurityCard() {
                 {formError}
               </p>
             )}
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
               <Button type="submit" size="sm" className="flex-1" disabled={changePin.isPending}>
                 {changePin.isPending ? 'Đang lưu…' : 'Lưu mã PIN mới'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="link"
+                disabled={forgotLoading}
+                onClick={() => void handleStartForgot()}
+                className="text-xs text-primary px-2"
+              >
+                Quên mã PIN?
               </Button>
               <Button
                 type="button"
@@ -239,6 +327,87 @@ export function PinSecurityCard() {
                 onClick={() => {
                   resetFields()
                   setEditing(false)
+                }}
+              >
+                Hủy
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {hasPin && forgotMode && (
+          <form onSubmit={(e) => void handleResetByOtp(e)} className="space-y-3">
+            {forgotNotice && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                {forgotNotice}
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="forgot-pin-otp">Mã OTP (gửi về email)</Label>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  disabled={forgotLoading}
+                  onClick={() => void handleStartForgot()}
+                  className="h-auto p-0 text-xs text-primary"
+                >
+                  Gửi lại OTP
+                </Button>
+              </div>
+              <Input
+                id="forgot-pin-otp"
+                value={forgotOtp}
+                onChange={(e) => setForgotOtp(e.target.value.toUpperCase())}
+                placeholder="Nhập mã OTP 6 ký tự"
+                maxLength={12}
+                disabled={forgotLoading}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="forgot-new-pin">Mã PIN mới (6 chữ số)</Label>
+              <Input
+                id="forgot-new-pin"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={newPin}
+                onChange={(e) => setNewPin(onlyDigits(e.target.value))}
+                placeholder="6 chữ số mới"
+                disabled={forgotLoading}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="forgot-confirm-pin">Xác nhận mã PIN mới</Label>
+              <Input
+                id="forgot-confirm-pin"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={confirmNewPin}
+                onChange={(e) => setConfirmNewPin(onlyDigits(e.target.value))}
+                placeholder="Nhập lại 6 chữ số mới"
+                disabled={forgotLoading}
+              />
+            </div>
+            {formError && (
+              <p role="alert" className="text-xs text-destructive font-medium">
+                {formError}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" className="flex-1" disabled={forgotLoading}>
+                {forgotLoading ? 'Đang đặt lại…' : 'Đặt lại mã PIN'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={forgotLoading}
+                onClick={() => {
+                  resetFields()
+                  setForgotMode(false)
                 }}
               >
                 Hủy
