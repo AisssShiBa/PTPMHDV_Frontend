@@ -9,24 +9,26 @@ export function KycDocumentViewer({ authUserId }: { authUserId: string }) {
 }
 
 function AccountDocumentViewer({ authUserId }: { authUserId: string }) {
-  const [url, setUrl] = useState<string | null>(null)
+  const [frontSrc, setFrontSrc] = useState<string | null>(null)
+  const [backSrc, setBackSrc] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const request = useRef<AbortController | null>(null)
   const expiry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const revokeRef = useRef<(() => void) | undefined>(undefined)
+  const revokeRef = useRef<Array<() => void>>([])
 
   const clearImage = () => {
-    revokeRef.current?.()
-    revokeRef.current = undefined
-    setUrl(null)
+    revokeRef.current.forEach((revoke) => revoke())
+    revokeRef.current = []
+    setFrontSrc(null)
+    setBackSrc(null)
   }
 
   useEffect(() => () => {
     request.current?.abort()
     clearTimeout(expiry.current)
-    revokeRef.current?.()
-    revokeRef.current = undefined
+    revokeRef.current.forEach((revoke) => revoke())
+    revokeRef.current = []
   }, [authUserId])
 
   const open = async () => {
@@ -38,15 +40,33 @@ function AccountDocumentViewer({ authUserId }: { authUserId: string }) {
     try {
       const document = await userApi.getKycDocument(authUserId, controller.signal)
       if (controller.signal.aborted) return
-      const parsed = new URL(document.url)
-      if (!['http:', 'https:'].includes(parsed.protocol) || !(document.expiresIn > 0)) throw new Error('Invalid document URL')
-      const resolved = await resolveImageSource(document.url, controller.signal)
+      const rawFront = document.frontUrl || document.url
+      const parsedFront = new URL(rawFront)
+      if (!['http:', 'https:'].includes(parsedFront.protocol) || !(document.expiresIn > 0)) {
+        throw new Error('Invalid document URL')
+      }
+      const rawBack = document.backUrl || null
+      if (rawBack) {
+        const parsedBack = new URL(rawBack)
+        if (!['http:', 'https:'].includes(parsedBack.protocol)) throw new Error('Invalid back document URL')
+      }
+
+      const [resolvedFront, resolvedBack] = await Promise.all([
+        resolveImageSource(rawFront, controller.signal),
+        rawBack ? resolveImageSource(rawBack, controller.signal) : Promise.resolve(null),
+      ])
       if (controller.signal.aborted) {
-        resolved.revoke?.()
+        resolvedFront.revoke?.()
+        resolvedBack?.revoke?.()
         return
       }
-      revokeRef.current = resolved.revoke
-      setUrl(resolved.src)
+      const revokers: Array<() => void> = []
+      if (resolvedFront.revoke) revokers.push(resolvedFront.revoke)
+      if (resolvedBack?.revoke) revokers.push(resolvedBack.revoke)
+      revokeRef.current = revokers
+
+      setFrontSrc(resolvedFront.src)
+      setBackSrc(resolvedBack?.src ?? null)
       expiry.current = setTimeout(() => {
         clearImage()
         setError('Liên kết xem ảnh đã hết hạn. Bạn có thể mở lại ảnh.')
@@ -58,13 +78,24 @@ function AccountDocumentViewer({ authUserId }: { authUserId: string }) {
   }
   return <div className="space-y-3 border-t border-border pt-4">
     <Button type="button" variant="outline" disabled={loading} onClick={() => void open()}>
-      {loading ? 'Đang mở ảnh…' : url ? 'Tải lại ảnh giấy tờ' : 'Xem giấy tờ đã gửi'}
+      {loading ? 'Đang mở ảnh…' : frontSrc ? 'Tải lại ảnh giấy tờ' : 'Xem giấy tờ đã gửi'}
     </Button>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    {url && <div className="space-y-2">
-      <img src={url} alt="Giấy tờ xác thực đã gửi" referrerPolicy="no-referrer"
-        className="max-h-80 w-full rounded-lg border border-border object-contain"
-        onError={() => { clearImage(); setError('Không tải được ảnh. Vui lòng mở lại ảnh giấy tờ.') }} />
+    {frontSrc && <div className="space-y-3">
+      <div className={backSrc ? 'grid grid-cols-1 gap-3 sm:grid-cols-2' : 'space-y-2'}>
+        <div className="space-y-1.5">
+          {backSrc && <p className="text-xs font-medium text-muted-foreground">Mặt trước</p>}
+          <img src={frontSrc} alt="Giấy tờ xác thực đã gửi (mặt trước)" referrerPolicy="no-referrer"
+            className="max-h-80 w-full rounded-lg border border-border object-contain"
+            onError={() => { clearImage(); setError('Không tải được ảnh. Vui lòng mở lại ảnh giấy tờ.') }} />
+        </div>
+        {backSrc && <div className="space-y-1.5">
+          <p className="text-xs font-medium text-muted-foreground">Mặt sau</p>
+          <img src={backSrc} alt="Giấy tờ xác thực đã gửi (mặt sau)" referrerPolicy="no-referrer"
+            className="max-h-80 w-full rounded-lg border border-border object-contain"
+            onError={() => { clearImage(); setError('Không tải được ảnh. Vui lòng mở lại ảnh giấy tờ.') }} />
+        </div>}
+      </div>
       <Button type="button" variant="ghost" onClick={() => { clearImage(); clearTimeout(expiry.current) }}>Đóng ảnh</Button>
     </div>}
   </div>

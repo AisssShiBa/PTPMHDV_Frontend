@@ -31,6 +31,8 @@ export interface SubmitKycDto {
 
 export interface KycDocument {
   url: string
+  frontUrl?: string
+  backUrl?: string | null
   expiresIn: number
 }
 
