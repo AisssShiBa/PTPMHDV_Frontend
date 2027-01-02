@@ -139,7 +139,7 @@ export const paymentUi = {
     { value: 'expired', label: 'Hết hạn' }, { value: 'changed', label: 'Phí thay đổi' },
   ] satisfies PreviewChoice[],
   results: [
-    { value: 'success', label: 'Thành công', title: 'Giao dịch thành công', message: 'Biên lai điện tử FinVault · Mô phỏng', tone: 'success', amount: '−60.000 ₫' },
+    { value: 'success', label: 'Thành công', title: 'Giao dịch thành công', message: 'Biên lai điện tử FinVault', tone: 'success', amount: '−60.000 ₫' },
     { value: 'pending', label: 'Đang xử lý', title: 'Giao dịch đang xử lý', message: 'Chờ trạng thái xác nhận. Không thực hiện lại khi kết quả chưa rõ.', tone: 'warning', amount: '60.000 ₫' },
     { value: 'failed', label: 'Thất bại', title: 'Giao dịch không thành công', message: 'Kiểm tra lịch sử và trạng thái số dư trước khi thực hiện lại.', tone: 'error', amount: '60.000 ₫' },
     { value: 'unknown', label: 'Chưa rõ kết quả', title: 'Chưa xác định kết quả', message: 'Không gửi giao dịch mới. Kiểm tra lại trạng thái của yêu cầu hiện tại.', tone: 'neutral', amount: '60.000 ₫' },

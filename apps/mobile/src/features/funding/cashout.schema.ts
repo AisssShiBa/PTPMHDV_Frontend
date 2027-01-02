@@ -60,8 +60,8 @@ export function buildCashOutPinVerifyPayload(
 const FAILURE_REASON_MESSAGES: Record<string, string> = {
   INSUFFICIENT_FUNDS: 'Số dư khả dụng không đủ để thực hiện lệnh rút tiền.',
   LIMIT_EXCEEDED: 'Lệnh rút tiền vượt quá hạn mức giao dịch hiện tại.',
-  PAYOUT_FAILED: 'Ngân hàng mô phỏng từ chối chi hộ; tiền tạm giữ đã được hoàn lại.',
-  BANK_REJECTED: 'Ngân hàng mô phỏng từ chối chi hộ; tiền tạm giữ đã được hoàn lại.',
+  PAYOUT_FAILED: 'Ngân hàng từ chối chi hộ; tiền tạm giữ đã được hoàn lại.',
+  BANK_REJECTED: 'Ngân hàng từ chối chi hộ; tiền tạm giữ đã được hoàn lại.',
   HOLD_EXPIRED: 'Lệnh tạm giữ đã hết hạn xử lý.',
   WALLET_LOCKED: 'Ví đang bị khóa, không thể thực hiện rút tiền.'
 }

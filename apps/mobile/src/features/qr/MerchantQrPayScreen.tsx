@@ -276,7 +276,7 @@ export function MerchantQrPayScreen({
           disabled={busy}
           onPress={onCancel}
         />
-        <Text style={styles.disclaimer}>FinVault • Đồ án mô phỏng ví điện tử</Text>
+        <Text style={styles.disclaimer}>FinVault · Ví điện tử</Text>
       </View>
     ) : step === 'PIN' ? (
       <View style={styles.footer}>
@@ -295,7 +295,7 @@ export function MerchantQrPayScreen({
           disabled={busy}
           onPress={resetConfirmationDraft}
         />
-        <Text style={styles.disclaimer}>FinVault • Đồ án mô phỏng ví điện tử</Text>
+        <Text style={styles.disclaimer}>FinVault · Ví điện tử</Text>
       </View>
     ) : (
       <View style={styles.footer}>
@@ -309,7 +309,7 @@ export function MerchantQrPayScreen({
             onPress={() => void handleRefreshResult()}
           />
         ) : null}
-        <Text style={styles.disclaimer}>FinVault • Đồ án mô phỏng ví điện tử</Text>
+        <Text style={styles.disclaimer}>FinVault · Ví điện tử</Text>
       </View>
     )
 

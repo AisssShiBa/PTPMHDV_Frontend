@@ -602,7 +602,7 @@ function LiveProfileScreen({
       ) : null}
 
       <Text style={liveStyles.disclaimer}>
-        FinVault • Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật
+        FinVault · Ví điện tử
       </Text>
     </Screen>
   )

@@ -214,7 +214,7 @@ export function TopupScreen({
             ) : null}
 
             <Text style={styles.disclaimer}>
-              FinVault • Đồ án mô phỏng ví điện tử, không phải dịch vụ tài chính thật.
+              FinVault · Ví điện tử
             </Text>
           </View>
         }
@@ -347,7 +347,7 @@ export function TopupScreen({
             disabled={locked}
             onPress={() => void flow.startTopup(amountInput, provider)}
           />
-          <Text style={styles.disclaimer}>FinVault • Đồ án mô phỏng ví điện tử</Text>
+          <Text style={styles.disclaimer}>FinVault · Ví điện tử</Text>
         </View>
       }
     >
