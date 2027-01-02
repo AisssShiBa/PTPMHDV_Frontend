@@ -471,7 +471,7 @@ function PinModalSession({
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent
-        className="max-w-md w-full p-6 space-y-4 rounded-3xl sm:rounded-3xl border-border bg-card shadow-2xl overflow-hidden"
+        className="max-w-lg w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-3 rounded-3xl sm:rounded-3xl border-border bg-card shadow-2xl"
       >
         <DialogHeader className="text-center space-y-1">
           <div className="mx-auto w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-1">
