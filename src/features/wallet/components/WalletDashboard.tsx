@@ -326,7 +326,7 @@ export function WalletDashboard() {
             </div>
             <div>
               <p className="font-bold text-sm text-foreground">Nạp tiền</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">VNPAY &amp; VietQR</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">VNPAY</p>
             </div>
           </Link>
 
